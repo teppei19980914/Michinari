@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
+/* npm workspaces の共有パッケージ（単位3、CODING_RULES.md「置き場所ルール」）は
+   node_modulesへのシンボリックリンク経由で解決されるため、Tailwind v4の自動コンテンツ
+   検出（node_modules配下を既定で除外）に乗らない。`bg-schedule-saturday-bg`等のユーティリティ
+   クラスをScheduleGanttOverlay.tsx（共有パッケージ側）で使うため、明示的にスキャン対象へ
+   追加する（Tailwind公式ドキュメント「Explicitly registering sources」）。 */
+@source '../../packages/schedule-gantt-shared/src';
 
 /* ダークモードを[data-theme]属性で手動切替にする（Tailwind v4公式:
    https://tailwindcss.com/docs/dark-mode）。themeの実際の値(system/light/dark)の

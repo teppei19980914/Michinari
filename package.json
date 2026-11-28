@@ -1,0 +1,8 @@
+{
+  "name": "michinari",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "packages/*"
+  ]
+}

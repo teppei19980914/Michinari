@@ -32,8 +32,10 @@ def bearer_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def gantt_payload(goal_name: str = "資格A") -> dict:
-    return {
+def gantt_payload(goal_name: str = "資格A", holidays: list[str] | None = None) -> dict:
+    """`holidays`省略時はキー自体を含めない（既存ペイロードが`holidays`既定値`[]`で
+    無改修のまま通ることを検証する目的、単位3）。"""
+    payload = {
         "goal_name": goal_name,
         "items": [
             {
@@ -53,6 +55,9 @@ def gantt_payload(goal_name: str = "資格A") -> dict:
         ],
         "cells": [{"local_item_id": 1, "local_column_id": 1, "value": "進捗良好"}],
     }
+    if holidays is not None:
+        payload["holidays"] = holidays
+    return payload
 
 
 def vocab_payload(deck_name: str = "英単語") -> dict:

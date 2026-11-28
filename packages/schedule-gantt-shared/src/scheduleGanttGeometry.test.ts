@@ -171,12 +171,7 @@ describe('computeDayTypeRuns', () => {
     expect(weekday).not.toBe(0)
     expect(weekday).not.toBe(6)
 
-    const runs = computeDayTypeRuns(
-      '2026-11-02',
-      '2026-11-04',
-      new Set(['2026-11-03']),
-      2,
-    )
+    const runs = computeDayTypeRuns('2026-11-02', '2026-11-04', new Set(['2026-11-03']), 2)
     expect(runs).toContainEqual({ type: 'holiday', leftRem: 2, widthRem: 2 })
   })
 
