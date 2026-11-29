@@ -208,12 +208,9 @@ def delete_vocab_deck_target_silently(session: Session, deck_id: int) -> None:
     connection = _load_connection(session)
     if connection is None:
         return
-    try:
-        _delete_target_remote(connection, PublishTargetType.VOCAB, deck_id)
-    except Exception:  # noqa: BLE001 - 単語帳デッキの削除自体を止めないため意図的に握りつぶす
-        _logger.exception(
-            "削除された単語帳デッキの公開データのリモート削除に失敗しました: local_id=%s", deck_id
-        )
+    _try_delete_target_remote(
+        connection, PublishTargetType.VOCAB, deck_id, context="削除された単語帳デッキの公開データ"
+    )
 
 
 def _upload_target(
@@ -241,6 +238,27 @@ def _delete_target_remote(
         # VOCABの削除はpublish_server側でそのデッキ由来の問題もCASCADEで削除する
         # （単位2、`publish_server/app/api/publish.py`のDELETE /publish/vocab）。
         publish_client_service.delete_vocab(connection.server_url, connection.api_token, local_id)
+
+
+def _try_delete_target_remote(
+    connection: PublishConnection,
+    target_type: PublishTargetType,
+    local_id: int,
+    *,
+    context: str,
+) -> None:
+    """リモート削除をbest-effortで試みる（1件の失敗で呼び出し元の操作自体を止めないため、
+    例外を握りつぶしてログするだけに留める。モジュールdocstring参照）。
+    """
+    try:
+        _delete_target_remote(connection, target_type, local_id)
+    except Exception:  # noqa: BLE001 - 呼び出し元の操作自体を止めないため意図的に握りつぶす
+        _logger.exception(
+            "%sのリモート削除に失敗しました: target_type=%s local_id=%s",
+            context,
+            target_type,
+            local_id,
+        )
 
 
 def publish_targets(
@@ -329,15 +347,12 @@ def unpublish_goal_targets_best_effort(
     for target in targets:
         _record_history(session, target, reason)
         if connection is not None:
-            try:
-                _delete_target_remote(connection, target.target_type, target.local_id)
-            except Exception:  # noqa: BLE001 - 1件の失敗で目標の完了・中断自体を止めないため意図的に握りつぶす
-                _logger.exception(
-                    "公開停止のリモート削除に失敗しました: target_type=%s local_id=%s reason=%s",
-                    target.target_type,
-                    target.local_id,
-                    reason,
-                )
+            _try_delete_target_remote(
+                connection,
+                target.target_type,
+                target.local_id,
+                context=f"公開停止（reason={reason}）",
+            )
         _clear_target(target)
     session.flush()
 
@@ -363,15 +378,9 @@ def delete_remote_targets_silently(
     if connection is None:
         return
     for target_type, local_id in targets:
-        try:
-            _delete_target_remote(connection, target_type, local_id)
-        except Exception:  # noqa: BLE001 - 目標の削除自体を止めないため意図的に握りつぶす
-            _logger.exception(
-                "削除された目標の公開データのリモート削除に失敗しました: "
-                "target_type=%s local_id=%s",
-                target_type,
-                local_id,
-            )
+        _try_delete_target_remote(
+            connection, target_type, local_id, context="削除された目標の公開データ"
+        )
 
 
 def list_history(session: Session) -> list[PublishHistoryView]:

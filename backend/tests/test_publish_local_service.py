@@ -437,23 +437,34 @@ def test_sync_all_published_reuploads_stale_content(seeded_session, connected, f
 def test_sync_all_published_continues_after_one_target_fails(
     seeded_session, connected, fake_client
 ):
+    """GANTT対象（アップロードが失敗する）とVOCAB対象（アップロードが成功する）が
+    混在する状態で、GANTT側の1件の失敗がVOCAB側の同期を妨げないこと（test-coverage-reviewer
+    レビュー2026-11-29：従来は両対象とも`upload_gantt`を使うため実質「両方失敗」になって
+    おり、混在ケースを検証できていなかった不具合を修正）。
+    """
     goal_a = make_goal(seeded_session, name="資格A")
     item_a, _ = make_schedule(seeded_session, goal_a)
     goal_b = make_goal(seeded_session, name="資格B")
-    item_b, _ = make_schedule(seeded_session, goal_b)
+    deck_b = make_vocab_deck(seeded_session, goal_b)
+    card_b = make_vocab_card(seeded_session, deck_b)
     publish_local_service.publish_targets(
         seeded_session,
-        [(PublishTargetType.GANTT, goal_a.id), (PublishTargetType.GANTT, goal_b.id)],
+        [(PublishTargetType.GANTT, goal_a.id), (PublishTargetType.VOCAB, deck_b.id)],
     )
     item_a.title = "改訂A"
-    item_b.title = "改訂B"
+    card_b.term = "改訂B"
     seeded_session.flush()
     fake_client.fail_on.add("upload_gantt")
 
     views = publish_local_service.sync_all_published(seeded_session)
 
     errored = {(v.target_type, v.local_id) for v in views if v.last_sync_error}
-    assert errored == {(PublishTargetType.GANTT, goal_a.id), (PublishTargetType.GANTT, goal_b.id)}
+    assert errored == {(PublishTargetType.GANTT, goal_a.id)}
+    vocab_view = next(v for v in views if v.target_type == PublishTargetType.VOCAB)
+    assert vocab_view.last_sync_error is False
+    assert vocab_view.is_stale is False  # 正常に再アップロードされ最新化された
+    uploaded_names = {name for name, _args in fake_client.calls}
+    assert "upload_vocab" in uploaded_names
 
 
 # ---- connect_with_new_account / connect_with_existing_account / disconnect ---------
