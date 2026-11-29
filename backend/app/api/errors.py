@@ -45,6 +45,15 @@ from app.services.exceptions import (
     WorkAssignmentAlreadyExistsError,
     WorkMemberHasEvaluationReportsError,
 )
+from app.services.publish_exceptions import (
+    PublishAuthenticationFailedError,
+    PublishNotConnectedError,
+    PublishServerError,
+    PublishServerUnreachableError,
+    PublishTokenInvalidError,
+    PublishUsernameAlreadyExistsError,
+    PublishValidationError,
+)
 
 #: ドメイン例外の型 → (HTTPステータス, エラーコード)（データ構造編6.3）。
 #: 未登録の DomainError サブクラスは INTERNAL_ERROR として扱う（想定外の内部エラー）。
@@ -107,6 +116,23 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     AiConfigError: (status.HTTP_400_BAD_REQUEST, "AI_CONFIG_ERROR"),
     AiTimeoutError: (status.HTTP_504_GATEWAY_TIMEOUT, "AI_TIMEOUT"),
     AiError: (status.HTTP_502_BAD_GATEWAY, "AI_ERROR"),
+    # Web公開機能（開発Todo_Web公開_v1.0 単位4）。
+    PublishServerUnreachableError: (
+        status.HTTP_502_BAD_GATEWAY,
+        "PUBLISH_SERVER_UNREACHABLE",
+    ),
+    PublishAuthenticationFailedError: (
+        status.HTTP_401_UNAUTHORIZED,
+        "PUBLISH_AUTHENTICATION_FAILED",
+    ),
+    PublishTokenInvalidError: (status.HTTP_401_UNAUTHORIZED, "PUBLISH_TOKEN_INVALID"),
+    PublishUsernameAlreadyExistsError: (
+        status.HTTP_400_BAD_REQUEST,
+        "PUBLISH_USERNAME_ALREADY_EXISTS",
+    ),
+    PublishValidationError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_VALIDATION_ERROR"),
+    PublishServerError: (status.HTTP_502_BAD_GATEWAY, "PUBLISH_SERVER_ERROR"),
+    PublishNotConnectedError: (status.HTTP_409_CONFLICT, "PUBLISH_NOT_CONNECTED"),
 }
 _FALLBACK = (status.HTTP_500_INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
 

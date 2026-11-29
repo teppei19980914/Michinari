@@ -83,6 +83,9 @@ from app.constants.app_setting_keys import (
     ON_THIS_DAY_CANDIDATE_MONTHS_AGO,
     ON_THIS_DAY_ENABLED,
     ON_THIS_DAY_SHOW_PROBABILITY,
+    PUBLISH_CONNECTED,
+    PUBLISH_SERVER_URL,
+    PUBLISH_USERNAME,
     QUICK_RECORD_LAST_MODE_EXAM,
     QUICK_RECORD_LAST_MODE_READING,
     QUICK_RECORD_LAST_MODE_WORK,
@@ -390,6 +393,11 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
     SCHEDULE_ITEM_DESCRIPTION_MAX_CHARS: ("2000", AppSettingValueType.INTEGER),
     SCHEDULE_COLUMN_NAME_MAX_CHARS: ("200", AppSettingValueType.INTEGER),
     SCHEDULE_CELL_VALUE_MAX_CHARS: ("2000", AppSettingValueType.INTEGER),
+    # Web公開機能（開発Todo_Web公開_v1.0、単位4）。接続状態は`publish_settings.py`側のAPIが
+    # 管理するため、既定値はいずれも未接続の状態とする。
+    PUBLISH_SERVER_URL: ("", AppSettingValueType.STRING),
+    PUBLISH_USERNAME: ("", AppSettingValueType.STRING),
+    PUBLISH_CONNECTED: ("false", AppSettingValueType.BOOLEAN),
 }
 
 INITIAL_PROMPT_TEMPLATES: dict[AiPurpose, str] = {

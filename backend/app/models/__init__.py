@@ -13,6 +13,7 @@ from app.models.goal import (
 )
 from app.models.material import Material, MaterialSubject, PlanBaseline
 from app.models.milestone import GoalMilestoneAchievement
+from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.models.quiz import QuizAnswerLog, QuizQuestion
 from app.models.recap import RecapEntry, RecapTheme, RecapThemeLink
 from app.models.record import (
@@ -104,4 +105,6 @@ __all__ = [
     "ScheduleItemHistory",
     "ScheduleRevisionProposal",
     "ScheduleRevisionProposalItem",
+    "PublishTarget",
+    "PublishUnpublishHistory",
 ]

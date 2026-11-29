@@ -59,6 +59,9 @@ from app.constants.app_setting_keys import (
     ON_THIS_DAY_CANDIDATE_MONTHS_AGO,
     ON_THIS_DAY_ENABLED,
     ON_THIS_DAY_SHOW_PROBABILITY,
+    PUBLISH_CONNECTED,
+    PUBLISH_SERVER_URL,
+    PUBLISH_USERNAME,
     QUICK_RECORD_LAST_MODE_EXAM,
     QUICK_RECORD_LAST_MODE_READING,
     QUICK_RECORD_LAST_MODE_WORK,
@@ -254,6 +257,18 @@ class VocabMasterySettings:
 
 
 @dataclass(frozen=True)
+class PublishConnectionSettings:
+    """Web公開機能の接続設定（開発Todo_Web公開_v1.0 単位4）。`username`・`connected`は
+    `app/api/publish_settings.py`側のAPIのみが更新する（`_update_publish_connection`に
+    `server_url`以外のフィールドが無い理由）。
+    """
+
+    server_url: str
+    username: str
+    connected: bool
+
+
+@dataclass(frozen=True)
 class VocabSituationLimitsSettings:
     """シチュエーションカードの5項目の文字数上限（開発Todo_単語帳_v1.0 要件F F-U2・F-D3）。
     用語カードの上限（`vocab.term_max_chars`等）とは異なり、利用者プロンプトの明示指示により
@@ -280,6 +295,7 @@ class AppSettings:
     quick_record: QuickRecordSettings
     vocab_mastery: VocabMasterySettings
     vocab_situation_limits: VocabSituationLimitsSettings
+    publish_connection: PublishConnectionSettings
 
 
 def get_app_settings(session: Session) -> AppSettings:
@@ -426,6 +442,11 @@ def get_app_settings(session: Session) -> AppSettings:
             session, VOCAB_SITUATION_EXPLANATION_MAX_CHARS
         ),
     )
+    publish_connection = PublishConnectionSettings(
+        server_url=setting_reader.get_str(session, PUBLISH_SERVER_URL),
+        username=setting_reader.get_str(session, PUBLISH_USERNAME),
+        connected=setting_reader.get_bool(session, PUBLISH_CONNECTED),
+    )
     return AppSettings(
         ai_connection=ai_connection,
         threshold=threshold,
@@ -438,6 +459,7 @@ def get_app_settings(session: Session) -> AppSettings:
         quick_record=quick_record,
         vocab_mastery=vocab_mastery,
         vocab_situation_limits=vocab_situation_limits,
+        publish_connection=publish_connection,
     )
 
 
@@ -690,6 +712,25 @@ def _update_quick_record(session: Session, **fields: object) -> None:
         _set_bool(session, QUICK_RECORD_VOICE_HINT_DISMISSED, fields["voice_hint_dismissed"])
 
 
+def set_publish_connection_state(
+    session: Session, *, server_url: str, username: str, connected: bool
+) -> None:
+    """`app/api/publish_settings.py`専用：接続・切断時に3キーを一括更新する。
+    `PublishConnectionSettingsUpdate`（`PATCH /settings`経由）は`server_url`しか
+    持たないため、`username`・`connected`はこの専用関数からのみ書き込む。
+    """
+    _set_str(session, PUBLISH_SERVER_URL, server_url)
+    _set_str(session, PUBLISH_USERNAME, username)
+    _set_bool(session, PUBLISH_CONNECTED, connected)
+
+
+def _update_publish_connection(session: Session, **fields: object) -> None:
+    """`server_url`のみ更新する（`username`・`connected`は
+    `app/api/publish_settings.py`側のAPIのみが書き込む、スキーマに同名フィールドが無い）。"""
+    if fields.get("server_url") is not None:
+        _set_str(session, PUBLISH_SERVER_URL, fields["server_url"])
+
+
 def update_app_settings(
     session: Session,
     *,
@@ -704,6 +745,7 @@ def update_app_settings(
     quick_record: dict | None = None,
     vocab_mastery: dict | None = None,
     vocab_situation_limits: dict | None = None,
+    publish_connection: dict | None = None,
 ) -> AppSettings:
     if ai_connection:
         _update_ai_connection(session, **ai_connection)
@@ -727,6 +769,8 @@ def update_app_settings(
         _update_vocab_mastery(session, **vocab_mastery)
     if vocab_situation_limits:
         _update_vocab_situation_limits(session, **vocab_situation_limits)
+    if publish_connection:
+        _update_publish_connection(session, **publish_connection)
     session.flush()
     return get_app_settings(session)
 

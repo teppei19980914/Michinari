@@ -20,6 +20,7 @@ from app.schemas.setting import (
     PromptDegradationSettingsRead,
     PromptTemplateRead,
     PromptTemplateUpdate,
+    PublishConnectionSettingsRead,
     QuickRecordSettingsRead,
     ThresholdSettingsRead,
     VocabMasterySettingsRead,
@@ -46,6 +47,7 @@ def _serialize_settings(settings: settings_service.AppSettings) -> AppSettingsRe
         vocab_situation_limits=VocabSituationLimitsSettingsRead(
             **vars(settings.vocab_situation_limits)
         ),
+        publish_connection=PublishConnectionSettingsRead(**vars(settings.publish_connection)),
     )
 
 
@@ -87,6 +89,7 @@ def update_settings(
         quick_record=groups.get("quick_record"),
         vocab_mastery=groups.get("vocab_mastery"),
         vocab_situation_limits=groups.get("vocab_situation_limits"),
+        publish_connection=groups.get("publish_connection"),
     )
     session.commit()
     return _serialize_settings(updated)

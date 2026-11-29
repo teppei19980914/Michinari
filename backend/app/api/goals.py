@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.books import serialize_book
 from app.api.materials import serialize_material
 from app.api.work import serialize_work_assignment, serialize_work_member
+from app.constants.enums import PublishUnpublishReason
 from app.database import get_db
 from app.models.goal import ExamSubject, Goal
 from app.schemas.book import BookCreate, BookRead
@@ -51,6 +52,7 @@ from app.services import (
     goal_service_lifecycle,
     goal_service_load_profile,
     material_service,
+    publish_local_service,
     roadmap_service,
     subject_service,
     work_member_service,
@@ -188,10 +190,17 @@ def update_slot_allocations(
 
 @router.delete("/goals/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_goal(goal_id: int, session: Session = Depends(get_db)) -> None:
-    """目標を物理削除する（実行中以外のすべて。関連データは常にカスケード削除、開発Todo 1-4）。"""
+    """目標を物理削除する（実行中以外のすべて。関連データは常にカスケード削除、開発Todo 1-4）。
+
+    Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
+    物理削除は履歴を残さない仕様のため、`publish_target`がカスケード削除される前に
+    対象一覧だけ取得しておく。
+    """
     goal = goal_service.get_goal(session, goal_id)
+    publish_targets = publish_local_service.find_enabled_targets_for_goal(session, goal_id)
     goal_service.delete_goal(session, goal)
     session.commit()
+    publish_local_service.delete_remote_targets_silently(session, publish_targets)
 
 
 @router.patch("/goals/{goal_id}/archive", response_model=GoalRead)
@@ -237,18 +246,34 @@ def resume_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalResumeR
 
 @router.post("/goals/{goal_id}/complete", response_model=GoalRead)
 def complete_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalRead:
-    """完了する（実行中→完了。読書では「読了」と表示する、開発Todo 1-3）。"""
+    """完了する（実行中→完了。読書では「読了」と表示する、開発Todo 1-3）。
+
+    Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
+    publish_serverへの到達に失敗しても完了操作自体は失敗させない
+    （`publish_local_service.unpublish_goal_targets_best_effort`参照）。
+    """
     goal = goal_service.get_goal(session, goal_id)
     goal_service_lifecycle.complete_goal(session, goal)
+    session.commit()
+    publish_local_service.unpublish_goal_targets_best_effort(
+        session, goal_id, PublishUnpublishReason.GOAL_COMPLETED
+    )
     session.commit()
     return serialize_goal(goal)
 
 
 @router.post("/goals/{goal_id}/abandon", response_model=GoalRead)
 def abandon_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalRead:
-    """中断する（実行中・一時停止→中断。仕事では「中止・打ち切り」と表示する、開発Todo 1-3）。"""
+    """中断する（実行中・一時停止→中断。仕事では「中止・打ち切り」と表示する、開発Todo 1-3）。
+
+    Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
+    """
     goal = goal_service.get_goal(session, goal_id)
     goal_service_lifecycle.abandon_goal(session, goal)
+    session.commit()
+    publish_local_service.unpublish_goal_targets_best_effort(
+        session, goal_id, PublishUnpublishReason.GOAL_ABANDONED
+    )
     session.commit()
     return serialize_goal(goal)
 
