@@ -22,12 +22,15 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models.quiz import QuizQuestion
-from app.models.vocab import VocabCard
-from app.services import calendar_service, goal_service, schedule_service, vocab_service
+from app.services import (
+    calendar_service,
+    goal_service,
+    quiz_service,
+    schedule_service,
+    vocab_service,
+)
 
 
 def canonical_json(payload: dict) -> str:
@@ -127,21 +130,9 @@ def build_quiz_snapshot(session: Session, deck_id: int) -> dict:
     （`QuizQuestionUploadRequest`形）。D-03：`vocab_card_id`がこのデッキのカードに
     実在する行のみを対象にする（テーマ由来は構造的に含まれない）。
     """
-    card_ids = [
-        row[0]
-        for row in session.execute(select(VocabCard.id).where(VocabCard.deck_id == deck_id)).all()
-    ]
-    if not card_ids:
+    questions = quiz_service.list_vocab_sourced_questions_for_deck(session, deck_id)
+    if not questions:
         return {"questions": []}
-    questions = (
-        session.execute(
-            select(QuizQuestion)
-            .where(QuizQuestion.vocab_card_id.in_(card_ids))
-            .order_by(QuizQuestion.id)
-        )
-        .scalars()
-        .all()
-    )
     return {
         "questions": [
             {

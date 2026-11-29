@@ -14,8 +14,10 @@ APIトークンはこのテーブル群には含まれない（DPAPI暗号化し
 
 既存`quiz_answer_log`へ`client_answer_uuid`（nullable、unique index）・`uploaded_at`
 （nullable）の2列を追加する（ローカル解答実績のWeb同期機能、このセッション中に追加確定した
-要件）。両方NULL許容の列追加のみで既存行への影響は無い（CODING_RULES「新規テーブルのみは
-対象外」と同様、既存データが無い列への追加のため移行テストは不要）。
+要件）。この`add_column`はCODING_RULES.md「DBマイグレーションのテスト」の対象（create_table
+限定の対象外規定には当たらない）であり、既存データがある状態への適用を検証する専用テスト
+（`backend/tests/test_migration_data.py`の
+`test_publish_tables_migration_preserves_existing_quiz_answer_log_rows`）を追加済み。
 """
 
 from typing import Sequence, Union

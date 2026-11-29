@@ -1145,6 +1145,59 @@ def test_vocab_deck_consolidation_migration_leaves_single_deck_and_other_goals_u
     assert goal_2_deck_count == 0
 
 
+def test_publish_tables_migration_preserves_existing_quiz_answer_log_rows(tmp_path, monkeypatch):
+    """既存`quiz_answer_log`への`client_answer_uuid`・`uploaded_at`列追加
+    （a1f3c9d02b77）を、既存データがある状態への適用として検証する（CODING_RULES.md
+    「DBマイグレーションのテスト」。本マイグレーションは新規2テーブルのcreate_tableに加え
+    既存テーブルへのadd_columnを含むため、create_table限定の対象外規定には当たらない）。
+    既存行は両列ともNULLのまま保持され、ユニーク索引を持つ列が複数行NULLでも
+    （SQLiteの挙動として）エラーにならないことを確認する。
+    """
+    db_path = tmp_path / "publish_tables_migration_quiz_answer_log.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("f9acb1463cf0")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO goal (id, category, name, start_date, status, updated_at, created_at) "
+            "VALUES (1, 'EXAM', '資格目標A', '2026-01-01', 'ACTIVE', "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO recap_theme (id, goal_id, name, body, updated_at, created_at) "
+            "VALUES (1, 1, 'テーマA', '本文', '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO quiz_question (id, theme_id, question_text, choice_1, choice_2, "
+            "choice_3, choice_4, correct_choice_index, explanation, citation_date, "
+            "interval_index, next_due_date, last_answered_at, created_at) "
+            "VALUES (1, 1, '問題文', '選択肢1', '選択肢2', '選択肢3', '選択肢4', 0, '解説', "
+            "'2026-01-01', 0, '2026-01-02', NULL, '2026-01-01T00:00:00')"
+        )
+        # 2件挿入し、両方NULLでもユニーク索引付与後にエラーにならないことを確認する。
+        connection.execute(
+            "INSERT INTO quiz_answer_log (id, theme_id, question_id, is_correct, answered_at, "
+            "created_at) "
+            "VALUES (1, 1, 1, 1, '2026-01-02T00:00:00', '2026-01-02T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO quiz_answer_log (id, theme_id, question_id, is_correct, answered_at, "
+            "created_at) "
+            "VALUES (2, 1, 1, 0, '2026-01-03T00:00:00', '2026-01-03T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        rows = connection.execute(
+            "SELECT id, is_correct, client_answer_uuid, uploaded_at FROM quiz_answer_log "
+            "ORDER BY id"
+        ).fetchall()
+
+    assert rows == [(1, 1, None, None), (2, 0, None, None)]
+
+
 def test_schedule_tables_migration_upgrade_preserves_existing_goal_rows(tmp_path, monkeypatch):
     """新規create_tableのみのマイグレーション（b4bff554312c）でも、既存の他テーブルの行
     （目標）が保持され、新テーブルへ目標IDで行を追加できることを確認する

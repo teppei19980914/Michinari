@@ -79,6 +79,23 @@ def test_sync_pending_answers_reconstructs_wrong_choice_index(seeded_session, fa
     assert entries[0]["is_correct"] is False
 
 
+def test_sync_pending_answers_reconstructs_wrong_choice_index_wraps_around_at_three(
+    seeded_session, fake_upload
+):
+    """正解番号が選択肢の最後（index=3）の場合、不正解時の再構成が0へ折り返すこと
+    （`_reconstruct_chosen_index`の`(correct_choice_index + 1) % 4`、境界値）。"""
+    goal = make_goal(seeded_session)
+    deck = make_vocab_deck(seeded_session, goal)
+    card = make_vocab_card(seeded_session, deck)
+    question = make_quiz_question(seeded_session, card, correct_choice_index=3)
+    make_answer_log(seeded_session, question, is_correct=False)
+
+    publish_answer_sync_service.sync_pending_answers(seeded_session, _SERVER_URL, _TOKEN, deck.id)
+
+    entries = fake_upload[0][3]
+    assert entries[0]["chosen_index"] == 0  # (3 + 1) % 4
+
+
 def test_sync_pending_answers_skips_already_uploaded_logs(seeded_session, fake_upload):
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)

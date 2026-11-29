@@ -24,26 +24,15 @@ from sqlalchemy.orm import Session
 
 from app.models.base import utcnow
 from app.models.quiz import QuizAnswerLog, QuizQuestion
-from app.models.vocab import VocabCard
-from app.services import publish_client_service
+from app.services import publish_client_service, quiz_service
 
 
 def _pending_answer_logs(session: Session, deck_id: int) -> list[QuizAnswerLog]:
     """そのデッキの単語帳由来の問題に対する、未アップロードの解答ログを返す。"""
-    card_ids = [
-        row[0]
-        for row in session.execute(select(VocabCard.id).where(VocabCard.deck_id == deck_id)).all()
-    ]
-    if not card_ids:
+    questions = quiz_service.list_vocab_sourced_questions_for_deck(session, deck_id)
+    if not questions:
         return []
-    question_ids = [
-        row[0]
-        for row in session.execute(
-            select(QuizQuestion.id).where(QuizQuestion.vocab_card_id.in_(card_ids))
-        ).all()
-    ]
-    if not question_ids:
-        return []
+    question_ids = [question.id for question in questions]
     return list(
         session.execute(
             select(QuizAnswerLog).where(
