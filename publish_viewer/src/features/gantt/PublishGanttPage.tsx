@@ -11,8 +11,11 @@ import { PublishGanttChart } from './PublishGanttChart'
 import { toScheduleGanttItems } from './ganttItemMapping'
 
 const LABEL_COLUMN_WIDTH_REM = 8
-const DAY_WIDTH_MIN_REM = 1.5
-const DAY_WIDTH_MAX_REM = 3
+// ローカル版の既定値（backend/app/init/seed_data.py の app_setting
+// schedule.gantt_day_width_min_rem/max_rem）と同じ値にして、見た目の密度を揃える。
+// 公開ビューアには設定画面が無く、利用者ごとの変更はできない（D-06、閲覧専用）。
+const DAY_WIDTH_MIN_REM = 1.75
+const DAY_WIDTH_MAX_REM = 4.5
 /** データ未取得時（ローディング中）の計算用フォールバック値。実際には描画されない
  * （フックはReactのルール上、早期returnより前で常に呼ぶ必要があるため便宜上渡す）。 */
 const FALLBACK_TODAY_ISO = '1970-01-01'

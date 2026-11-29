@@ -417,6 +417,18 @@
 | dry-reviewer | LOW〜MEDIUM | 各画面の「取得失敗→ErrorState／未取得→LoadingState／空→案内文」という3分岐パターンがpublish_viewer内で素朴に繰り返されている | **対応せず・記録のみ**：既存`frontend/src/features/analytics/`配下の複数タブにも同種の未共通化パターンが既にあり、本単位で新たに悪化させたものではないため今回は見送る。画面数が増える場合は共通コンポーネント化を検討する |
 | style-reviewer | LOW | `LoginPage.tsx`・`PublishListPage.tsx`・`PublishVocabDeckPage.tsx`の3ファイルのみファイル先頭の役割コメントが無く、同単位の他ファイルと記載粒度が不統一だった | 修正済み：他ページと同じ粒度でコメントを追加した |
 
+**コミット前チェック（最終確認、2026-11-29）**
+- OSV（`osv-scanner scan -r .`、依存脆弱性スキャン）：361パッケージ（npm、ルートlockfile統合後）
+  ＋既存のbackend/publish_server分を含め**検出ゼロ**
+- パフォーマンス：`publish_viewer/src/features/auth/AuthContext.tsx`のContext値を`useMemo`で
+  安定化（無いと親の再描画ごとに新しいオブジェクトが生成され、`useAuth()`を使う全ての子が
+  不要に再描画される）。ループ内DB問い合わせに相当する処理は無し（publish_viewerはSPA、
+  publish_server側は単位1・2で既にレビュー済み）
+- 横展開チェック：`PublishGanttPage.tsx`の日幅上限・下限（`DAY_WIDTH_MIN_REM`/`MAX_REM`）が
+  ローカル版の既定値（`backend/app/init/seed_data.py`の`schedule.gantt_day_width_min_rem`
+  `=1.75`／`max_rem=4.5`）と異なる値（1.5／3の仮置き）になっていたため、見た目の密度を
+  揃える目的で既定値に一致させた（公開ビューアには設定画面が無いため固定値のまま）
+
 **変更ファイル一覧（新規）**
 - ルート`package.json`（npm workspaces）・`.npmrc`・`.gitignore`追記
 - `packages/schedule-gantt-shared/`一式（`package.json`・`tsconfig.json`・`vite.config.ts`・
