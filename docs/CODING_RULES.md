@@ -142,6 +142,8 @@ DRY違反（重複）とは別に、単一のファイル/関数が肥大化・�
 | 1ファイルが肥大化しているが、複数カテゴリの分岐がほとんどの関数内に混在しており上記のカテゴリ別分割が馴染まない場合（例: `goal_service.py`は目標CRUD・状態遷移が中心で、各関数内でカテゴリ分岐を抱える構造） | 処理の段階別に分割する。元のファイル名を残し共通ガード・CRUD等の中心部分を元のファイル名のまま残し（`goal_service.py`）、処理の段階ごとに`<元の名前>_<処理の段階>.py`（例: `goal_service_lifecycle.py`＝状態遷移、`goal_service_load_profile.py`＝負荷プロファイルCRUD）へ分割する。複数の分割先から共通して呼ばれる関数（例: `_append_status_history`は`create_goal`からも直接呼ばれる）は、呼び出し元の分布を確認したうえで元のファイル（中心部分）側に残す（実装フェーズ分割計画書S02） |
 | 色・配色（UIリッチ化、明暗・アクセントカラー対応） | `frontend/src/index.css`のセマンティックトークン（`bg-surface`/`text-text-primary`/`bg-accent`等）を使う。`bg-white`・`text-gray-900`・`bg-blue-600`等Tailwind標準パレットの直書きは禁止（ダークモードで背景・文字が同化する不具合の原因になるため）。目標種別バッジ等「意味を持つ固定色」は例外として明暗共通の直書きで良い |
 | Web公開サービス（別プロセス・別デプロイ単位として動く新規サブシステム） | リポジトリ直下に新規トップレベルディレクトリ（例: `publish_server/`）を切り、`backend/`とは別の`pyproject.toml`・別の`.venv`（uv管理）・別のAlembic・別のドメイン例外/エラーコード実装を持つ。`backend/app/*`からimportしない（別デプロイ単位のため依存を作らない）。配布物（PyInstaller、`backend/scripts/build_package.py`）には同梱しない（開発Todo_Web公開_v1.0 D-12・D-23・D-24） |
+| Web公開ビューア（公開物の閲覧・回答専用フロントエンド、単位3） | リポジトリ直下に新規トップレベルディレクトリ`publish_viewer/`を切る。`publish_server`とは別オリジン（別デプロイ単位）として分離し、`frontend/`の画面コードを直接importしない。配布物（PyInstaller）には同梱しない |
+| フロントエンド2プロジェクト間で共有する処理（二重実装の回避、単位3） | npm workspaces（ルート`package.json`の`workspaces`）配下の`packages/<name>/`へ切り出し、両プロジェクトの`package.json`から依存として参照する（`"<name>": "*"`）。元の配置場所には再エクスポートのみのシム（1行）を残し、既存の呼び出し元のimportは変更しない。依存関係のインストールはリポジトリ直下で行う（`OPERATIONS.md`「開発環境セットアップ」参照） |
 
 詳細なディレクトリ構成は設計書 データ構造編 第8章を参照。
 

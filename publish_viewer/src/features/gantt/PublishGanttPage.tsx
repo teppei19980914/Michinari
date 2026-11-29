@@ -1,0 +1,100 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link, useParams } from 'react-router-dom'
+import { useScheduleGridGeometry, useViewportWidthRem } from 'schedule-gantt-shared'
+import { getGanttSnapshot } from '../../api/view'
+import { getToday } from '../../api/today'
+import { LoadingState } from '../../components/LoadingState'
+import { ErrorState } from '../../components/ErrorState'
+import { ROUTES } from '../../constants/routes'
+import { t } from '../../locales/t'
+import { PublishGanttChart } from './PublishGanttChart'
+import { toScheduleGanttItems } from './ganttItemMapping'
+
+const LABEL_COLUMN_WIDTH_REM = 8
+const DAY_WIDTH_MIN_REM = 1.5
+const DAY_WIDTH_MAX_REM = 3
+/** データ未取得時（ローディング中）の計算用フォールバック値。実際には描画されない
+ * （フックはReactのルール上、早期returnより前で常に呼ぶ必要があるため便宜上渡す）。 */
+const FALLBACK_TODAY_ISO = '1970-01-01'
+
+/** ガント閲覧画面（単位3、D-06 閲覧専用）。土日祝の色分け・帯の位置計算は
+ * `schedule-gantt-shared`（既存ロジックの再利用、D-05）。祝日の個別日付は公開時に
+ * スナップショットへ同梱された一覧（`snapshot.holidays`）を使う。 */
+export function PublishGanttPage() {
+  const { snapshotId } = useParams<{ snapshotId: string }>()
+  const viewportWidthRem = useViewportWidthRem()
+  const snapshotQuery = useQuery({
+    queryKey: ['gantt-detail', snapshotId],
+    queryFn: () => getGanttSnapshot(snapshotId ?? ''),
+  })
+  const todayQuery = useQuery({ queryKey: ['today'], queryFn: getToday })
+
+  const snapshot = snapshotQuery.data
+  const today = todayQuery.data?.logical_date ?? FALLBACK_TODAY_ISO
+  const holidayIsoDates = new Set(snapshot?.holidays ?? [])
+  const items = toScheduleGanttItems(snapshot?.items ?? [])
+  // フックはReactのルール上、早期returnより前で常に同じ順序で呼ぶ必要がある（oxlint
+  // react/rules-of-hooks）。データ未取得時はitems=[]のため計算結果は使われない。
+  const geometry = useScheduleGridGeometry(
+    items,
+    today,
+    DAY_WIDTH_MIN_REM,
+    DAY_WIDTH_MAX_REM,
+    holidayIsoDates,
+    viewportWidthRem,
+    LABEL_COLUMN_WIDTH_REM,
+  )
+
+  const backLink = (
+    <Link to={ROUTES.list()} className="text-sm text-accent underline">
+      {t('gantt.backLink')}
+    </Link>
+  )
+
+  if (snapshotQuery.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        {backLink}
+        <ErrorState error={snapshotQuery.error} onRetry={() => snapshotQuery.refetch()} />
+      </div>
+    )
+  }
+  if (todayQuery.isError) {
+    return (
+      <div className="flex flex-col gap-4">
+        {backLink}
+        <ErrorState error={todayQuery.error} onRetry={() => todayQuery.refetch()} />
+      </div>
+    )
+  }
+  if (!snapshot) {
+    return (
+      <div className="flex flex-col gap-4">
+        {backLink}
+        <LoadingState />
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {backLink}
+      <h1 className="text-lg font-semibold text-text-primary">{snapshot.goal_name}</h1>
+      {snapshot.items.length === 0 ? (
+        <p className="text-sm text-text-muted">{t('gantt.emptyItems')}</p>
+      ) : (
+        <PublishGanttChart
+          snapshotItems={snapshot.items}
+          items={items}
+          range={geometry.range}
+          dayWidthRem={geometry.dayWidthRem}
+          ganttWidthRem={geometry.ganttWidthRem}
+          dayTypeRuns={geometry.dayTypeRuns}
+          todayLineLeftRem={geometry.todayLineLeftRem}
+          today={today}
+          labelColumnWidthRem={LABEL_COLUMN_WIDTH_REM}
+        />
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+/* npm workspaces の共有パッケージ（schedule-gantt-shared、単位3）はnode_modulesへの
+   シンボリックリンク経由で解決されるため、Tailwind v4の自動コンテンツ検出
+   （node_modules配下を既定で除外）に乗らない。frontend/src/index.cssと同じ対応。 */
+@source '../../packages/schedule-gantt-shared/src';
+
+/* セマンティックカラートークン。frontend/src/index.cssと同じ考え方（CODING_RULES.md
+ * 「色・配色」）だが、本アプリは手動テーマ切替を持たないため`prefers-color-scheme`のみで
+ * 切り替える（設定画面が無いため、frontend側のdata-theme手動切替の仕組みは不要）。 */
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --surface-muted: #f9fafb; /* gray-50 */
+  --border: #e5e7eb; /* gray-200 */
+  --border-strong: #d1d5db; /* gray-300 */
+  --text-primary: #111827; /* gray-900 */
+  --text-secondary: #374151; /* gray-700 */
+  --text-muted: #4b5563; /* gray-600 */
+  --text-disabled: #9ca3af; /* gray-400 */
+
+  --accent: #2563eb; /* blue-600 */
+  --accent-hover: #1d4ed8; /* blue-700 */
+  --accent-disabled: #93c5fd; /* blue-300 */
+  --accent-muted-bg: #eff6ff; /* blue-50 */
+  --accent-muted-text: #1d4ed8; /* blue-700 */
+
+  --danger-text: #dc2626; /* red-600 */
+  --success: #16a34a; /* green-600 */
+
+  /* ガント表示（schedule-gantt-shared再利用、単位3）専用トークン。
+     frontend/src/index.cssの同名トークンと同じ値。 */
+  --schedule-saturday-bg: #dbeafe; /* blue-100 */
+  --schedule-holiday-bg: #fee2e2; /* red-100 */
+  --schedule-planned-bg: #e5e7eb; /* gray-200 */
+  --schedule-today-line: var(--danger-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #111827; /* gray-900 */
+    --surface-muted: #1f2937; /* gray-800 */
+    --border: #374151; /* gray-700 */
+    --border-strong: #4b5563; /* gray-600 */
+    --text-primary: #f9fafb; /* gray-50 */
+    --text-secondary: #d1d5db; /* gray-300 */
+    --text-muted: #9ca3af; /* gray-400 */
+    --text-disabled: #4b5563; /* gray-600 */
+
+    --accent-muted-bg: color-mix(in oklab, var(--accent) 24%, var(--surface));
+    --accent-muted-text: color-mix(in oklab, var(--accent) 55%, white);
+
+    --danger-text: #f87171; /* red-400 */
+    --success: #22c55e; /* green-500 */
+
+    --schedule-saturday-bg: color-mix(in oklab, #60a5fa 22%, var(--surface));
+    --schedule-holiday-bg: color-mix(in oklab, #f87171 20%, var(--surface));
+    --schedule-planned-bg: color-mix(in oklab, #9ca3af 30%, var(--surface));
+  }
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-text-disabled: var(--text-disabled);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-disabled: var(--accent-disabled);
+  --color-accent-muted-bg: var(--accent-muted-bg);
+  --color-accent-muted-text: var(--accent-muted-text);
+  --color-danger-text: var(--danger-text);
+  --color-success: var(--success);
+  --color-schedule-saturday-bg: var(--schedule-saturday-bg);
+  --color-schedule-holiday-bg: var(--schedule-holiday-bg);
+  --color-schedule-planned-bg: var(--schedule-planned-bg);
+  --color-schedule-today-line: var(--schedule-today-line);
+}
+
+body {
+  margin: 0;
+  background-color: var(--surface);
+  color: var(--text-primary);
+}
