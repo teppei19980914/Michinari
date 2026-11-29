@@ -1,5 +1,6 @@
 import { t } from '../../locales/t'
 import type { PublishTargetRead } from '../../api/publish'
+import { keyForTarget } from './publishTargetKey'
 
 /** 公開内容の確認画面（読み取り専用、選択画面から複雑度対策で分離）。
  *
