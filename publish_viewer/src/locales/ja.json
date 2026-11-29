@@ -1,0 +1,64 @@
+{
+  "app": {
+    "title": "ミチナリ 公開ビューア"
+  },
+  "nav": {
+    "logoutButton": "ログアウト"
+  },
+  "login": {
+    "heading": "ログイン",
+    "usernameLabel": "ユーザー名",
+    "passwordLabel": "パスワード",
+    "submitButton": "ログイン",
+    "submittingButton": "ログイン中…"
+  },
+  "list": {
+    "heading": "公開物一覧",
+    "ganttHeading": "ガントチャート",
+    "vocabHeading": "単語帳",
+    "emptyGantt": "公開されているガントチャートはありません",
+    "emptyVocab": "公開されている単語帳はありません"
+  },
+  "gantt": {
+    "backLink": "一覧に戻る",
+    "legendPlanned": "予定",
+    "legendActual": "実績",
+    "legendSaturday": "土曜",
+    "legendHoliday": "日曜・祝日",
+    "todayLabel": "本日",
+    "emptyItems": "項目がありません"
+  },
+  "vocab": {
+    "backLink": "一覧に戻る",
+    "startQuizButton": "復習クイズに挑戦する",
+    "emptyCards": "カードがありません",
+    "cardTypeTerm": "用語",
+    "cardTypeSituation": "状況",
+    "cardCount": "{{count}}件"
+  },
+  "quiz": {
+    "backToDeckLink": "単語帳に戻る",
+    "progressLabel": "{{current}} / {{total}}",
+    "submitButton": "回答する",
+    "correctLabel": "正解",
+    "incorrectLabel": "不正解",
+    "explanationHeading": "解説",
+    "nextButton": "次の問題へ",
+    "completedHeading": "すべての問題に回答しました",
+    "noQuestions": "問題がありません"
+  },
+  "common": {
+    "loading": "読み込み中…",
+    "retryButton": "再試行"
+  },
+  "errors": {
+    "SESSION_REQUIRED": "セッションが切れました。再度ログインしてください。",
+    "INVALID_CREDENTIALS": "ユーザー名またはパスワードが正しくありません。",
+    "NOT_FOUND": "この項目は見つかりません（公開が停止された可能性があります）。",
+    "CSRF_TOKEN_INVALID": "画面を再読み込みしてからやり直してください。",
+    "VALIDATION_ERROR": "入力内容を確認してください。",
+    "DUPLICATE_CLIENT_ANSWER_UUID": "回答の送信に失敗しました。もう一度お試しください。",
+    "NETWORK_ERROR": "通信エラーが発生しました。しばらくしてから再度お試しください。",
+    "default": "エラーが発生しました。"
+  }
+}

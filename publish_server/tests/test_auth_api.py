@@ -54,6 +54,42 @@ def test_login_sets_secure_httponly_samesite_cookie_and_returns_csrf(client):
     assert len(body["csrf_token"]) > 10
 
 
+def test_session_endpoint_returns_account_and_same_csrf_token_as_login(client):
+    """単位3：ページ再読み込み対応（`GET /auth/session`、CSRFトークンをメモリ以外に
+    保存しないため、再読み込み時にセッションCookieだけから再取得できる必要がある）。"""
+    client.post(
+        "/api/v1/auth/account", json={"username": "quinn3", "password": "correct-horse-battery"}
+    )
+    login_response = client.post(
+        "/api/v1/auth/login", json={"username": "quinn3", "password": "correct-horse-battery"}
+    )
+    csrf_from_login = login_response.json()["csrf_token"]
+
+    response = client.get("/api/v1/auth/session")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["account"]["username"] == "quinn3"
+    assert body["csrf_token"] == csrf_from_login
+
+
+def test_session_endpoint_without_cookie_is_rejected(client):
+    response = client.get("/api/v1/auth/session")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_REQUIRED"
+
+
+def test_session_endpoint_after_logout_is_rejected(client):
+    csrf = _create_and_login(client, "quinn4")
+    client.post("/api/v1/auth/logout", headers={CSRF_HEADER_NAME: csrf})
+
+    response = client.get("/api/v1/auth/session")
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "SESSION_REQUIRED"
+
+
 def test_health_check_returns_200(client):
     assert client.get("/health").status_code == 200
 

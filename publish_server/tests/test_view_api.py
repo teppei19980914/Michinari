@@ -31,6 +31,36 @@ def test_view_goals_and_gantt_detail_round_trips_uploaded_content(client):
     assert detail["cells"][0]["value"] == "進捗良好"
 
 
+def test_view_gantt_detail_round_trips_holidays(client):
+    """単位3：公開時に同梱した祝日の個別日付が、閲覧時にそのまま返ること。"""
+    csrf = create_and_login(client, "alice2")
+    token = issue_api_token(client, csrf)
+    holidays = ["2026-01-01", "2026-01-12"]
+    client.put(
+        "/api/v1/publish/gantt/1",
+        json=gantt_payload("資格A", holidays=holidays),
+        headers=bearer_header(token),
+    )
+
+    snapshot_id = client.get("/api/v1/view/goals").json()[0]["id"]
+    detail = client.get(f"/api/v1/view/gantt/{snapshot_id}").json()
+
+    assert detail["holidays"] == holidays
+
+
+def test_view_gantt_detail_defaults_holidays_to_empty_list_when_omitted(client):
+    """既存ペイロード（`holidays`キー無し）が無改修で通り、既定値が空リストになること
+    （単位2からの既存契約を壊さないことの回帰確認）。"""
+    csrf = create_and_login(client, "alice3")
+    token = issue_api_token(client, csrf)
+    client.put("/api/v1/publish/gantt/1", json=gantt_payload("資格A"), headers=bearer_header(token))
+
+    snapshot_id = client.get("/api/v1/view/goals").json()[0]["id"]
+    detail = client.get(f"/api/v1/view/gantt/{snapshot_id}").json()
+
+    assert detail["holidays"] == []
+
+
 def test_view_vocab_decks_and_detail_round_trips_uploaded_content(client):
     csrf = create_and_login(client, "bob")
     token = issue_api_token(client, csrf)

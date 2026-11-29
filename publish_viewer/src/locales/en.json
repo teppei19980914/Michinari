@@ -1,0 +1,64 @@
+{
+  "app": {
+    "title": "Michinari Publish Viewer"
+  },
+  "nav": {
+    "logoutButton": "Log out"
+  },
+  "login": {
+    "heading": "Log in",
+    "usernameLabel": "Username",
+    "passwordLabel": "Password",
+    "submitButton": "Log in",
+    "submittingButton": "Logging in…"
+  },
+  "list": {
+    "heading": "Published items",
+    "ganttHeading": "Gantt charts",
+    "vocabHeading": "Vocabulary decks",
+    "emptyGantt": "No Gantt charts are published",
+    "emptyVocab": "No vocabulary decks are published"
+  },
+  "gantt": {
+    "backLink": "Back to list",
+    "legendPlanned": "Planned",
+    "legendActual": "Actual",
+    "legendSaturday": "Saturday",
+    "legendHoliday": "Sunday / holiday",
+    "todayLabel": "Today",
+    "emptyItems": "No items"
+  },
+  "vocab": {
+    "backLink": "Back to list",
+    "startQuizButton": "Start review quiz",
+    "emptyCards": "No cards",
+    "cardTypeTerm": "Term",
+    "cardTypeSituation": "Situation",
+    "cardCount": { "one": "{{count}} card", "other": "{{count}} cards" }
+  },
+  "quiz": {
+    "backToDeckLink": "Back to deck",
+    "progressLabel": "{{current}} / {{total}}",
+    "submitButton": "Submit",
+    "correctLabel": "Correct",
+    "incorrectLabel": "Incorrect",
+    "explanationHeading": "Explanation",
+    "nextButton": "Next question",
+    "completedHeading": "You answered all the questions",
+    "noQuestions": "No questions"
+  },
+  "common": {
+    "loading": "Loading…",
+    "retryButton": "Retry"
+  },
+  "errors": {
+    "SESSION_REQUIRED": "Your session has expired. Please log in again.",
+    "INVALID_CREDENTIALS": "Incorrect username or password.",
+    "NOT_FOUND": "This item was not found (it may have been unpublished).",
+    "CSRF_TOKEN_INVALID": "Please reload the page and try again.",
+    "VALIDATION_ERROR": "Please check your input.",
+    "DUPLICATE_CLIENT_ANSWER_UUID": "Failed to submit the answer. Please try again.",
+    "NETWORK_ERROR": "A network error occurred. Please try again later.",
+    "default": "An error occurred."
+  }
+}

@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | v1.0 | 2026-11-28 | 初版（調査・設計・開発Todo作成のみ。ソースコード変更なし） |
 | v1.1 | 2026-11-28 | 単位1・単位2のソースコード実装を反映（状況・観点別レビュー結果・変更ファイル一覧を各単位の節に記載。本書自体の決定事項・データモデル・STRIDE分析は変更なし） |
+| v1.2 | 2026-11-29 | 単位3のソースコード実装を反映。単位1・2への小さな補強（`holidays_json`・`GET /auth/session`）、npm workspaces新設、`publish_viewer/`新規実装を記載。10章7節（単位5）を「実施する」で確定 |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -50,7 +51,7 @@
 | D-02 | Web側からNewtonXを一切呼ばない。問題はローカルで生成済みのものだけを公開。PATはPCの外に出さない | 利用者決定事項 |
 | D-03 | 公開する問題は`quiz_question.vocab_card_id`が入っている行のみ。`theme_id`由来は対象外 | `app/models/quiz.py:28-31`のCHECK制約`ck_quiz_question_single_source`で両カラムは排他的（`(theme_id IS NOT NULL) <> (vocab_card_id IS NOT NULL)`）であることを確認済み。`vocab_card_id IS NOT NULL`で一意に絞り込める |
 | D-04 | ガントは目標単位で公開対象を選ぶ。仕事目標は既定で対象外、選ぶと注意文を表示 | 利用者決定事項 |
-| D-05 | 祝日の土日色分け算出は「同じロジックを二重実装しない」を最優先。調査の結果、**祝日の個別日付はサーバ提供（`GET /holidays`）、曜日（土日）判定と色分け合成（`computeDayTypeRuns`）はフロント側**（`frontend/src/features/schedule/scheduleGanttGeometry.ts:108-154`）。公開ビューアはこの関数群を再利用する前提で単位3を設計する | バックエンド・フロントエンド両エージェントの調査で一致 |
+| D-05 | 祝日の土日色分け算出は「同じロジックを二重実装しない」を最優先。曜日（土日）判定と色分け合成（`computeDayTypeRuns`）はフロント側で、公開ビューアも同じ関数を再利用する（`packages/schedule-gantt-shared/`、単位3実装）。**祝日の個別日付は、当初「公開ビューアがローカルと同じ`GET /holidays`相当を叩く」としていたが、publish_serverには祝日データの取得元が無いため実現できないと単位3着手時に判明し、公開時にスナップショットへ同梱する方式へ変更した**（`published_gantt_snapshot.holidays_json`、2026-11-29利用者確認済み） | バックエンド・フロントエンド両エージェントの調査で一致（曜日判定部分）。祝日データの持たせ方は単位3着手時に変更 |
 | D-06 | Webは閲覧・回答専用。Web上で内容を編集する機能は作らない（双方向同期なし） | 利用者決定事項 |
 | D-07 | 正誤判定はpublish_serverで実施。回答前のレスポンスに正解番号・解説を含めない | 利用者決定事項。単位2のテストで情報漏洩チェックを必須化 |
 | D-08 | Web回答はpublish_serverに履歴記録（一意ID・回答日時・元の問題ID）。ローカル取込は単位5（任意）。MVPではWeb上で出題間隔を進めない | 利用者決定事項 |
@@ -59,7 +60,7 @@
 | D-11 | 共有リンクはMVP対象外。ただしテーブル設計だけ用意（公開物ごと・有効期限・取り消し・権限つき） | 利用者決定事項。3章データモデルで`share_link`テーブルを設計のみ先行させる |
 | D-12 | 新規トップレベルディレクトリ`publish_server/`に配置 | **既存`CODING_RULES.md`置き場所ルール表には新規トップレベルディレクトリの言及なし（確認済み・要追記、単位1タスク）** |
 | D-13 | 技術はPython 3.12 / FastAPI / SQLAlchemy 2.0 / Alembic、DBはPostgreSQLを初期案。接続先・秘密情報は環境変数 | 利用者決定事項 |
-| D-14 | Web画面は既存frontendの部品（ガント表示・ロケール）を再利用できる構成で、別エントリとしてビルドしサーバが配信する | `frontend/vite.config.ts`は現状**単一エントリーのみ**（`build.rollupOptions.input`等のマルチページ設定が無いことを確認済み）。拡張または別configファイル新設が必要（単位3） |
+| D-14 | ~~Web画面は既存frontendの部品（ガント表示・ロケール）を再利用できる構成で、別エントリとしてビルドしサーバが配信する~~ → **2026-11-29利用者確認済み（単位3着手時AskUserQuestion）：新規トップレベルディレクトリ`publish_viewer/`として実装し、publish_serverとは別オリジンの静的サイトとして分離デプロイする（サーバによる配信ではない）。既存部品の再利用はnpm workspaces（`packages/schedule-gantt-shared/`）経由に変更した（ロケールは独立デプロイを優先し複製）** | `frontend/vite.config.ts`は単一エントリーのみのため、別エントリー方式ではなく新規パッケージ方式を採用した |
 | D-15 | DockerfileをWeb公開サービス専用に置いてよいかは**要確認**（10章） | CLAUDE.md「Dockerは使わない」はデスクトップ配布（PyInstaller前提）の既存ルールで、publish_serverはサーバ側コンポーネントで配布方式が異なる。ルールの上書きに相当するため利用者確認必須 |
 | D-16 | Web公開アカウントは1人1つ。ローカルの「公開」画面で初回にID・パスワードを設定してアカウントを作る | 利用者決定事項 |
 | D-17 | パスワードはArgon2idでハッシュ化。ログイン試行回数制限と一時ロックを入れる | `argon2-cffi`公式ドキュメントでArgon2idを既定とすることを確認済み（0.1節）。具体的な回数・ロック時間は要確認（7章） |
@@ -85,7 +86,7 @@
 | `publish_account` | id(PK) / username(UNIQUE) / password_hash(Argon2id) / failed_login_count / locked_until / created_at / updated_at | 1アカウント=1利用者（D-16） |
 | `publish_api_token` | id(PK) / account_id(FK→publish_account, CASCADE) / token_hash(SHA-256等) / created_at / revoked_at(NULL可) / last_used_at | 平文トークンは発行時のみ返す。保存はハッシュのみ |
 | `publish_session` | id(PK, セッショントークンのハッシュ) / account_id(FK, CASCADE) / csrf_token / created_at / expires_at / last_seen_at | Cookieに入れる値はこのidに対応する乱数（D-18） |
-| `published_gantt_snapshot` | id(PK) / account_id(FK, CASCADE) / local_goal_id / goal_name / items_json / columns_json / cells_json / published_at / updated_at | `schedule_item`/`schedule_column`/`schedule_cell`相当の内容をJSONでスナップショット。祝日データ自体は含めず、公開ビューア側で既存`GET /holidays`相当を叩く（D-05） |
+| `published_gantt_snapshot` | id(PK) / account_id(FK, CASCADE) / local_goal_id / goal_name / items_json / columns_json / cells_json / holidays_json / published_at / updated_at | `schedule_item`/`schedule_column`/`schedule_cell`相当の内容をJSONでスナップショット。`holidays_json`は公開範囲に含まれる祝日の個別日付（単位3で追加。当初はD-05で「祝日データ自体は含めず公開ビューア側で既存`GET /holidays`相当を叩く」としていたが、publish_serverに祝日データの取得元が無いため単位3着手時に変更した） |
 | `published_vocab_deck` | id(PK) / account_id(FK, CASCADE) / local_deck_id / deck_name / cards_json / published_at / updated_at | `vocab_card`の`card_type`別フィールド流用規則（`backend/app/models/vocab.py:62-75`相当）を踏襲してJSON化 |
 | `published_quiz_question` | id(PK) / account_id(FK, CASCADE) / local_question_id / vocab_deck_snapshot_id(FK) / question_text / choices_json / correct_choice_index / explanation / published_at | `correct_choice_index`・`explanation`は回答完了まで応答に含めない（D-07、API層で制御） |
 | `quiz_answer_record` | id(PK, 一意ID) / account_id(FK, CASCADE) / question_id(FK→published_quiz_question) / chosen_index / is_correct / answered_at / client_answer_uuid(重複送信対策) | ローカル取込（単位5）時の照合キーとして`local_question_id`・`answered_at`を使う |
@@ -344,24 +345,137 @@
 
 ### 単位3：Web閲覧画面
 
-**概要**：ログイン、公開物の一覧、ガント閲覧、単語帳閲覧、問題の回答と正誤表示、スマホ表示。
+**状況（2026-11-29 実装完了）**：下記の変更ファイル一覧どおり実装済み。
 
-**変更ファイル一覧（新規・調査が必要）**
-- 公開ビューア用フロントエンドの配置場所（`frontend/`内の別エントリ vs 新規パッケージ）を単位3着手時に調査・決定（D-14）
-- `scheduleGanttGeometry.ts`等の既存ロジックの再利用方法（共有パッケージ化 or 複製、DRY原則との両立を検討。D-05）
-- ログイン画面、公開物一覧、ガント閲覧、単語帳閲覧、問題回答画面、スマホ対応CSS
-- `frontend/src/locales/ja.json,en.json`（`publish.*`キー追加、D-25）
+- `publish_server/`：既存144件（単位1・2）に新規6件（holidays往復2件・`/auth/session`3件・
+  マイグレーション1件）を追加した全150件が合格、カバレッジ100%、`ruff check`／
+  `ruff format --check`通過（単位1・2への補強、下記参照）。
+- `packages/schedule-gantt-shared/`（新規）：30件合格、カバレッジ100%、`oxlint`通過。
+- `publish_viewer/`（新規）：78件合格、カバレッジ100%、`oxlint`・`tsc -b`・`vite build`通過。
+- `frontend/`：266ファイル2122件合格、カバレッジ100%（共有パッケージ移行前と同数、デグレ無し）。
+- 実機検証：publish_server（`uv run uvicorn`）・publish_viewer（`npm run dev`）を実際に起動し、
+  アカウント作成→ログイン→`GET /auth/session`（再読み込み想定）→ガント公開＋閲覧
+  （祝日往復含む）→単語帳公開＋閲覧→クイズ公開＋一覧（正解番号・解説を含まないこと確認）
+  →回答（正誤判定）→CORSプリフライト応答、の一連をHTTP直叩きで確認した（ブラウザ操作の
+  自動化ツールは本セッションでは利用不可だったため、API層の実データでの往復確認で代替した）。
+
+**設計上の決定（単位3着手時にAskUserQuestionで確認、D-14の「要確認」を解消）**
+- 公開ビューアは新規トップレベルディレクトリ`publish_viewer/`に配置し、publish_serverとは
+  別オリジンの静的サイトとして分離デプロイする（publish_server自身はAPI専用のまま、
+  単位1・2のCSP`default-src 'none'`は変更しない）
+- ガントの祝日の個別日付は、公開時にスナップショットへ同梱する方式に変更した
+  （`published_gantt_snapshot.holidays_json`追加。当初のD-05「公開ビューアはローカルと
+  同じ`GET /holidays`相当を再利用する」はpublish_serverに祝日データの取得元が無いため
+  実現できないと判明したための変更。土日の判定自体は`computeDayTypeRuns`が日付から
+  直接算出するため変更なし）
+- 単位5（Webの回答履歴をローカルへ取り込み）は「実施する」で確定した（10章7節）。
+  正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答を取り込んで
+  反映する必要があるという利用者判断による。ローカル→Web方向の同期は不要（Web側は
+  正答率等を画面表示しないため）。単位4完了後に着手する
+
+**単位1・2への補強（単位3着手時に発覚したギャップ対応）**
+- `published_gantt_snapshot`に`holidays_json`列を追加（既定`"[]"`、マイグレーション
+  `c47a9e21d8f3`）。`GanttSnapshotUploadRequest.holidays`・`GanttSnapshotDetail.holidays`
+  （`list[date]`、既定空リスト）を追加し、既存ペイロード（`holidays`キー無し）は無改修で
+  通ることを確認済み（既存144件のテストは変更不要のまま全通過）
+- `GET /api/v1/auth/session`を新規追加。CSRFトークン・セッション情報をブラウザ記憶領域に
+  保存しない設計（CLAUDE.md規約）のため、ページ再読み込み後にCSRFトークンが失われる。
+  有効なセッションCookieから同じ値を再取得できるようにして、再読み込みごとの再ログインを
+  不要にする（GETのためCSRF検証不要）
+
+**npmワークスペース新設（`packages/schedule-gantt-shared/`、D-05）**
+- リポジトリ直下に`package.json`（workspaces）・`.npmrc`（legacy-peer-deps、frontend/.npmrc
+  と同じ理由）を新設。`frontend`・`publish_viewer`・`packages/*`を1つにまとめる
+- `frontend/src/features/schedule/scheduleGanttGeometry.ts`・`ScheduleGanttOverlay.tsx`・
+  `useScheduleGridGeometry.ts`・`frontend/src/utils/dateRange.ts`・
+  `frontend/src/features/schedule/useViewportWidthRem.ts`（dry-reviewerレビューで追加発見、
+  下記参照）の5ファイルを`packages/schedule-gantt-shared/src/`へ移動し、元の場所は
+  1行の再エクスポートのみのシムに変更した。呼び出し元12ファイルは無変更（事前にimport元を
+  全て一覧化してから実施、ユーザー指示どおり）。`scheduleGanttGeometry.ts`の
+  `ScheduleGanttItemInput.status`型は、元はbackend生成のOpenAPI型（`types/api.d.ts`）に
+  依存していたが、2つの別スキーマ（backend・publish_server）から参照されるため文字列
+  リテラル型を独自定義する形に変更した（挙動は変わらない）
+- `frontend/src/index.css`に`@source`ディレクティブを追加（Tailwind v4の自動コンテンツ
+  検出がnode_modules配下のシンボリックリンクをスキャンしないため、共有パッケージ側の
+  Tailwindクラスが生成されない問題への対応。ビルド後CSSに実際に生成されることを確認済み）
+- 実機検証で2つの非自明な問題を発見・解決した。(1) jsdomが`^30.0.1`のまま新しい
+  パッチ版（30.1.3）に解決され、VitestのBlob互換処理と衝突して`downloadBlob.ts`を使う
+  既存テストが落ちた→ルート`package.json`にjsdomを厳密な完全一致バージョンで固定して解決
+  （詳細はOPERATIONS.md「開発環境セットアップ」参照）。(2) publish_viewerでテストファイルが
+  複数あると全件が`TypeError: Cannot read properties of undefined (reading 'config')`で
+  落ちる問題→Vitest 4のVite devサーバ共有機能（`sharedViteServer`）が本構成と干渉している
+  と推定し、`vite.config.ts`で`basicSsl()`・`@tailwindcss/vite`をテスト実行時
+  （`process.env.VITEST`）は除外することで解消した
+
+**観点別レビュー（xss/label-checker/dry-reviewer/style-reviewer、2026-11-29並列実行）の結果と対応**：
+
+| 指摘元 | 重大度 | 内容 | 対応 |
+| --- | --- | --- | --- |
+| xss-reviewer | — | 危険なHTML挿入系APIの使用・Markdownレンダリング・CSPへの悪影響・`GET /auth/session`の情報漏洩、いずれも検出されず | 対応不要 |
+| label-checker | — | ハードコーディング文言は検出されず。`gantt.todayLabel`ロケールキーが定義済みだが未使用と判明 | 修正済み：ガント凡例に本日線の凡例項目を追加し、既存キーを使用するようにした |
+| dry-reviewer | MEDIUM | `useViewportWidthRem`が`frontend/src/features/schedule/useViewportWidthRem.ts`と`publish_viewer/`側で別実装として二重化していた（デバウンス・フォントサイズ追従の有無が食い違っていた） | 修正済み：`packages/schedule-gantt-shared/`へ統合し、`frontend`側はシム化、`publish_viewer`側の重複実装を削除した |
+| dry-reviewer | LOW〜MEDIUM | 各画面の「取得失敗→ErrorState／未取得→LoadingState／空→案内文」という3分岐パターンがpublish_viewer内で素朴に繰り返されている | **対応せず・記録のみ**：既存`frontend/src/features/analytics/`配下の複数タブにも同種の未共通化パターンが既にあり、本単位で新たに悪化させたものではないため今回は見送る。画面数が増える場合は共通コンポーネント化を検討する |
+| style-reviewer | LOW | `LoginPage.tsx`・`PublishListPage.tsx`・`PublishVocabDeckPage.tsx`の3ファイルのみファイル先頭の役割コメントが無く、同単位の他ファイルと記載粒度が不統一だった | 修正済み：他ページと同じ粒度でコメントを追加した |
+
+**コミット前チェック（最終確認、2026-11-29）**
+- OSV（`osv-scanner scan -r .`、依存脆弱性スキャン）：361パッケージ（npm、ルートlockfile統合後）
+  ＋既存のbackend/publish_server分を含め**検出ゼロ**
+- パフォーマンス：`publish_viewer/src/features/auth/AuthContext.tsx`のContext値を`useMemo`で
+  安定化（無いと親の再描画ごとに新しいオブジェクトが生成され、`useAuth()`を使う全ての子が
+  不要に再描画される）。ループ内DB問い合わせに相当する処理は無し（publish_viewerはSPA、
+  publish_server側は単位1・2で既にレビュー済み）
+- 横展開チェック：`PublishGanttPage.tsx`の日幅上限・下限（`DAY_WIDTH_MIN_REM`/`MAX_REM`）が
+  ローカル版の既定値（`backend/app/init/seed_data.py`の`schedule.gantt_day_width_min_rem`
+  `=1.75`／`max_rem=4.5`）と異なる値（1.5／3の仮置き）になっていたため、見た目の密度を
+  揃える目的で既定値に一致させた（公開ビューアには設定画面が無いため固定値のまま）
+
+**変更ファイル一覧（新規）**
+- ルート`package.json`（npm workspaces）・`.npmrc`・`.gitignore`追記
+- `packages/schedule-gantt-shared/`一式（`package.json`・`tsconfig.json`・`vite.config.ts`・
+  `.oxlintrc.json`・`src/dateRange.ts,scheduleGanttGeometry.ts,ScheduleGanttOverlay.tsx,
+  useScheduleGridGeometry.ts,useViewportWidthRem.ts,index.ts`＋対応するテスト5本）
+- `publish_viewer/`一式（`package.json`・`vite.config.ts`・`tsconfig*.json`・`index.html`・
+  `.oxlintrc.json`・`.gitignore`・`src/main.tsx,App.tsx,index.css`・
+  `src/api/client.ts,auth.ts,view.ts,quizAnswer.ts,today.ts`・
+  `src/constants/routes.ts,api.ts`・`src/locales/ja.json,en.json,t.ts,localeKeyUsage.test.ts`・
+  `src/components/Layout.tsx,LoadingState.tsx,ErrorState.tsx`・
+  `src/features/auth/useAuth.ts,AuthContext.tsx,AuthGuard.tsx,LoginPage.tsx`・
+  `src/features/publishList/PublishListPage.tsx`・
+  `src/features/gantt/PublishGanttPage.tsx,PublishGanttChart.tsx,PublishGanttRow.tsx,
+  ganttItemMapping.ts`・
+  `src/features/vocab/PublishVocabDeckPage.tsx,PublishVocabCardRow.tsx`・
+  `src/features/quiz/PublishQuizPage.tsx,QuizQuestionCard.tsx,QuizChoiceButton.tsx,
+  QuizResultPanel.tsx`・`src/test/renderWithProviders.tsx,fixtures.ts`・
+  `src/types/api.d.ts`（生成物）＋対応するテスト一式）
+- `publish_server/app/models/snapshot_gantt.py`（`holidays_json`追加）・
+  `app/schemas/gantt.py`（`holidays`追加）・`app/services/publish_service.py`・
+  `app/services/view_service.py`・`app/api/view.py`（holidays対応）・
+  `app/api/auth.py`（`GET /session`追加）・`app/alembic/versions/c47a9e21d8f3_*.py`（新規）・
+  `app/scripts/export_openapi.py`（新規）
+- `publish_server/tests/migration_helpers.py`（新規、`conftest.py`から共通化）・
+  `tests/test_migration_holidays_column.py`（新規）・既存テストへの追加（`test_auth_api.py`・
+  `test_view_api.py`・`publish_helpers.py`）
+- `frontend/src/features/schedule/scheduleGanttGeometry.ts,ScheduleGanttOverlay.tsx,
+  useScheduleGridGeometry.ts,useViewportWidthRem.ts`・`frontend/src/utils/dateRange.ts`
+  （シム化）・`frontend/src/index.css`（`@source`追加）・`frontend/package.json`（依存追加）
+- `docs/CODING_RULES.md`（置き場所ルールに2行追加）・`docs/OPERATIONS/07_デプロイ/
+  7.6_開発環境セットアップ.md`（npm workspaces・publish_server・publish_viewerの起動手順
+  追加）・`docs/INFRASTRUCTURE.md`（v0.3、公開ビューアのホスティング方針・Cookie前提を追加）
 
 **テスト観点**
-- 正常系：ログイン→一覧→各閲覧→回答→正誤表示。スマホ幅での表示崩れ無し
-- 異常系：ログイン失敗時のエラー表示、ネットワークエラー時の表示
-- 認可境界：他アカウントの公開物URLを直接指定してもアクセス不可
-- 不正入力：回答フォームへの不正値送信時のクライアント側検証
-- 認証突破試行：ログイン画面でのブルートフォース試行時のロックアウト表示
+- 正常系：ログイン→一覧→各閲覧→回答→正誤表示。実機でHTTP直叩きにより全経路を確認済み
+- 異常系：ログイン失敗時のエラー表示、ネットワークエラー時の表示、404（公開停止済み）時の表示
+- 認可境界：他アカウントの公開物URLを直接指定してもアクセス不可（publish_server側のD-21に依拠）
+- 不正入力：クイズ回答の選択肢インデックスはAPI側で検証（既存のpublish_server実装に依拠）
+- 認証突破試行：セッション切れ（401）検出時にクライアント側の状態を破棄しログイン画面へ
+  リダイレクトすること（`ErrorState.tsx`で固定）
+- ページ再読み込み：`GET /auth/session`でCSRFトークンを再取得できること
 
-**完了条件**：上記テスト全通過、既存`vitest`（frontend）に影響なし
+**完了条件**：上記テスト全通過、既存`vitest`（frontend・packages/schedule-gantt-shared）に
+影響なし（確認済み）
 
-**デグレ確認項目**：既存ガント/単語帳/クイズ画面（ローカル）の表示・動作が変わらないこと（既存テスト全件が通ること）
+**デグレ確認項目**：既存ガント/単語帳/クイズ画面（ローカル）の表示・動作が変わらないこと
+（既存frontendテスト266ファイル2122件が全件通過、件数も移行前と同数であることを確認済み）
 
 ---
 
@@ -390,7 +504,7 @@
 
 ---
 
-### 単位5（任意）：Webでの回答履歴をローカルへ取り込み
+### 単位5：Webでの回答履歴をローカルへ取り込み
 
 **概要**：Webでの回答履歴をローカルへ取り込み、単語帳の成績と出題間隔に反映する。
 
@@ -407,7 +521,7 @@
 
 **デグレ確認項目**：既存のローカル出題間隔ロジック（`VocabAnswerLog`等）が壊れないこと
 
-**実施するかは利用者確認事項（10章）**
+**2026-11-28 利用者確認済み：実施する（確定、10章7節）**。単位4完了後に着手する。ローカル→Web方向の同期は不要（Web側は正答率等を画面表示しないため）。
 
 ---
 
@@ -465,7 +579,7 @@
    | ログイン試行回数制限 | 5回失敗で15分ロック |
    | APIトークン長 | 32バイト（256bit）乱数、保存はSHA-256ハッシュ |
 
-7. **単位5（Web回答履歴のローカル取込）を実施するか**。単位1に影響なし。単位5着手前に確認
+7. ~~**単位5（Web回答履歴のローカル取込）を実施するか**~~ → **2026-11-28 利用者確認済み：実施する（確定）**。正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答（`quiz_answer_record`）を取り込んで反映する必要がある。ローカル→Web方向の同期（逆方向）は不要（Web側は正答率等の集計値を画面表示しないため）。単位4（ローカル↔publish_server間のHTTPクライアント新設）に依存するため、単位4完了後に着手する。単位3には影響なし（`quiz_answer_record`の`local_question_id`・`answered_at`は単位2で既に取込用キーとして確保済み）
 8. **目標の削除・アーカイブと公開済みデータの連動**（D-27）：既定は非連動（利用者が明示的に「公開停止」）で良いか。単位1に影響なし。単位2着手前に確認
 9. **新規に追加するローカル側テーブル（公開設定等）をバックアップのエクスポート/インポート対象に含めるか**（6.2節。秘密情報であるトークンは対象外とする前提）。単位1に影響なし（単位1はローカル側テーブルを追加しない）。単位4着手前に確認
 

@@ -1,0 +1,27 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# publish_serverのOpenAPIスキーマからその都度出力する中間ファイル（npm run generate:api-types）。
+# 生成物は src/types/api.d.ts のみをコミット対象とする（frontend/.gitignoreと同じ方針）。
+openapi.json
+
+# Vitest(v8) のカバレッジ出力。計測のたびに再生成されるため管理しない（frontend/coverage/と同じ方針）。
+coverage
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

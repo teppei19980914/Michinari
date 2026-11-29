@@ -59,6 +59,8 @@ node_modules/
 frontend/dist/
 # Vitest(v8) のカバレッジ出力。計測のたびに再生成されるため管理しない。
 frontend/coverage/
+# npm workspaces配下の共有パッケージ（単位3、CODING_RULES.md「置き場所ルール」）も同じ理由。
+packages/*/coverage/
 
 # 配布パッケージのビルド成果物（PyInstaller、OPERATIONS.md 7.4参照。build_package.pyで再生成可能）
 backend/build/

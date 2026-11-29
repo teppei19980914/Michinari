@@ -1,0 +1,12 @@
+{
+  "name": "michinari",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "publish_viewer",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "jsdom": "30.0.1"
+  }
+}
