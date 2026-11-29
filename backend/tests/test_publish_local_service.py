@@ -466,6 +466,35 @@ def test_validate_server_url_rejects_non_http_scheme(seeded_session):
         )
 
 
+def test_validate_server_url_rejects_missing_hostname(seeded_session):
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_new_account(
+            seeded_session, "https:///path", "alice", "password123"
+        )
+
+
+@pytest.mark.parametrize(
+    "server_url",
+    [
+        "http://localhost:8200",
+        "http://LOCALHOST",
+        "http://127.0.0.1",
+        "http://[::1]",
+        "http://10.0.0.5",
+        "http://192.168.1.10",
+        "http://169.254.1.1",
+        "http://169.254.169.254",  # クラウドのメタデータサービス相当アドレス
+        "http://224.0.0.1",
+        "http://0.0.0.0",
+    ],
+)
+def test_validate_server_url_rejects_internal_addresses(seeded_session, server_url):
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_new_account(
+            seeded_session, server_url, "alice", "password123"
+        )
+
+
 def test_connect_with_new_account_creates_and_logs_in(seeded_session, monkeypatch):
     calls = []
     monkeypatch.setattr(

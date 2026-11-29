@@ -392,9 +392,36 @@ def list_history(session: Session) -> list[PublishHistoryView]:
 
 
 def _validate_server_url(server_url: str) -> None:
-    scheme = urlparse(server_url).scheme
-    if scheme not in _ALLOWED_URL_SCHEMES:
+    """接続先URLを検証する（SSRF対策）。
+
+    `BIND_HOST="0.0.0.0"`（`app/constants/desktop.py`）かつローカルAPIに認証・CORS検証が
+    ないため、悪意あるWebページやLAN上の他端末がこのアプリのAPIを直接呼び出せる
+    （auth-reviewer・injection-reviewerレビュー2026-11-29）。この関数が受け付けたURLへ、
+    ローカルの実データを添えて外部へPOSTする（`publish_client_service`）ため、
+    ループバック・プライベート・リンクローカル等の内部アドレスは拒否し、意図しない
+    内部サービスへの到達（SSRF）を防ぐ。認証・CORSの全面対応は単位4の範囲外（別途要検討）。
+    """
+    parsed = urlparse(server_url)
+    if parsed.scheme not in _ALLOWED_URL_SCHEMES:
         raise ValidationError("Publish server URL must use http or https")
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValidationError("Publish server URL must include a hostname")
+    if hostname.lower() in _BLOCKED_HOSTNAMES:
+        raise ValidationError("Publish server URL must not point to a local address")
+    try:
+        ip = ipaddress.ip_address(hostname)
+    except ValueError:
+        return
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    ):
+        raise ValidationError("Publish server URL must not point to a private or internal address")
 
 
 def connect_with_new_account(
