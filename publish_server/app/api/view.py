@@ -85,11 +85,19 @@ def list_quiz_questions(
     db: Session = Depends(get_db),
 ) -> list[QuizQuestionPreview]:
     questions = view_service.list_quiz_questions(db, account, deck_id)
-    return [
-        QuizQuestionPreview(
-            id=question.id,
-            question_text=question.question_text,
-            **view_service.decode_choices(question.choices_json),
+    # 正誤件数の集計（ローカル解答実績のWeb同期、単位4拡張）。1クエリでまとめて取得し、
+    # 問題数ぶんのN+1クエリにしない。
+    stats = view_service.get_quiz_answer_stats(db, account, deck_id)
+    previews = []
+    for question in questions:
+        question_stats = view_service.answer_stats_for(stats, question.id)
+        previews.append(
+            QuizQuestionPreview(
+                id=question.id,
+                question_text=question.question_text,
+                answered_count=question_stats.answered_count,
+                correct_count=question_stats.correct_count,
+                **view_service.decode_choices(question.choices_json),
+            )
         )
-        for question in questions
-    ]
+    return previews

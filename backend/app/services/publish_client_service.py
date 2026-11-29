@@ -178,3 +178,16 @@ def delete_quiz(base_url: str, api_token: str, local_deck_id: int) -> None:
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
+
+
+def upload_quiz_answers(
+    base_url: str, api_token: str, local_deck_id: int, entries: list[dict]
+) -> None:
+    """ローカルの解答実績をアップロードする（ローカル解答実績のWeb同期、単位4拡張）。"""
+    response = _request(
+        "PUT",
+        f"{base_url}/api/v1/publish/quiz/{local_deck_id}/answers",
+        json={"entries": entries},
+        headers=_bearer_headers(api_token),
+    )
+    _raise_for_error(response)

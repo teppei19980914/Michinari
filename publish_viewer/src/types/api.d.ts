@@ -187,6 +187,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publish/quiz/{local_deck_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Quiz Answers
+         * @description ローカル解答実績のWeb同期（単位4拡張）。既存の`quiz_answer_record`へ、Web上での
+         *     回答と区別せず記録する（正誤件数の集計表示に使う、`GET /view/vocab/{deck_id}/quiz`参照）。
+         */
+        put: operations["put_quiz_answers_api_v1_publish_quiz__local_deck_id__answers_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/view/goals": {
         parameters: {
             query?: never;
@@ -456,6 +477,39 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * LocalAnswerIn
+         * @description ローカル解答実績のWeb同期（単位4拡張）の1件分。`chosen_index`はローカル側が
+         *     正誤から再構成した値（`backend/app/services/publish_answer_sync_service.py`
+         *     `_reconstruct_chosen_index`参照、ローカルは実際に選んだ選択肢を保存していないため）。
+         */
+        LocalAnswerIn: {
+            /** Local Question Id */
+            local_question_id: number;
+            /** Chosen Index */
+            chosen_index: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /**
+             * Answered At
+             * Format: date-time
+             */
+            answered_at: string;
+            /** Client Answer Uuid */
+            client_answer_uuid: string;
+        };
+        /** LocalAnswerUploadRequest */
+        LocalAnswerUploadRequest: {
+            /** Entries */
+            entries: components["schemas"]["LocalAnswerIn"][];
+        };
+        /** LocalAnswerUploadResult */
+        LocalAnswerUploadResult: {
+            /** Accepted Count */
+            accepted_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -509,6 +563,9 @@ export interface components {
         /**
          * QuizQuestionPreview
          * @description D-07：回答前のレスポンス。正解番号・解説を含めない。
+         *
+         *     `answered_count`・`correct_count`はローカル解答実績のWeb同期（単位4拡張）で追加。
+         *     正解番号ではなく件数の集計のみのため、D-07には抵触しない。
          */
         QuizQuestionPreview: {
             /** Id */
@@ -523,6 +580,16 @@ export interface components {
             choice_3: string;
             /** Choice 4 */
             choice_4: string;
+            /**
+             * Answered Count
+             * @default 0
+             */
+            answered_count: number;
+            /**
+             * Correct Count
+             * @default 0
+             */
+            correct_count: number;
         };
         /** QuizQuestionUploadRequest */
         QuizQuestionUploadRequest: {
@@ -986,6 +1053,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_quiz_answers_api_v1_publish_quiz__local_deck_id__answers_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                local_deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalAnswerUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalAnswerUploadResult"];
+                };
             };
             /** @description Validation Error */
             422: {

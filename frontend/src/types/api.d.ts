@@ -53,6 +53,10 @@ export interface paths {
         /**
          * Delete Goal
          * @description 目標を物理削除する（実行中以外のすべて。関連データは常にカスケード削除、開発Todo 1-4）。
+         *
+         *     Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
+         *     物理削除は履歴を残さない仕様のため、`publish_target`がカスケード削除される前に
+         *     対象一覧だけ取得しておく。
          */
         delete: operations["delete_goal_api_v1_goals__goal_id__delete"];
         options?: never;
@@ -188,6 +192,10 @@ export interface paths {
         /**
          * Complete Goal
          * @description 完了する（実行中→完了。読書では「読了」と表示する、開発Todo 1-3）。
+         *
+         *     Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
+         *     publish_serverへの到達に失敗しても完了操作自体は失敗させない
+         *     （`publish_local_service.unpublish_goal_targets_best_effort`参照）。
          */
         post: operations["complete_goal_api_v1_goals__goal_id__complete_post"];
         delete?: never;
@@ -208,6 +216,8 @@ export interface paths {
         /**
          * Abandon Goal
          * @description 中断する（実行中・一時停止→中断。仕事では「中止・打ち切り」と表示する、開発Todo 1-3）。
+         *
+         *     Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27）。
          */
         post: operations["abandon_goal_api_v1_goals__goal_id__abandon_post"];
         delete?: never;
@@ -541,6 +551,184 @@ export interface paths {
         put?: never;
         /** Celebrate Milestone */
         post: operations["celebrate_milestone_api_v1_goals__goal_id__milestones__milestone_id__celebrate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connection */
+        get: operations["get_connection_api_v1_publish_connection_get"];
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_v1_publish_connection_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/connection/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Account */
+        post: operations["create_account_api_v1_publish_connection_account_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/connection/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_v1_publish_connection_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Targets */
+        get: operations["list_targets_api_v1_publish_targets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/targets/for-goal/{goal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Has Published Targets For Goal */
+        get: operations["has_published_targets_for_goal_api_v1_publish_targets_for_goal__goal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/targets/for-deck/{deck_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Has Published Target For Vocab Deck
+         * @description 単語帳デッキ削除確認の警告文切替専用（開発Todo_Web公開_v1.0 単位4拡張）。
+         */
+        get: operations["has_published_target_for_vocab_deck_api_v1_publish_targets_for_deck__deck_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/targets/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Targets */
+        post: operations["publish_targets_api_v1_publish_targets_publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/targets/{target_type}/{local_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Unpublish Target */
+        delete: operations["unpublish_target_api_v1_publish_targets__target_type___local_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync All Published
+         * @description 現在公開中の全対象を一括で同期する（内容の再アップロード＋単語帳の解答実績送信、
+         *     ローカル解答実績のWeb同期、単位4拡張）。
+         */
+        post: operations["sync_all_published_api_v1_publish_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/publish/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List History */
+        get: operations["list_history_api_v1_publish_history_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2399,7 +2587,12 @@ export interface paths {
         get: operations["get_vocab_deck_api_v1_vocab_decks__deck_id__get"];
         put?: never;
         post?: never;
-        /** Delete Vocab Deck */
+        /**
+         * Delete Vocab Deck
+         * @description 単語帳デッキを削除する。Web公開中であれば連動して公開停止する
+         *     （開発Todo_Web公開_v1.0 単位4拡張。`local_id`にFK制約が無いため目標削除時の
+         *     CASCADEには乗らず、ここで明示的に後処理する）。
+         */
         delete: operations["delete_vocab_deck_api_v1_vocab_decks__deck_id__delete"];
         options?: never;
         head?: never;
@@ -2842,6 +3035,7 @@ export interface components {
             quick_record: components["schemas"]["QuickRecordSettingsRead"];
             vocab_mastery: components["schemas"]["VocabMasterySettingsRead"];
             vocab_situation_limits: components["schemas"]["VocabSituationLimitsSettingsRead"];
+            publish_connection: components["schemas"]["PublishConnectionSettingsRead"];
         };
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
@@ -2856,6 +3050,7 @@ export interface components {
             quick_record?: components["schemas"]["QuickRecordSettingsUpdate"] | null;
             vocab_mastery?: components["schemas"]["VocabMasterySettingsUpdate"] | null;
             vocab_situation_limits?: components["schemas"]["VocabSituationLimitsSettingsUpdate"] | null;
+            publish_connection?: components["schemas"]["PublishConnectionSettingsUpdate"] | null;
         };
         /**
          * AttachmentLimitsRead
@@ -4669,6 +4864,120 @@ export interface components {
             /** Body */
             body: string;
         };
+        /** PublishAccountCreateRequest */
+        PublishAccountCreateRequest: {
+            /** Server Url */
+            server_url: string;
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /**
+         * PublishConnectionSettingsRead
+         * @description Web公開機能の接続設定（開発Todo_Web公開_v1.0 単位4）。APIトークンはここに
+         *     含めない（D-19、DPAPI暗号化した別ファイルで保管）。`username`・`connected`は
+         *     `app/api/publish_settings.py`側のAPIのみが書き込む（下のUpdateに無い理由）。
+         */
+        PublishConnectionSettingsRead: {
+            /** Server Url */
+            server_url: string;
+            /** Username */
+            username: string;
+            /** Connected */
+            connected: boolean;
+        };
+        /**
+         * PublishConnectionSettingsUpdate
+         * @description `server_url`のみ`PATCH /settings`から変更できる。接続状態・usernameを
+         *     矛盾した値に外部から上書きされないよう、意図的にそれ以外のフィールドを持たない。
+         */
+        PublishConnectionSettingsUpdate: {
+            /** Server Url */
+            server_url?: string | null;
+        };
+        /** PublishGoalHasTargetsRead */
+        PublishGoalHasTargetsRead: {
+            /** Has Published Targets */
+            has_published_targets: boolean;
+        };
+        /** PublishHistoryRead */
+        PublishHistoryRead: {
+            target_type: components["schemas"]["PublishTargetType"];
+            /** Local Id */
+            local_id: number;
+            /** Goal Name */
+            goal_name: string;
+            /** Target Label */
+            target_label: string;
+            reason: components["schemas"]["PublishUnpublishReason"];
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /** PublishLoginRequest */
+        PublishLoginRequest: {
+            /** Server Url */
+            server_url: string;
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
+        /** PublishTargetRead */
+        PublishTargetRead: {
+            target_type: components["schemas"]["PublishTargetType"];
+            /** Local Id */
+            local_id: number;
+            /** Goal Id */
+            goal_id: number;
+            /** Label */
+            label: string;
+            /** Is Work Goal */
+            is_work_goal: boolean;
+            /** Is Published */
+            is_published: boolean;
+            /** Is Stale */
+            is_stale: boolean;
+            /** Last Published At */
+            last_published_at: string | null;
+            /**
+             * Last Sync Error
+             * @default false
+             */
+            last_sync_error: boolean;
+        };
+        /** PublishTargetSelection */
+        PublishTargetSelection: {
+            target_type: components["schemas"]["PublishTargetType"];
+            /** Local Id */
+            local_id: number;
+        };
+        /**
+         * PublishTargetType
+         * @description Web公開機能（開発Todo_Web公開_v1.0 単位4）の公開対象の種類。
+         *
+         *     GANTTは目標単位（`local_id`=goal.id）、VOCABは単語帳デッキ単位
+         *     （`local_id`=vocab_deck.id。単語帳由来の問題〈D-03〉も同じ対象として一緒に公開する）。
+         * @enum {string}
+         */
+        PublishTargetType: "GANTT" | "VOCAB";
+        /** PublishTargetsPublishRequest */
+        PublishTargetsPublishRequest: {
+            /** Selections */
+            selections: components["schemas"]["PublishTargetSelection"][];
+        };
+        /**
+         * PublishUnpublishReason
+         * @description Web公開機能（単位4）の公開停止理由（`publish_unpublish_history.reason`）。
+         *
+         *     物理削除（`delete_goal`）は履歴を残さない仕様のため、この列には現れない
+         *     （目標の削除・アーカイブと「公開済みデータ」の連動、D-27の利用者確認結果）。
+         * @enum {string}
+         */
+        PublishUnpublishReason: "MANUAL_UNPUBLISH" | "GOAL_COMPLETED" | "GOAL_ABANDONED";
         /**
          * QualityAnalyticsRead
          * @description GET /analytics/quality（仕様書6.8「品質推移」タブ、ANL-01〜03）。
@@ -7765,6 +8074,295 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connection_api_v1_publish_connection_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishConnectionSettingsRead"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_publish_connection_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_account_api_v1_publish_connection_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishAccountCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishConnectionSettingsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_api_v1_publish_connection_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishConnectionSettingsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_targets_api_v1_publish_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishTargetRead"][];
+                };
+            };
+        };
+    };
+    has_published_targets_for_goal_api_v1_publish_targets_for_goal__goal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                goal_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishGoalHasTargetsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    has_published_target_for_vocab_deck_api_v1_publish_targets_for_deck__deck_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishGoalHasTargetsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_targets_api_v1_publish_targets_publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishTargetsPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishTargetRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpublish_target_api_v1_publish_targets__target_type___local_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target_type: components["schemas"]["PublishTargetType"];
+                local_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_all_published_api_v1_publish_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishTargetRead"][];
+                };
+            };
+        };
+    };
+    list_history_api_v1_publish_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishHistoryRead"][];
                 };
             };
         };

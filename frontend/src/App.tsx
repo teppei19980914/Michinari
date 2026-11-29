@@ -24,6 +24,7 @@ import { ExamResultPage } from './pages/ExamResultPage'
 import { KnowledgeExportPage } from './pages/KnowledgeExportPage'
 import { ResourceSettingsPage } from './pages/ResourceSettingsPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { PublishSettingsPage } from './pages/PublishSettingsPage'
 import { DataManagementPage } from './pages/DataManagementPage'
 import { SystemInfoPage } from './pages/SystemInfoPage'
 import { CalendarPage } from './pages/CalendarPage'
@@ -87,6 +88,7 @@ const router = createBrowserRouter(
       <Route path={ROUTE_PATTERNS.settings} element={<SettingsPage />} />
       <Route path={ROUTE_PATTERNS.settingsData} element={<DataManagementPage />} />
       <Route path={ROUTE_PATTERNS.settingsSystemInfo} element={<SystemInfoPage />} />
+      <Route path={ROUTE_PATTERNS.settingsPublish} element={<PublishSettingsPage />} />
       <Route path={ROUTE_PATTERNS.dailyReport} element={<DailyReportPage />} />
       <Route path={ROUTE_PATTERNS.dailyReportProgress} element={<ProgressOnlyPage />} />
       <Route path={ROUTE_PATTERNS.dailyReportView} element={<DailyReportViewPage />} />

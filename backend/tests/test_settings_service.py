@@ -450,3 +450,23 @@ class TestResolveReminderOnboardingFlags:
             ).show_reminder_autostart_banner
             is False
         )
+
+
+def test_update_app_settings_publish_connection_updates_only_server_url(seeded_session):
+    """開発Todo_Web公開_v1.0 単位4：`username`・`connected`は`PATCH /settings`からは
+    書き込めない（スキーマに同名フィールドが無い）。`server_url`のみが更新対象。
+    """
+    updated = settings_service.update_app_settings(
+        seeded_session, publish_connection={"server_url": "https://publish.example.test"}
+    )
+    assert updated.publish_connection.server_url == "https://publish.example.test"
+    assert updated.publish_connection.username == ""
+    assert updated.publish_connection.connected is False
+
+
+def test_update_app_settings_publish_connection_without_server_url_is_noop(seeded_session):
+    """`server_url`キー自体が無い（Noneの）場合は何も書き込まない（防御的分岐）。"""
+    before = settings_service.get_app_settings(seeded_session).publish_connection.server_url
+    settings_service.update_app_settings(seeded_session, publish_connection={"server_url": None})
+    after = settings_service.get_app_settings(seeded_session).publish_connection.server_url
+    assert after == before

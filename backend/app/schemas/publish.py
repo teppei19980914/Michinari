@@ -39,6 +39,7 @@ class PublishTargetRead(BaseModel):
     is_published: bool
     is_stale: bool
     last_published_at: datetime | None
+    last_sync_error: bool = False
 
 
 class PublishHistoryRead(BaseModel):

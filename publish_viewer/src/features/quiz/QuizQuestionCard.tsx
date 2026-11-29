@@ -1,5 +1,6 @@
 import type { QuizQuestionPreview } from '../../api/view'
 import type { QuizAnswerResult } from '../../api/quizAnswer'
+import { t } from '../../locales/t'
 import { QuizChoiceButton } from './QuizChoiceButton'
 
 /** 問題文＋4択の表示（`PublishQuizPage`から複雑度対策で分離した、CODING_RULES.md「保守性」）。 */
@@ -19,6 +20,12 @@ export function QuizQuestionCard({
   return (
     <>
       <p className="text-base text-text-primary">{question.question_text}</p>
+      <p className="text-sm text-text-secondary">
+        {t('quiz.answerStatsLabel', {
+          answeredCount: question.answered_count,
+          correctCount: question.correct_count,
+        })}
+      </p>
       <div className="flex flex-col gap-2">
         {choices.map((choice, choiceIndex) => (
           <QuizChoiceButton

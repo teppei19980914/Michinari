@@ -45,7 +45,8 @@
     "explanationHeading": "Explanation",
     "nextButton": "Next question",
     "completedHeading": "You answered all the questions",
-    "noQuestions": "No questions"
+    "noQuestions": "No questions",
+    "answerStatsLabel": "Answered {{answeredCount}} times, correct {{correctCount}} times"
   },
   "common": {
     "loading": "Loading…",

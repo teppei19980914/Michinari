@@ -609,6 +609,7 @@
         "WORK": "This action cannot be undone. All related data for this project — project info, work records, evaluation reports, and more — will be deleted."
       },
       "typeNamePrompt": "To confirm, please type the goal name \"{{name}}\"",
+      "publishWarning": "This goal has data currently published on the web. Deleting it will permanently delete the published data as well, and it cannot be restored.",
       "confirmButton": "Delete"
     },
     "end": {
@@ -920,6 +921,7 @@
     "resourcesLink": "Go to study environment settings",
     "dataManagementLink": "Go to data management",
     "systemInfoLink": "Go to system info",
+    "publishLink": "Go to Web publishing settings",
     "desktop": {
       "title": "Desktop & notifications",
       "description": "Set how the window opens and how recording reminders work.",
@@ -1010,6 +1012,57 @@
       "restore": "Restore",
       "restoreConfirm": "This will overwrite your current data with this backup's content. Are you sure?",
       "restoreSucceeded": "Restored. Reloading the page"
+    }
+  },
+  "publish": {
+    "title": "Web Publishing Settings",
+    "backToSettingsLink": "Back to settings",
+    "connection": {
+      "title": "Connection settings",
+      "serverUrlLabel": "Publish server URL",
+      "usernameLabel": "Username",
+      "passwordLabel": "Password",
+      "createAccountButton": "Create a new account and connect",
+      "loginButton": "Log in with an existing account",
+      "disconnectButton": "Disconnect",
+      "disconnectConfirm": "This will disconnect. Published data will remain as is. Are you sure?",
+      "connectedAs": "Connected as {{username}} ({{serverUrl}})",
+      "disconnected": "Not connected. Please connect to a publish server",
+      "connectSucceeded": "Connected",
+      "disconnectSucceeded": "Disconnected"
+    },
+    "targets": {
+      "title": "Publish targets",
+      "emptyList": "There is nothing available to publish",
+      "workGoalWarning": "This is a work goal. Please check that nothing here should stay internal",
+      "statusNotPublished": "Not published",
+      "statusPublished": "Published",
+      "statusStale": "Unpublished changes",
+      "statusSyncError": "The last sync failed",
+      "lastPublishedAtLabel": "Last published: {{datetime}}",
+      "selectPrompt": "Select what to publish",
+      "nextButton": "Next (review)",
+      "backButton": "Back to selection",
+      "publishButton": "Publish",
+      "stopButton": "Stop publishing",
+      "syncAllButton": "Sync all",
+      "noSelection": "Please select at least one target",
+      "publishSucceeded": "Published",
+      "stopSucceeded": "Publishing stopped",
+      "syncSucceeded": "Synced",
+      "confirmTitle": "Review what will be published",
+      "confirmDescription": "The following will be published to the web. Any previously published version of the same target will be overwritten.",
+      "confirmWorkGoalNotice": "A work goal is included. Please double-check that nothing here should stay internal before publishing."
+    },
+    "history": {
+      "title": "Unpublish history",
+      "empty": "No history yet",
+      "targetWithLabel": "{{goalName}} / {{targetLabel}}",
+      "reason": {
+        "MANUAL_UNPUBLISH": "Manually unpublished",
+        "GOAL_COMPLETED": "Unpublished when the goal was completed",
+        "GOAL_ABANDONED": "Unpublished when the goal was abandoned"
+      }
     }
   },
   "goalResult": {
@@ -1917,6 +1970,13 @@
     "DATABASE_BUSY": "Could not save/generate because another process is using the data. Please wait 1–2 minutes and try again",
     "INTERNAL_ERROR": "An unexpected problem occurred, so the process could not be completed. Please wait a moment and try again (if this keeps happening, please note the number in \"Details\" and contact support)",
     "NETWORK_ERROR": "Could not communicate with the app itself. Please try restarting the app",
+    "PUBLISH_SERVER_UNREACHABLE": "Could not connect to the publish server. Please check the server URL and your network connection, then try again",
+    "PUBLISH_AUTHENTICATION_FAILED": "The username or password is incorrect",
+    "PUBLISH_TOKEN_INVALID": "The connection to the publish server has expired. Please reconnect from the Publish settings page",
+    "PUBLISH_USERNAME_ALREADY_EXISTS": "That username is already taken. Please choose a different username",
+    "PUBLISH_VALIDATION_ERROR": "The publish server rejected the request. Please check that the content does not exceed the allowed limits",
+    "PUBLISH_SERVER_ERROR": "An error occurred on the publish server. Please wait a moment and try again",
+    "PUBLISH_NOT_CONNECTED": "Not connected to the publish server. Please connect an account from the Publish settings page",
     "default": "An error occurred. Please wait a moment and try again",
     "reasons": {
       "MATERIAL_HAS_LOGS": "This material can't be deleted because it has recorded results. Delete the results first, or edit the material instead",

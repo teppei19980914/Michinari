@@ -19,6 +19,11 @@ import type {
 } from '../api/goals'
 import type { WorkReportRead } from '../api/closure'
 import type { DashboardRead } from '../api/dashboard'
+import type {
+  PublishConnectionRead,
+  PublishHistoryRead,
+  PublishTargetRead,
+} from '../api/publish'
 
 /** 既定の目標ID。個別の値に意味はないが、取り違えを見つけやすいよう各IDはずらしてある。 */
 export const GOAL_ID = 1
@@ -296,6 +301,48 @@ export function makeGoalDetail(overrides: Partial<GoalDetailRead> = {}): GoalDet
     exam_subjects: [makeSubject()],
     materials: [],
     load_profiles: [],
+    ...overrides,
+  }
+}
+
+// --- Web公開機能（開発Todo_Web公開_v1.0 単位4）---
+
+export function makePublishConnection(
+  overrides: Partial<PublishConnectionRead> = {},
+): PublishConnectionRead {
+  return {
+    server_url: '',
+    username: '',
+    connected: false,
+    ...overrides,
+  }
+}
+
+export function makePublishTarget(overrides: Partial<PublishTargetRead> = {}): PublishTargetRead {
+  return {
+    target_type: 'GANTT',
+    local_id: GOAL_ID,
+    goal_id: GOAL_ID,
+    label: '目標A',
+    is_work_goal: false,
+    is_published: false,
+    is_stale: false,
+    last_published_at: null,
+    last_sync_error: false,
+    ...overrides,
+  }
+}
+
+export function makePublishHistory(
+  overrides: Partial<PublishHistoryRead> = {},
+): PublishHistoryRead {
+  return {
+    target_type: 'GANTT',
+    local_id: GOAL_ID,
+    goal_name: '目標A',
+    target_label: '',
+    reason: 'MANUAL_UNPUBLISH',
+    changed_at: '2026-01-01T09:00:00',
     ...overrides,
   }
 }

@@ -49,6 +49,7 @@ from app.schemas.vocab import (
 from app.services import (
     goal_service,
     milestone_service_common,
+    publish_local_service,
     quiz_service,
     setting_reader,
     vocab_quiz_generation_service,
@@ -209,8 +210,14 @@ def update_vocab_deck(
 
 @router.delete("/vocab-decks/{deck_id}")
 def delete_vocab_deck(deck_id: int, session: Session = Depends(get_db)) -> dict[str, bool]:
+    """単語帳デッキを削除する。Web公開中であれば連動して公開停止する
+    （開発Todo_Web公開_v1.0 単位4拡張。`local_id`にFK制約が無いため目標削除時の
+    CASCADEには乗らず、ここで明示的に後処理する）。
+    """
     deck = vocab_service.get_deck(session, deck_id)
     vocab_service.delete_deck(session, deck)
+    session.commit()
+    publish_local_service.delete_vocab_deck_target_silently(session, deck_id)
     session.commit()
     return {"success": True}
 

@@ -13,7 +13,17 @@ B-D6。テーマ由来とは異なり安定した集計単位が無いため、`
 
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin
@@ -66,6 +76,14 @@ class QuizQuestion(CreatedAtMixin, Base):
 
 
 class QuizAnswerLog(CreatedAtMixin, Base):
+    """単語帳由来（`vocab_card_id`が入っている）行のうち未アップロードのものは、
+    Web公開機能（開発Todo_Web公開_v1.0 単位4、`publish_answer_sync_service.py`）が
+    `client_answer_uuid`を付与してpublish_serverへアップロードする（正誤件数の
+    集計表示のため）。`chosen_index`（どの選択肢を選んだか）はここに保存していないため、
+    アップロード時に正解/不正解から再構成する（アップロード側の簡略化、本クラス自体の
+    設計は変更しない）。
+    """
+
     __tablename__ = "quiz_answer_log"
     __table_args__ = (
         Index("ix_quiz_answer_log_theme_id", "theme_id"),
@@ -87,3 +105,10 @@ class QuizAnswerLog(CreatedAtMixin, Base):
     )
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     answered_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    #: Web公開機能（単位4）の冪等性キー。この行が初めてアップロードされる時に生成する
+    #: （作成時には振らない。既存の復習クイズ機能の呼び出し元を変更しないため）。
+    client_answer_uuid: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    #: publish_serverへのアップロード完了時刻（NULL＝未アップロード）。将来の単位5
+    #: （Web回答のローカル取込）でWeb由来の行を作る際も、取込と同時にここを埋めることで
+    #: この機能が再送しないようにする想定（開発Todo_Web公開_v1.0 参照）。
+    uploaded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

@@ -57,7 +57,7 @@ def _crypt_protect(data: bytes) -> bytes:
         _CRYPTPROTECT_UI_FORBIDDEN,
         ctypes.byref(blob_out),
     )
-    if not ok:
+    if not ok:  # pragma: no cover (OS側の暗号化失敗はテストで意図的に再現できない異常系)
         raise ctypes.WinError(ctypes.get_last_error())
     try:
         return ctypes.string_at(blob_out.pbData, blob_out.cbData)

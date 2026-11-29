@@ -32,6 +32,7 @@ def _serialize_target(view: publish_local_service.PublishTargetView) -> PublishT
         is_published=view.is_published,
         is_stale=view.is_stale,
         last_published_at=view.last_published_at,
+        last_sync_error=view.last_sync_error,
     )
 
 
@@ -100,6 +101,18 @@ def has_published_targets_for_goal(
     )
 
 
+@router.get("/targets/for-deck/{deck_id}", response_model=PublishGoalHasTargetsRead)
+def has_published_target_for_vocab_deck(
+    deck_id: int, session: Session = Depends(get_db)
+) -> PublishGoalHasTargetsRead:
+    """単語帳デッキ削除確認の警告文切替専用（開発Todo_Web公開_v1.0 単位4拡張）。"""
+    return PublishGoalHasTargetsRead(
+        has_published_targets=publish_local_service.has_published_target_for_vocab_deck(
+            session, deck_id
+        )
+    )
+
+
 @router.post("/targets/publish", response_model=list[PublishTargetRead])
 def publish_targets(
     payload: PublishTargetsPublishRequest, session: Session = Depends(get_db)
@@ -116,6 +129,16 @@ def unpublish_target(
 ) -> None:
     publish_local_service.unpublish_target(session, target_type, local_id)
     session.commit()
+
+
+@router.post("/sync", response_model=list[PublishTargetRead])
+def sync_all_published(session: Session = Depends(get_db)) -> list[PublishTargetRead]:
+    """現在公開中の全対象を一括で同期する（内容の再アップロード＋単語帳の解答実績送信、
+    ローカル解答実績のWeb同期、単位4拡張）。
+    """
+    views = publish_local_service.sync_all_published(session)
+    session.commit()
+    return [_serialize_target(v) for v in views]
 
 
 @router.get("/history", response_model=list[PublishHistoryRead])

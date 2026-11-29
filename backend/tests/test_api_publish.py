@@ -1,0 +1,323 @@
+"""Web公開機能・ローカル側APIの統合テスト（開発Todo_Web公開_v1.0 単位4）。
+
+`app/api/publish_settings.py`の全エンドポイント、および`goals.py`・`vocab.py`との連携
+（自動公開停止、単語帳デッキ削除の後処理）を検証する。
+"""
+
+import datetime as dt
+
+import pytest
+
+from app.constants.enums import GoalCategory, GoalStatus
+from app.models.book import Book
+from app.models.publish import PublishTarget, PublishUnpublishHistory
+from app.services import publish_client_service, publish_token_storage
+from tests.publish_local_helpers import make_goal, make_schedule, make_vocab_card, make_vocab_deck
+
+_SERVER_URL = "https://publish.example.test"
+
+
+@pytest.fixture
+def fake_client(monkeypatch):
+    calls = []
+    for name in (
+        "upload_gantt",
+        "delete_gantt",
+        "upload_vocab",
+        "delete_vocab",
+        "upload_quiz",
+        "delete_quiz",
+        "upload_quiz_answers",
+    ):
+
+        def _make(name):
+            def _fn(*args):
+                calls.append((name, args))
+
+            return _fn
+
+        monkeypatch.setattr(publish_client_service, name, _make(name))
+    return calls
+
+
+@pytest.fixture
+def connected(seeded_session, client, monkeypatch):
+    monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
+    monkeypatch.setattr(
+        publish_client_service,
+        "login",
+        lambda *a: publish_client_service.LoginResult(csrf_token="csrf", session_cookie="cookie"),
+    )
+    monkeypatch.setattr(publish_client_service, "issue_api_token", lambda *a: "issued-token")
+    monkeypatch.setattr(publish_token_storage, "save_token", lambda t: None)
+    monkeypatch.setattr(publish_token_storage, "load_token", lambda: "fake-api-token")
+    response = client.post(
+        "/api/v1/publish/connection/account",
+        json={"server_url": _SERVER_URL, "username": "alice", "password": "password123"},
+    )
+    assert response.status_code == 201, response.text
+
+
+# ---- 接続設定 ----------------------------------------------------------------------
+
+
+def test_get_connection_initial_state_is_disconnected(client):
+    response = client.get("/api/v1/publish/connection")
+    assert response.status_code == 200
+    body = response.json()
+    assert body == {"server_url": "", "username": "", "connected": False}
+
+
+def test_create_account_rejects_non_http_scheme(client):
+    response = client.post(
+        "/api/v1/publish/connection/account",
+        json={"server_url": "ftp://example.test", "username": "alice", "password": "password123"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_create_account_success_sets_connected_state(client, connected):
+    response = client.get("/api/v1/publish/connection")
+    assert response.json() == {
+        "server_url": _SERVER_URL,
+        "username": "alice",
+        "connected": True,
+    }
+
+
+def test_login_to_existing_account(client, monkeypatch):
+    monkeypatch.setattr(
+        publish_client_service,
+        "login",
+        lambda *a: publish_client_service.LoginResult(csrf_token="csrf", session_cookie="cookie"),
+    )
+    monkeypatch.setattr(publish_client_service, "issue_api_token", lambda *a: "issued-token")
+    monkeypatch.setattr(publish_token_storage, "save_token", lambda t: None)
+
+    response = client.post(
+        "/api/v1/publish/connection/login",
+        json={"server_url": _SERVER_URL, "username": "bob", "password": "password123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["username"] == "bob"
+
+
+def test_disconnect_clears_connected_state(client, connected, monkeypatch):
+    monkeypatch.setattr(publish_token_storage, "clear_token", lambda: None)
+    response = client.delete("/api/v1/publish/connection")
+    assert response.status_code == 204
+    assert client.get("/api/v1/publish/connection").json()["connected"] is False
+
+
+# ---- トークンが応答に一切出ないこと（セキュリティ必須項目） --------------------------
+
+
+def test_issued_token_never_appears_in_connection_response(client, connected):
+    response = client.get("/api/v1/publish/connection")
+    assert "issued-token" not in response.text
+    assert "token" not in response.json()
+
+
+def test_issued_token_never_appears_in_targets_response(
+    seeded_session, client, connected, fake_client
+):
+    goal = make_goal(seeded_session, name="資格A")
+    make_schedule(seeded_session, goal)
+    response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    assert "issued-token" not in response.text
+    assert "fake-api-token" not in response.text
+
+
+# ---- 公開対象の一覧・選択・公開・停止 -----------------------------------------------
+
+
+def test_list_targets_includes_gantt_and_vocab(seeded_session, client):
+    goal = make_goal(seeded_session)
+    make_vocab_deck(seeded_session, goal, name="英単語")
+    response = client.get("/api/v1/publish/targets")
+    assert response.status_code == 200
+    target_types = {row["target_type"] for row in response.json()}
+    assert target_types == {"GANTT", "VOCAB"}
+
+
+def test_publish_targets_without_connection_returns_409(seeded_session, client):
+    goal = make_goal(seeded_session)
+    response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "PUBLISH_NOT_CONNECTED"
+
+
+def test_publish_and_unpublish_target_round_trip(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session)
+    make_schedule(seeded_session, goal)
+
+    publish_response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    assert publish_response.status_code == 200
+    gantt_view = next(
+        r
+        for r in publish_response.json()
+        if r["target_type"] == "GANTT" and r["local_id"] == goal.id
+    )
+    assert gantt_view["is_published"] is True
+
+    unpublish_response = client.delete(f"/api/v1/publish/targets/GANTT/{goal.id}")
+    assert unpublish_response.status_code == 204
+    assert seeded_session.query(PublishTarget).filter_by(enabled=True).count() == 0
+
+
+def test_unpublish_unknown_target_returns_404(client, connected):
+    response = client.delete("/api/v1/publish/targets/GANTT/999")
+    assert response.status_code == 404
+
+
+def test_sync_endpoint_reports_per_target_errors(
+    seeded_session, client, connected, fake_client, monkeypatch
+):
+    goal = make_goal(seeded_session)
+    item, _column = make_schedule(seeded_session, goal)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    item.title = "改訂後"
+    seeded_session.flush()
+
+    def _raise(*args):
+        raise publish_client_service.PublishServerUnreachableError()
+
+    monkeypatch.setattr(publish_client_service, "upload_gantt", _raise)
+
+    response = client.post("/api/v1/publish/sync")
+
+    assert response.status_code == 200
+    view = next(r for r in response.json() if r["target_type"] == "GANTT")
+    assert view["last_sync_error"] is True
+
+
+# ---- 目標削除・完了・中断との連携 ---------------------------------------------------
+
+
+def test_deleting_goal_unpublishes_without_history(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session, name="資格A", status=GoalStatus.PAUSED)
+    make_schedule(seeded_session, goal)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    response = client.delete(f"/api/v1/goals/{goal.id}")
+
+    assert response.status_code == 204
+    assert ("delete_gantt", (_SERVER_URL, "fake-api-token", goal.id)) in fake_client
+    assert seeded_session.query(PublishTarget).count() == 0
+    assert seeded_session.query(PublishUnpublishHistory).count() == 0
+
+
+def test_completing_goal_unpublishes_with_history(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session, name="資格A", category=GoalCategory.READING)
+    make_schedule(seeded_session, goal)
+    seeded_session.add(
+        Book(
+            goal_id=goal.id,
+            title="技術書",
+            total_pages=200,
+            start_date=dt.date(2026, 1, 1),
+            due_date=dt.date(2026, 2, 1),
+        )
+    )
+    seeded_session.flush()
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    response = client.post(f"/api/v1/goals/{goal.id}/complete")
+
+    assert response.status_code == 200
+    row = seeded_session.query(PublishTarget).one()
+    assert row.enabled is False
+    history = seeded_session.query(PublishUnpublishHistory).one()
+    assert history.reason == "GOAL_COMPLETED"
+
+
+def test_abandoning_goal_unpublishes_with_history(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session, name="資格A")
+    make_schedule(seeded_session, goal)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    response = client.post(f"/api/v1/goals/{goal.id}/abandon")
+
+    assert response.status_code == 200
+    history = seeded_session.query(PublishUnpublishHistory).one()
+    assert history.reason == "GOAL_ABANDONED"
+
+
+def test_has_published_targets_for_goal_endpoint(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session)
+    make_schedule(seeded_session, goal)
+    assert client.get(f"/api/v1/publish/targets/for-goal/{goal.id}").json() == {
+        "has_published_targets": False
+    }
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    assert client.get(f"/api/v1/publish/targets/for-goal/{goal.id}").json() == {
+        "has_published_targets": True
+    }
+
+
+# ---- 単語帳デッキ単体の削除との連携 -------------------------------------------------
+
+
+def test_deleting_vocab_deck_removes_orphaned_publish_target(
+    seeded_session, client, connected, fake_client
+):
+    goal = make_goal(seeded_session)
+    deck = make_vocab_deck(seeded_session, goal)
+    make_vocab_card(seeded_session, deck)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "VOCAB", "local_id": deck.id}]},
+    )
+    assert client.get(f"/api/v1/publish/targets/for-deck/{deck.id}").json() == {
+        "has_published_targets": True
+    }
+
+    response = client.delete(f"/api/v1/vocab-decks/{deck.id}")
+
+    assert response.status_code == 200
+    assert seeded_session.query(PublishTarget).count() == 0
+    assert ("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id)) in fake_client
+
+
+# ---- 履歴 --------------------------------------------------------------------------
+
+
+def test_list_history_endpoint(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session)
+    make_schedule(seeded_session, goal)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+    client.delete(f"/api/v1/publish/targets/GANTT/{goal.id}")
+
+    response = client.get("/api/v1/publish/history")
+
+    assert response.status_code == 200
+    assert response.json()[0]["reason"] == "MANUAL_UNPUBLISH"

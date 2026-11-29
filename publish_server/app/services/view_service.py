@@ -13,11 +13,14 @@ dry-reviewerレビュー2026-11-28指摘）。
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 
+from sqlalchemy import Integer, func
 from sqlalchemy.orm import Session
 
 from app.models.account import PublishAccount
 from app.models.base import Base
+from app.models.quiz_answer_record import QuizAnswerRecord
 from app.models.snapshot_gantt import PublishedGanttSnapshot
 from app.models.snapshot_quiz import PublishedQuizQuestion
 from app.models.snapshot_vocab import PublishedVocabDeck
@@ -95,3 +98,49 @@ def get_quiz_question(
 
 def decode_choices(choices_json: str) -> dict[str, str]:
     return json.loads(choices_json)
+
+
+@dataclass(frozen=True)
+class QuestionAnswerStats:
+    """ローカル解答実績のWeb同期（単位4拡張）。Web・ローカル両方の回答を区別せず集計する
+    （`quiz_answer_record`はWeb・ローカルどちらが起源かを区別しない設計）。
+    """
+
+    answered_count: int
+    correct_count: int
+
+
+_EMPTY_STATS = QuestionAnswerStats(answered_count=0, correct_count=0)
+
+
+def get_quiz_answer_stats(
+    db: Session, account: PublishAccount, deck_id: int
+) -> dict[int, QuestionAnswerStats]:
+    """問題一覧（`GET /view/vocab/{deck_id}/quiz`）に添える正誤件数の集計。
+
+    `published_quiz_question.id`（現在そのデッキに公開されている問題のid）をキーに返す。
+    1クエリでGROUP BY集計する（N+1禁止）。account_idで絞るためD-21の認可境界も満たす。
+    """
+    rows = (
+        db.query(
+            QuizAnswerRecord.question_id,
+            func.count(QuizAnswerRecord.id),
+            func.sum(func.cast(QuizAnswerRecord.is_correct, Integer)),
+        )
+        .filter(
+            QuizAnswerRecord.account_id == account.id,
+            QuizAnswerRecord.question_id.isnot(None),
+        )
+        .group_by(QuizAnswerRecord.question_id)
+        .all()
+    )
+    return {
+        question_id: QuestionAnswerStats(answered_count=answered, correct_count=correct or 0)
+        for question_id, answered, correct in rows
+    }
+
+
+def answer_stats_for(
+    stats: dict[int, QuestionAnswerStats], question_id: int
+) -> QuestionAnswerStats:
+    return stats.get(question_id, _EMPTY_STATS)

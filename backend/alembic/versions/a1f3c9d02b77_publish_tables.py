@@ -1,4 +1,5 @@
-"""publish_tables: Web公開機能ローカル側の新規2テーブル（開発Todo_Web公開_v1.0 単位4）
+"""publish_tables: Web公開機能ローカル側の新規2テーブル＋quiz_answer_logへの2列
+（開発Todo_Web公開_v1.0 単位4）
 
 Revision ID: a1f3c9d02b77
 Revises: f9acb1463cf0
@@ -10,6 +11,11 @@ publish_target（公開対象の選択・最終公開状態）・publish_unpubli
 確認テストは対象外）。両テーブルともgoal.idへON DELETE CASCADE（目標の物理削除時に
 一緒に消える。publish_unpublish_historyが履歴を残さない仕様〈D-27〉と一致する）。
 APIトークンはこのテーブル群には含まれない（DPAPI暗号化した別ファイルで保管、D-19）。
+
+既存`quiz_answer_log`へ`client_answer_uuid`（nullable、unique index）・`uploaded_at`
+（nullable）の2列を追加する（ローカル解答実績のWeb同期機能、このセッション中に追加確定した
+要件）。両方NULL許容の列追加のみで既存行への影響は無い（CODING_RULES「新規テーブルのみは
+対象外」と同様、既存データが無い列への追加のため移行テストは不要）。
 """
 
 from typing import Sequence, Union
@@ -79,9 +85,21 @@ def upgrade() -> None:
     with op.batch_alter_table("publish_unpublish_history", schema=None) as batch_op:
         batch_op.create_index("ix_publish_unpublish_history_goal_id", ["goal_id"], unique=False)
 
+    with op.batch_alter_table("quiz_answer_log", schema=None) as batch_op:
+        batch_op.add_column(sa.Column("client_answer_uuid", sa.String(length=64), nullable=True))
+        batch_op.add_column(sa.Column("uploaded_at", sa.DateTime(), nullable=True))
+        batch_op.create_index(
+            "ix_quiz_answer_log_client_answer_uuid", ["client_answer_uuid"], unique=True
+        )
+
 
 def downgrade() -> None:
     """Downgrade schema."""
+    with op.batch_alter_table("quiz_answer_log", schema=None) as batch_op:
+        batch_op.drop_index("ix_quiz_answer_log_client_answer_uuid")
+        batch_op.drop_column("uploaded_at")
+        batch_op.drop_column("client_answer_uuid")
+
     with op.batch_alter_table("publish_unpublish_history", schema=None) as batch_op:
         batch_op.drop_index("ix_publish_unpublish_history_goal_id")
     op.drop_table("publish_unpublish_history")

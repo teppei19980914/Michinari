@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_account_from_api_token, get_db
 from app.models.account import PublishAccount
 from app.schemas.gantt import GanttSnapshotUploadRequest
-from app.schemas.quiz import QuizQuestionUploadRequest
+from app.schemas.quiz import (
+    LocalAnswerUploadRequest,
+    LocalAnswerUploadResult,
+    QuizQuestionUploadRequest,
+)
 from app.schemas.vocab import VocabDeckUploadRequest
 from app.services import publish_service
 
@@ -76,3 +80,16 @@ def delete_quiz(
     db: Session = Depends(get_db),
 ) -> None:
     publish_service.delete_quiz_questions(db, account, local_deck_id)
+
+
+@router.put("/quiz/{local_deck_id}/answers", response_model=LocalAnswerUploadResult)
+def put_quiz_answers(
+    local_deck_id: int,
+    body: LocalAnswerUploadRequest,
+    account: PublishAccount = Depends(get_account_from_api_token),
+    db: Session = Depends(get_db),
+) -> LocalAnswerUploadResult:
+    """ローカル解答実績のWeb同期（単位4拡張）。既存の`quiz_answer_record`へ、Web上での
+    回答と区別せず記録する（正誤件数の集計表示に使う、`GET /view/vocab/{deck_id}/quiz`参照）。
+    """
+    return publish_service.record_local_answers(db, account, local_deck_id, body.entries)

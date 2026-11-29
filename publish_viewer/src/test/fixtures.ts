@@ -98,6 +98,8 @@ export function quizQuestionPreviewFixture(
     choice_2: 'バナナ',
     choice_3: 'みかん',
     choice_4: 'ぶどう',
+    answered_count: 0,
+    correct_count: 0,
     ...overrides,
   }
 }

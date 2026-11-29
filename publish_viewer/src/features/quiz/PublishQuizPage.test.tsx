@@ -74,6 +74,14 @@ describe('PublishQuizPage', () => {
     expect(await screen.findByText('問題がありません')).not.toBe(null)
   })
 
+  it('正誤件数の集計（ローカル解答実績のWeb同期）を表示する', async () => {
+    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([
+      quizQuestionPreviewFixture({ answered_count: 3, correct_count: 2 }),
+    ])
+    renderQuizPage()
+    expect(await screen.findByText('解答済み 3 回・正解 2 回')).not.toBe(null)
+  })
+
   it('正解を選ぶと正解表示・解説を表示し、次へ進むと完了表示になる', async () => {
     vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([quizQuestionPreviewFixture()])
     vi.mocked(quizAnswerApi.answerQuizQuestion).mockResolvedValue(

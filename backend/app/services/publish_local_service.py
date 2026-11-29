@@ -14,8 +14,9 @@ publish_serverに到達できない場合でも失敗させない。`recap_gener
 
 from __future__ import annotations
 
+import ipaddress
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -29,6 +30,7 @@ from app.models.goal import Goal
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.services import (
     goal_service,
+    publish_answer_sync_service,
     publish_client_service,
     publish_snapshot_builder,
     publish_token_storage,
@@ -41,10 +43,9 @@ from app.services.publish_exceptions import PublishNotConnectedError
 
 _logger = logging.getLogger(__name__)
 
-#: 接続先URLのスキーム検証のみ行う（SSRF対策）。この欄はローカル利用者自身が入力する
-#: 設定値であり外部攻撃者からの入力ではないため、内部アドレスの個別遮断などの追加対策は
-#: 行わない（開発Todo_Web公開_v1.0 単位4テスト観点「不正入力」への対応方針）。
 _ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
+#: ローカルホスト相当の名前（SSRF対策、下記`_validate_server_url`参照）。
+_BLOCKED_HOSTNAMES = frozenset({"localhost"})
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,9 @@ class PublishTargetView:
     is_published: bool
     is_stale: bool
     last_published_at: datetime | None
+    #: 直前の「同期」（`sync_all_published`）でこの対象の処理に失敗したか（都度算出では
+    #: ないため唯一の例外：同期直後の1回の応答にのみ載せる一時的な表示用フラグ）。
+    last_sync_error: bool = False
 
 
 @dataclass(frozen=True)
@@ -178,6 +182,40 @@ def has_published_targets_for_goal(session: Session, goal_id: int) -> bool:
     return len(_find_enabled_targets_by_goal(session, goal_id)) > 0
 
 
+def has_published_target_for_vocab_deck(session: Session, deck_id: int) -> bool:
+    """単語帳デッキ削除確認の警告文切替専用（このデッキが有効な公開対象か）。"""
+    row = _get_target_row(session, PublishTargetType.VOCAB, deck_id)
+    return row is not None and row.enabled
+
+
+def delete_vocab_deck_target_silently(session: Session, deck_id: int) -> None:
+    """単語帳デッキ単体の削除（目標自体は削除しない）に連動する後処理。
+
+    `publish_target.local_id`（deck_id）にはFK制約を付けていない（GANTT/VOCABで参照先の
+    テーブルが異なるため）。そのため目標の物理削除時のON DELETE CASCADEには乗らず、
+    デッキ単体の削除経路（`DELETE /vocab-decks/{deck_id}`）ではこの関数で明示的に
+    対象行を削除する必要がある。D-27と同じ「物理削除は履歴を残さない」方針（ローカルの
+    元データ自体が削除され復元できないため）。
+    """
+    row = _get_target_row(session, PublishTargetType.VOCAB, deck_id)
+    if row is None:
+        return
+    was_enabled = row.enabled
+    session.delete(row)
+    session.flush()
+    if not was_enabled:
+        return
+    connection = _load_connection(session)
+    if connection is None:
+        return
+    try:
+        _delete_target_remote(connection, PublishTargetType.VOCAB, deck_id)
+    except Exception:  # noqa: BLE001 - 単語帳デッキの削除自体を止めないため意図的に握りつぶす
+        _logger.exception(
+            "削除された単語帳デッキの公開データのリモート削除に失敗しました: local_id=%s", deck_id
+        )
+
+
 def _upload_target(
     connection: PublishConnection, target_type: PublishTargetType, local_id: int, payload: dict
 ) -> None:
@@ -237,7 +275,7 @@ def _record_history(
     goal_name = ""
     try:
         goal_name = goal_service.get_goal(session, target.goal_id).name
-    except NotFoundError:
+    except NotFoundError:  # pragma: no cover - goal_idはFK制約(CASCADE)のため実際には必ず存在する
         pass
     target_label = ""
     if target.target_type == PublishTargetType.VOCAB:
@@ -399,3 +437,53 @@ def disconnect(session: Session) -> None:
         connected=False,
     )
     session.flush()
+
+
+def _sync_one_target(
+    session: Session, connection: PublishConnection, target: PublishTarget
+) -> None:
+    """1対象分の同期：内容が`STALE`なら再アップロードし、VOCABなら未アップロードの
+    解答実績も送る（ローカル解答実績のWeb同期、単位4拡張）。
+    """
+    payload = build_target_snapshot(session, target.target_type, target.local_id)
+    current_json = publish_snapshot_builder.canonical_json(payload)
+    if current_json != target.last_published_snapshot_json:
+        _upload_target(connection, target.target_type, target.local_id, payload)
+        target.last_published_at = utcnow()
+        target.last_published_snapshot_json = current_json
+    if target.target_type == PublishTargetType.VOCAB:
+        publish_answer_sync_service.sync_pending_answers(
+            session, connection.server_url, connection.api_token, target.local_id
+        )
+
+
+def sync_all_published(session: Session) -> list[PublishTargetView]:
+    """「同期」ボタン専用：選択UIを介さず、現在`enabled=True`の全対象を一括で同期する。
+    1対象の失敗で他を止めない（`run_all`と同じ慣用句。利用者の明示操作だが、複数対象を
+    一度に扱うため全対象を失敗させるのは不適切）。接続自体が無い場合は例外を伝播する。
+    """
+    connection = _require_connection(session)
+    targets = list(
+        session.execute(select(PublishTarget).where(PublishTarget.enabled.is_(True))).scalars()
+    )
+    error_keys: set[tuple[PublishTargetType, int]] = set()
+    for target in targets:
+        try:
+            _sync_one_target(session, connection, target)
+        except Exception:  # noqa: BLE001 - 1件の失敗で他の対象の同期を止めないため意図的に握りつぶす
+            _logger.exception(
+                "同期に失敗しました: target_type=%s local_id=%s",
+                target.target_type,
+                target.local_id,
+            )
+            error_keys.add((target.target_type, target.local_id))
+    session.flush()
+    views = list_publish_targets(session)
+    if not error_keys:
+        return views
+    return [
+        replace(view, last_sync_error=True)
+        if (view.target_type, view.local_id) in error_keys
+        else view
+        for view in views
+    ]
