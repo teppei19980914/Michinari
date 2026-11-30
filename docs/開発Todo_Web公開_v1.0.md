@@ -559,7 +559,18 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
 | --- | --- | --- | --- |
 | label-checker | 軽微 | `PublishHistorySection.tsx`の`${goal_name} / ${target_label}`連結書式が直接記述だった | 修正済み：`publish.history.targetWithLabel`ロケールキーを追加して置き換えた |
 | label-checker | 軽微 | `publish.history.changedAtLabel`/`targetLabel`/`reasonLabel`の3キーが未使用のまま残っていた（表組みヘッダ表示を予定していたが現在のレイアウトでは使っていない） | 修正済み：未使用の3キーを削除した |
-| （他レビュー結果は後続の更新で追記） | | | |
+| auth-reviewer | **CRITICAL（未解決・利用者確認待ち）** | `BIND_HOST="0.0.0.0"`＋ローカルAPI全体に認証・CORS検証が無いため、悪意あるWebページ・LAN上の他端末が新設の公開系エンドポイントを直接呼び出し、利用者の実データを攻撃者指定の`server_url`へ送信させられる | アプリ全体のアーキテクチャに関わる判断のため単独で変更せず、10章の項目10として記録し利用者へ報告。単位4の範囲では内部アドレス宛先の拒否（下記injection-reviewer分と同じ対策）のみ実施した |
+| injection-reviewer | MEDIUM〜HIGH | 上記と同根のSSRF：`server_url`が攻撃者から到達可能な入力点になった場合、ループバック・プライベート・メタデータアドレス等への到達を防げていなかった | 修正済み：`_validate_server_url`で`ipaddress`モジュールによりループバック・プライベート・リンクローカル・予約・マルチキャスト・未指定アドレスと`localhost`を拒否するよう追加した。テストも追加（境界値含む） |
+| style-reviewer | HIGH | `a1f3c9d02b77_publish_tables.py`のdocstringが、`quiz_answer_log`への`add_column`を「既存テーブルのみは移行テスト対象外」というCODING_RULES.mdの規定（create_table限定）に誤って当てはめ、既存データ移行テストを不要と記載していた | 修正済み：既存データがある状態への適用を検証する専用テスト（`test_publish_tables_migration_preserves_existing_quiz_answer_log_rows`）を追加し、docstringの記載も修正した |
+| dry-reviewer | HIGH | カードID→問題ID解決クエリが`publish_snapshot_builder.build_quiz_snapshot`と`publish_answer_sync_service._pending_answer_logs`に重複実装されていた | 修正済み：`quiz_service.list_vocab_sourced_questions_for_deck`として共通化し、両方から呼ぶように変更した |
+| dry-reviewer | MEDIUM | リモート削除のbest-effort try/except（ログ出力つき）が`publish_local_service.py`内に3箇所重複していた | 修正済み：`_try_delete_target_remote`として共通化した |
+| dry-reviewer | 軽微 | `PublishConfirmList.tsx`・`PublishHistorySection.tsx`がキー生成に`publishTargetKey.ts`のヘルパーを使わず独自のテンプレートリテラルを直接書いていた | 修正済み：両方とも`keyForTarget`/`publishTargetKey`を使うように変更した |
+| test-coverage-reviewer | MEDIUM | `_reconstruct_chosen_index`の正解番号が選択肢最後（index=3）の場合の折返し（wraparound）が未検証だった | 修正済み：境界値テストを追加した |
+| test-coverage-reviewer | MEDIUM | `test_sync_all_published_continues_after_one_target_fails`が、実際には両対象とも`upload_gantt`を使うため「両方失敗」になっており、混在（一方成功・一方失敗）ケースを検証できていなかった | 修正済み：GANTT対象（失敗）とVOCAB対象（成功）を混在させる構成へ書き直した |
+| test-coverage-reviewer | 軽微 | フロントの「確認画面から選択画面へ戻る」テストで、戻った後もチェックボックスの選択状態が保持されていることが未検証だった | 修正済み：アサーションを追加した |
+| secret-reviewer | 軽微 | `PublishConnectionSection.tsx`がパスワード入力欄を接続成功時のみクリアし、失敗時は残していた | 修正済み：失敗時も成功時と同様にクリアするようにした |
+| dependency-reviewer | — | 新規に追加した依存は無し（`ipaddress`・`uuid`はいずれも標準ライブラリ） | 対応不要 |
+| xss-reviewer | — | 本単位は生HTML挿入系APIを使用せず、既存の`t()`経由の文言表示のみ | 対応不要 |
 
 **変更ファイル一覧（新規）**
 - `backend/app/models/publish.py`（`PublishTarget`・`PublishUnpublishHistory`）
@@ -572,7 +583,9 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
   `publish_exceptions.py`（ドメイン例外、`app/ai/exceptions.py`と同じ流儀）、
   `publish_client_service.py`（HTTPクライアント）、`publish_snapshot_builder.py`
   （スナップショット組み立て）、`publish_local_service.py`（オーケストレーション）、
-  `publish_answer_sync_service.py`（解答実績アップロード、D-29）
+  `publish_answer_sync_service.py`（解答実績アップロード、D-29）、
+  `quiz_service.py`（`list_vocab_sourced_questions_for_deck`追加、dry-reviewerレビューを
+  受けた共通化）
   `backend/app/schemas/publish.py`、`backend/app/schemas/setting.py`
   （`PublishConnectionSettingsRead/Update`追加）、`backend/app/services/settings_service.py`
   （`publish_connection`グループ追加）、`backend/app/api/settings.py`・
@@ -591,7 +604,8 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
   `test_publish_client_service.py`・`test_publish_local_service.py`・
   `test_publish_answer_sync_service.py`・`test_api_publish.py`（新規）、
   `test_backup_service.py`・`test_settings_service.py`・`test_system_info_service.py`・
-  `test_build_package_package.py`（既存ファイルへ追加）
+  `test_build_package_package.py`・`test_migration_data.py`（既存データがある状態への
+  `quiz_answer_log`列追加の検証、style-reviewerレビュー対応）（既存ファイルへ追加）
 - `frontend/src/api/publish.ts`（新規）、`frontend/src/pages/PublishSettingsPage.tsx`・
   `frontend/src/features/publish/`一式（`PublishConnectionSection.tsx`・
   `PublishConnectionForm.tsx`・`PublishTargetsSection.tsx`・`PublishTargetRow.tsx`・
@@ -621,9 +635,10 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
 - 異常系：publish_server到達不可時のエラー表示、トークン失効時の再認証要求、未接続状態での
   公開操作が`PUBLISH_NOT_CONNECTED`（409）になること
 - 認可境界：他目標のデータを誤って公開対象に含めないことの確認
-- 不正入力：公開サーバURL欄への不正値（SSRF：この欄はローカル利用者自身が入力する設定値で
-  外部攻撃者からの入力ではないため、スキーム検証〈http/https以外を拒否〉のみに留める判断根拠
-  をコード・テストに明記）
+- 不正入力：公開サーバURL欄への不正値（スキーム検証〈http/https以外を拒否〉に加え、
+  auth-reviewer・injection-reviewerレビューを受けてSSRF対策を追加：ループバック・
+  プライベート・リンクローカル・予約・マルチキャスト・未指定アドレスと`localhost`を
+  拒否する。レビュー詳細・残課題は本節の観点別レビュー結果表、10章項目10を参照）
 - 認証突破試行：トークン平文がAPIレスポンス・ログ・`export_all_data()`のいずれにも出力
   されないことを明示的に検証
 - 自動公開停止の4経路（削除・完了・中断・単語帳デッキ削除）それぞれが、publish_server到達
@@ -721,6 +736,7 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
 7. ~~**単位5（Web回答履歴のローカル取込）を実施するか**~~ → **2026-11-28 利用者確認済み：実施する（確定）**。正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答（`quiz_answer_record`）を取り込んで反映する必要がある。~~ローカル→Web方向の同期（逆方向）は不要（Web側は正答率等の集計値を画面表示しないため）~~ → **2026-11-29利用者確認済み：前提が変わったため撤回。ローカル→Web方向（解答実績のアップロード）は単位4拡張として実装済み（D-08参照）。本項の「単位5」が指すのはあくまでWeb→ローカル方向（回答イベントの取込）のみ**。単位4（ローカル↔publish_server間のHTTPクライアント新設）に依存するため、単位4完了後に着手する。単位3には影響なし（`quiz_answer_record`の`local_question_id`・`answered_at`は単位2で既に取込用キーとして確保済み）
 8. **目標の削除・アーカイブと公開済みデータの連動**（D-27）：既定は非連動（利用者が明示的に「公開停止」）で良いか。単位1に影響なし。単位2着手前に確認
 9. **新規に追加するローカル側テーブル（公開設定等）をバックアップのエクスポート/インポート対象に含めるか**（6.2節。秘密情報であるトークンは対象外とする前提）。単位1に影響なし（単位1はローカル側テーブルを追加しない）。単位4着手前に確認
+10. **【未解決・CRITICAL】ローカルAPI（`backend/`）が`BIND_HOST="0.0.0.0"`（`app/constants/desktop.py`）かつ認証・CORS/Origin検証を一切持たない状態は、Web公開機能の着手前から存在するアプリ全体のアーキテクチャ上の特性だが、単位4で新設した公開系エンドポイント（`POST /publish/connection/account`・`/targets/publish`・`/sync`等）は、悪意あるWebページやLAN上の他端末からの直接呼び出しに対し、利用者のローカル実データを攻撃者が指定した`server_url`へ送信させてしまう（データ外部送信・SSRF）という、既存のどのエンドポイントにも無かった新しい種類のリスクを持つ（auth-reviewer・injection-reviewerレビュー2026-11-29で指摘、CRITICAL／MEDIUM〜HIGH）**。単位4では、この欄に渡せる宛先をループバック・プライベート・リンクローカル等の内部アドレスへ拒否する対策のみ実施した（`publish_local_service._validate_server_url`、`ipaddress`モジュール使用）。`BIND_HOST`をループバックに限定するか、CORS/Origin検証や認証を全API共通で追加するかは、既存の全エンドポイントに影響するアプリ全体の設計判断（LAN経由の複数端末アクセスを意図的に許容している可能性があるため、単位4の範囲で独断で変更せず利用者確認が必要）。単位6着手前に確認**
 
 ---
 
