@@ -139,4 +139,10 @@ export const QUERY_KEYS = {
   aiStatus: () => ['ai-status'] as const,
   aiAssistants: () => ['ai-assistants'] as const,
   promptTemplates: () => ['prompt-templates'] as const,
+
+  // --- Web公開機能（開発Todo_Web公開_v1.0 単位4）---
+  publishConnection: () => ['publish-connection'] as const,
+  publishTargets: () => ['publish-targets'] as const,
+  publishHistory: () => ['publish-history'] as const,
+  publishTargetsForGoal: (goalId: number) => ['publish-targets-for-goal', goalId] as const,
 } as const

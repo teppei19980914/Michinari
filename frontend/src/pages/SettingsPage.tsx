@@ -44,6 +44,9 @@ export function SettingsPage() {
           <Link to={ROUTES.settingsData} className="text-sm text-accent hover:underline">
             {t('settings.dataManagementLink')}
           </Link>
+          <Link to={ROUTES.settingsPublish} className="text-sm text-accent hover:underline">
+            {t('settings.publishLink')}
+          </Link>
         </div>
       </div>
       <AiConnectionSection settings={settings} />

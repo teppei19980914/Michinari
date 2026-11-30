@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     max_vocab_cards: int = 500
     max_quiz_questions: int = 1000
     max_field_chars: int = 2000
+    #: ローカル解答実績のWeb同期（単位4拡張）での1回のアップロードに含めてよい件数の上限。
+    #: `max_quiz_questions`と同じ桁（DoS対策、D-20と同じ考え方）。
+    max_answer_upload_batch_size: int = 1000
 
     #: 「今日」の論理日の境界時刻（D-09、UTC・0〜23）。ローカル側`CALENDAR_DAY_BOUNDARY_HOUR`
     #: （`app_setting`、利用者ごとに変更可能）とは異なり、publish_serverは複数利用者が

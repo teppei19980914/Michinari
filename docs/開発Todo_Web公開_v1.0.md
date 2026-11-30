@@ -5,6 +5,7 @@
 | v1.0 | 2026-11-28 | 初版（調査・設計・開発Todo作成のみ。ソースコード変更なし） |
 | v1.1 | 2026-11-28 | 単位1・単位2のソースコード実装を反映（状況・観点別レビュー結果・変更ファイル一覧を各単位の節に記載。本書自体の決定事項・データモデル・STRIDE分析は変更なし） |
 | v1.2 | 2026-11-29 | 単位3のソースコード実装を反映。単位1・2への小さな補強（`holidays_json`・`GET /auth/session`）、npm workspaces新設、`publish_viewer/`新規実装を記載。10章7節（単位5）を「実施する」で確定 |
+| v1.3 | 2026-11-29 | 単位4のソースコード実装を反映。D-19（APIトークン保管方式）をDPAPI直接呼び出し（新規依存ゼロ）で確定。セッション中に追加確定した拡張要件「ローカル解答実績のWeb同期」（D-08前提変更、単位1・2・3への補強としてpublish_server・publish_viewerも変更）を反映 |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -52,9 +53,9 @@
 | D-03 | 公開する問題は`quiz_question.vocab_card_id`が入っている行のみ。`theme_id`由来は対象外 | `app/models/quiz.py:28-31`のCHECK制約`ck_quiz_question_single_source`で両カラムは排他的（`(theme_id IS NOT NULL) <> (vocab_card_id IS NOT NULL)`）であることを確認済み。`vocab_card_id IS NOT NULL`で一意に絞り込める |
 | D-04 | ガントは目標単位で公開対象を選ぶ。仕事目標は既定で対象外、選ぶと注意文を表示 | 利用者決定事項 |
 | D-05 | 祝日の土日色分け算出は「同じロジックを二重実装しない」を最優先。曜日（土日）判定と色分け合成（`computeDayTypeRuns`）はフロント側で、公開ビューアも同じ関数を再利用する（`packages/schedule-gantt-shared/`、単位3実装）。**祝日の個別日付は、当初「公開ビューアがローカルと同じ`GET /holidays`相当を叩く」としていたが、publish_serverには祝日データの取得元が無いため実現できないと単位3着手時に判明し、公開時にスナップショットへ同梱する方式へ変更した**（`published_gantt_snapshot.holidays_json`、2026-11-29利用者確認済み） | バックエンド・フロントエンド両エージェントの調査で一致（曜日判定部分）。祝日データの持たせ方は単位3着手時に変更 |
-| D-06 | Webは閲覧・回答専用。Web上で内容を編集する機能は作らない（双方向同期なし） | 利用者決定事項 |
+| D-06 | Webは閲覧・回答専用。**Web画面上でガントチャート・単語帳の内容を編集する機能は作らない**（双方向同期なしの意味は編集UIを作らないことであり、解答実績のデータ連携を禁じるものではない。2026-11-29利用者確認済み、単位4拡張着手時に誤解を解消） | 利用者決定事項 |
 | D-07 | 正誤判定はpublish_serverで実施。回答前のレスポンスに正解番号・解説を含めない | 利用者決定事項。単位2のテストで情報漏洩チェックを必須化 |
-| D-08 | Web回答はpublish_serverに履歴記録（一意ID・回答日時・元の問題ID）。ローカル取込は単位5（任意）。MVPではWeb上で出題間隔を進めない | 利用者決定事項 |
+| D-08 | Web回答はpublish_serverに履歴記録（一意ID・回答日時・元の問題ID）。~~ローカル取込は単位5（任意）。MVPではWeb上で出題間隔を進めない~~ → **2026-11-29利用者確認済み（単位4拡張）：出題間隔の自動進行（次回出題日の更新）は行わない方針は変更しないが、ローカルの解答実績（正誤件数）もWebの表示に反映する（新規）。ローカル→Web方向の解答実績アップロードを単位4で追加実装した（`PUT /publish/quiz/{local_deck_id}/answers`）。Web→ローカル取込は単位5（実施する、10章7節）のまま** | 利用者決定事項。前提変更の経緯は単位4節参照 |
 | D-09 | Webの「今日」はサーバが返す論理日を使う（クライアント側で論理日を判断しない） | CLAUDE.md規約。既存ローカルAPI`GET /records/today`と同じ設計思想をpublish_server側にも用意 |
 | D-10 | ローカルから公開を止めると、サーバ上の該当データを削除する | 利用者決定事項 |
 | D-11 | 共有リンクはMVP対象外。ただしテーブル設計だけ用意（公開物ごと・有効期限・取り消し・権限つき） | 利用者決定事項。3章データモデルで`share_link`テーブルを設計のみ先行させる |
@@ -65,7 +66,7 @@
 | D-16 | Web公開アカウントは1人1つ。ローカルの「公開」画面で初回にID・パスワードを設定してアカウントを作る | 利用者決定事項 |
 | D-17 | パスワードはArgon2idでハッシュ化。ログイン試行回数制限と一時ロックを入れる | `argon2-cffi`公式ドキュメントでArgon2idを既定とすることを確認済み（0.1節）。具体的な回数・ロック時間は要確認（7章） |
 | D-18 | セッションはCookieにHttpOnly・Secure・SameSiteを付与。状態変更リクエストにCSRF対策。CSPを設定 | 利用者決定事項。具体的な実装ライブラリ・フラグ名は単位1着手時にFastAPI/Starlette公式ドキュメントで確認してから選定する（本セッションでは未検証、CLAUDE.md情報源信頼性ルール） |
-| D-19 | ローカルアプリはパスワードを保存しない。公開用APIトークンはサーバ側（ローカルPC側）に保管し、ブラウザの記憶領域には置かない。保管方式は**要確認**（10章） | 既存のNewtonX PATは`newtonx_adk/config.py`の実装確認により`~/.newtonx/config.json`へ**平文**保存（暗号化なし、Windows資格情報マネージャー未使用）であることを確認済み。`設計書_データ構造編_ミチナリ_v1.1/05_テーブル定義/5.8_認証情報の保管.md`によれば**v1.0ではOS資格情報ストアへ保管する方針だったが、v1.1で開発キット一本化に変更**した経緯がある（二重管理による不整合を避けるため）。本機能はNewtonXとは無関係の独自トークンのため、同じ制約は無い。`keyring`+`pywin32`でWindows資格情報マネージャーを使う案を検討したが、PyInstaller配布時に`keyring.errors.NoKeyringError`が起きる既知の報告があり（二次情報源、一次ソース未検証）、かつ`pywin32`は現在未導入（`pywin32-ctypes`のみ導入済みを確認）。単位4着手前に実機検証が必須 |
+| D-19 | ローカルアプリはパスワードを保存しない。公開用APIトークンはサーバ側（ローカルPC側）に保管し、ブラウザの記憶領域には置かない。~~保管方式は**要確認**（10章）~~ → **2026-11-29確定：`keyring`+`pywin32`は不採用。Windows DPAPI（`CryptProtectData`/`CryptUnprotectData`、`crypt32.dll`）を`ctypes`で直接呼ぶ（`backend/app/services/publish_token_storage.py`）。新規サードパーティ依存ゼロのため、PyInstaller同梱時の`NoKeyringError`リスクも無い。フラグ`CRYPTPROTECT_UI_FORBIDDEN`の値（0x1）はWindows 10 SDKヘッダ（`Windows Kits/10/Include/10.0.26100.0/um/dpapi.h:135`、公式一次ソース）で確認済み。実機検証済み：開発機でのラウンドトリップ、および実際にPyInstallerで最小構成を凍結した実行ファイル（`sys.frozen=True`環境）でのラウンドトリップの両方を確認した** | 既存のNewtonX PATは`newtonx_adk/config.py`の実装確認により`~/.newtonx/config.json`へ**平文**保存（暗号化なし、Windows資格情報マネージャー未使用）であることを確認済み。`設計書_データ構造編_ミチナリ_v1.1/05_テーブル定義/5.8_認証情報の保管.md`によれば**v1.0ではOS資格情報ストアへ保管する方針だったが、v1.1で開発キット一本化に変更**した経緯がある（二重管理による不整合を避けるため）。本機能はNewtonXとは無関係の独自トークンのため、同じ制約は無い |
 | D-20 | 公開APIで受け取るデータにサイズ・件数・文字数の上限を設ける。値はpublish_server側設定に外部化 | 既存の`app_setting`は閾値外部化の既存パターン（`設計書_データ構造編_ミチナリ_v1.1/05_テーブル定義/5.2_設定・マスタ系.md`）だが、publish_serverはローカルDBと別プロセスのため**ローカル`app_setting`を直接参照できない**。publish_server側に同じ思想の設定機構（環境変数＋DBテーブル）を新設する（単位1）。初期値案は7章 |
 | D-21 | すべての取得・回答処理をログイン中のアカウントに限定する（他人のIDを指定しても見えない） | 利用者決定事項。既存ローカルAPIは単一利用者前提で認可境界が無い（`06_API設計.md`6.4「既存エンドポイント全てが無認証」）ため、**publish_serverは既存コードに存在しない認可機構をゼロから設計する**必要がある |
 | D-22 | バージョンはメジャーを上げて3.0.0として公開する | 利用者決定事項。`backend/pyproject.toml`（現在2.12.0）・`frontend/package.json`（現在0.0.0、要確認）を単位6で更新 |
@@ -73,7 +74,9 @@
 | D-24 | publish_server側のエラーコード体系は、既存`app/api/errors.py`の`_STATUS_AND_CODE`パターン（ドメイン例外→HTTPステータス・コードへの一元変換）と同じ設計思想で、**別実装として**新設する（publish_serverは別ディレクトリ配置のため既存モジュールを直接importしない） | CODING_RULES.md「サービス層でのHTTP例外送出禁止」の方針をpublish_serverにも適用 |
 | D-25 | 公開ビューアの画面文言は既存`frontend/src/locales/ja.json`の命名パターン（`<機能>.<画面>.<項目>`）に従い新規キー（`publish.*`等）を追加。`en.json`にも同時追加 | 既存命名規則（`CODING_RULES.md`「命名規則」表）の横展開 |
 | D-26 | publish_server用APIにも`openapi-typescript`による型自動生成を適用する | 既存の`generate:api-types`スクリプト（`frontend/package.json:13-14`）と同じ仕組みをpublish_server用に新設 |
-| D-27 | 目標の削除・アーカイブが公開済みデータに連動するかは要確認（既定は非連動＝利用者が明示的に「公開停止」する） | 7章「未確定事項」参照 |
+| D-27 | ~~目標の削除・アーカイブが公開済みデータに連動するかは要確認（既定は非連動＝利用者が明示的に「公開停止」する）~~ → **2026-11-29利用者確認済み：削除（物理削除）・完了（CLOSED_WITH_RESULT）・中断（CLOSED_WITHOUT_RESULT）の3つは連動して公開停止する。アーカイブ（論理削除）は連動しない。** 削除は履歴を残さない（ローカルの元データ自体が消え復元できないため、削除確認ダイアログで明示的に警告する）。完了・中断・手動停止の3経路は軽量な履行ログ（`publish_unpublish_history`）を残す（スナップショット本体は保存せず、再公開時は現在のローカルデータから作り直す） | 7章「未確定事項」参照。具体的な実装は単位4節参照 |
+| D-28 | 単語帳デッキ単体の削除（目標自体は削除しない、`DELETE /vocab-decks/{deck_id}`）でも、そのデッキに紐づくVOCAB公開対象を連動して公開停止する | `publish_target.local_id`（deck_id）にはFK制約を付けていない（GANTT/VOCABで参照先テーブルが異なるため）ため、目標の物理削除時のON DELETE CASCADEには乗らない。単位4実装レビュー時に発覚した設計漏れ（孤立した`publish_target`行が残り続ける不具合）への対応として追加した |
+| D-29 | ローカルの解答実績（単語帳由来の問題のみ、D-03と同じ対象）をpublish_serverへアップロードし、Web側の表示（正誤件数）に反映する機能を追加する（「同期」ボタン） | 2026-11-29利用者確認済み。D-08・10章7節の前提変更に伴う追加。`quiz_answer_record.local_question_id`・`published_quiz_question.local_question_id`は元から単位5のローカル取込用に用意されていたキーで、対称的にローカル→Web方向でも同じキーで実現できた（作り直し不要）。ローカルの`QuizAnswerLog`は選択した選択肢（`chosen_index`）を保存していないため、アップロード時に正解/不正解から再構成する（正解時は`correct_choice_index`、不正解時は`(correct_choice_index + 1) % 4`。Web側は正誤件数の集計表示にしか使わないため実害がない簡略化） |
 
 ---
 
@@ -370,8 +373,11 @@
   直接算出するため変更なし）
 - 単位5（Webの回答履歴をローカルへ取り込み）は「実施する」で確定した（10章7節）。
   正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答を取り込んで
-  反映する必要があるという利用者判断による。ローカル→Web方向の同期は不要（Web側は
-  正答率等を画面表示しないため）。単位4完了後に着手する
+  反映する必要があるという利用者判断による。単位4完了後に着手する。~~ローカル→Web方向の
+  同期は不要（Web側は正答率等を画面表示しないため）~~ → **2026-11-29利用者確認済み：
+  前提が変わったため全面的に撤回。Web側も正誤件数を表示するようになったため、
+  ローカル→Web方向の解答実績アップロードが必要になり、単位4拡張として実装した
+  （詳細は単位4節・D-08参照）**
 
 **単位1・2への補強（単位3着手時に発覚したギャップ対応）**
 - `published_gantt_snapshot`に`holidays_json`列を追加（既定`"[]"`、マイグレーション
@@ -481,26 +487,174 @@
 
 ### 単位4：ローカルアプリ側
 
-**概要**：公開サーバの設定、アカウント作成・接続・切断、公開対象の選択と確認画面、公開ボタン、最終公開日時と「未反映の変更あり」の表示、公開停止、通信エラーの扱い。
+**状況（2026-11-29 実装完了）**：下記の変更ファイル一覧どおり実装済み。`backend/`で
+`uv run pytest -q --cov=app --cov-report=term-missing --cov-fail-under=100`が3051件全テスト
+合格・カバレッジ100%（行・分岐とも）、`ruff check`／`ruff format --check`も通過。
+`frontend/`で`npm run test`（vitest+カバレッジ）が2159件合格・カバレッジ100%、
+`npx tsc -b`・`npm run lint`（oxlint）も通過（既存の無関係な警告1件を除く）。
+実機検証：`uv run python -m app.main`（backend, port 8100）と`npm run dev`
+（frontend, port 5173、`/api`をbackendへプロキシ）を実際に起動し、`GET /publish/connection`・
+`GET /publish/targets`・`GET /publish/history`を実データ（既存の実運用DB、資格試験目標
+「情報処理安全確保支援士」）に対して直叩きで確認した。**D-19の完了条件（PyInstallerビルド後の
+実機でトークン保管方式が動作すること）**は、`publish_token_storage`単体をPyInstaller
+`--onefile`で凍結した実行ファイル（`sys.frozen=True`）上でDPAPIラウンドトリップが成功することを
+確認して満たした（Michinari.spec全体の再ビルドは不要と判断：新規サードパーティ依存が無いため
+同梱設定自体に変更が無く、検証すべき論点は「ctypesのwindll呼び出しがsys.frozen環境で解決できるか」
+の一点に絞れる）。
 
-**変更ファイル一覧（新規・既存変更）**
-- `backend/app/api/publish_settings.py`（新規：公開サーバ設定・アカウント作成・接続/切断API）
-- `backend/app/services/publish_client_service.py`（新規：publish_serverへのHTTPクライアント）
-- トークン保管実装（D-19の確認結果に応じて選定。実機検証を本単位の着手前提とする）
-- `frontend/src/pages/PublishSettingsPage.tsx`、`frontend/src/features/publish/*`（新規）
-- `frontend/src/locales/ja.json,en.json`（`publish.*`追加）
-- `backend/app/constants/bundle.py`、`backend/scripts/build_package.py`、`backend/Michinari.spec`（新規依存を追加する場合の同梱設定見直し）
+セッション中の対話で、開発Todo本文だけでは決まっていなかった点を確定した（詳細はD-ID表参照）：
+D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27（自動公開停止のトリガーを
+削除・完了・中断の3つに確定、アーカイブは対象外）・D-28（単語帳デッキ単体削除時の後処理を
+追加）・D-29（**ローカル解答実績のWeb同期**という当初計画に無かった拡張要件を追加、D-08の
+前提変更を伴うため単位1・2・3〈`publish_server`・`publish_viewer`〉にも補強を加えた）。
+
+**設計上の補足決定（本書の記述からの具体化）**
+- 「未反映の変更あり」は保存せず都度算出する（CLAUDE.md「日次ノルマ等の保存禁止」と同じ
+  考え方）。公開対象ごとに、最後に実際送信したスナップショットのJSON文字列
+  （`publish_target.last_published_snapshot_json`）と、今組み立て直した内容を文字列比較する
+  だけで判定する。これにより「対象データを変更する全経路」を個別に計装する必要が無く
+  （計装漏れのリスクが構造的に無い）、送信内容と比較内容が同じビルダー関数から来るため
+  ズレが生じない
+- 公開対象は「GANTT（目標単位）」「VOCAB（単語帳デッキ単位、単語帳由来の問題を同じ対象として
+  一緒に公開する）」の2種。新規テーブル`publish_target`（公開対象の選択・最終公開状態）・
+  `publish_unpublish_history`（公開停止の履行ログ、スナップショット本体は保存しない）を
+  `backend/`側に追加した
+- 自動公開停止の実装：`delete_goal`（物理削除）・`complete_goal`・`abandon_goal`の3ハンドラ
+  （`backend/app/api/goals.py`）へ最小差分で連携した。目標操作自体のコミットを先に確定させた
+  **後**に公開側の後処理を行うため、publish_serverへの到達失敗が目標操作自体を失敗させない
+  （`recap_generation_service.run_all`と同じ「1件の失敗で全体を止めない」慣用句を使用）。
+  物理削除は`publish_target`行がgoal_idのON DELETE CASCADEで自動的に消えるため、削除**前**に
+  対象一覧だけ退避してから削除後にリモート側の後始末を試みる
+- D-28：単語帳デッキ単体の削除（`DELETE /vocab-decks/{deck_id}`、目標自体は削除しない）は、
+  `publish_target.local_id`（deck_id）にFK制約が無い（GANTT/VOCABで参照先テーブルが異なるため）
+  ことから目標削除時のCASCADEに乗らず、孤立行が残ってしまう設計漏れが実装レビュー中に発覚した。
+  `delete_vocab_deck_target_silently`を追加し、`app/api/vocab.py`の削除ハンドラへ連携した
+- 「同期」ボタン（`sync_all_published`）：選択UIを介さず、現在有効な全対象を一括で処理する。
+  対象ごとに独立してbest-effort処理し（1対象の失敗で他を止めない）、失敗した対象には
+  `last_sync_error`フラグを付けて応答する（この値は都度算出ではなく同期直後の1回の応答にのみ
+  載る一時的な表示用フラグ、通常のステータスとは区別する）
+
+**D-29（ローカル解答実績のWeb同期）の実装詳細**
+- スコープ：単語帳由来（`vocab_card_id`が入っている）問題の解答ログ（`QuizAnswerLog`）のみ
+  （D-03と同じ対象）。「単語帳の問題集」という別のクイズモード（`VocabAnswerLog`）はWebに
+  一切公開しない独立機能のため対象外（テストで混入しないことを明示的に検証済み）
+- ローカル`quiz_answer_log`に`client_answer_uuid`（nullable、unique index）・`uploaded_at`
+  （nullable）の2列を追加（既存マイグレーション`a1f3c9d02b77`へ追記、既存行は両方NULLで
+  既存データへの影響は無い）。将来の単位5（Web回答のローカル取込）でも同じ2列を使う想定
+  （取込時に同じuuidを書き込み`uploaded_at`を埋めれば、この機能が再送しない）
+- publish_server側：既存の`quiz_answer_record`テーブルはWeb/ローカルどちらが起源かを
+  区別しない設計で最初から用意されていたため、新しい種類のテーブルは不要だった。新規
+  `PUT /publish/quiz/{local_deck_id}/answers`（Bearer認証、既存の`publish.py`群と同じ認証
+  方式）を追加し、`local_question_id`での照合・`client_answer_uuid`での冪等性チェックは
+  既存の`answer_question`と同じ二段構成（account_idスコープの事前検索→`IntegrityError`捕捉）
+  を踏襲した。1バッチ内で照合できないentry・重複entryは個別にスキップし、全体を失敗させない
+- `GET /view/vocab/{deck_id}/quiz`のレスポンスに`answered_count`・`correct_count`を追加
+  （D-07「回答前に正解番号・解説を含めない」は維持、件数は正解番号ではないため無関係）。
+  `publish_viewer`側は該当する問題カードに件数を表示するのみの小さな変更
+
+**観点別レビュー（auth/secret/injection/dry/style/label-checker/test-coverage-reviewer、
+2026-11-29並列実行）の結果と対応**：
+
+| 指摘元 | 重大度 | 内容 | 対応 |
+| --- | --- | --- | --- |
+| label-checker | 軽微 | `PublishHistorySection.tsx`の`${goal_name} / ${target_label}`連結書式が直接記述だった | 修正済み：`publish.history.targetWithLabel`ロケールキーを追加して置き換えた |
+| label-checker | 軽微 | `publish.history.changedAtLabel`/`targetLabel`/`reasonLabel`の3キーが未使用のまま残っていた（表組みヘッダ表示を予定していたが現在のレイアウトでは使っていない） | 修正済み：未使用の3キーを削除した |
+| auth-reviewer | **CRITICAL（未解決・利用者確認待ち）** | `BIND_HOST="0.0.0.0"`＋ローカルAPI全体に認証・CORS検証が無いため、悪意あるWebページ・LAN上の他端末が新設の公開系エンドポイントを直接呼び出し、利用者の実データを攻撃者指定の`server_url`へ送信させられる | アプリ全体のアーキテクチャに関わる判断のため単独で変更せず、10章の項目10として記録し利用者へ報告。単位4の範囲では内部アドレス宛先の拒否（下記injection-reviewer分と同じ対策）のみ実施した |
+| injection-reviewer | MEDIUM〜HIGH | 上記と同根のSSRF：`server_url`が攻撃者から到達可能な入力点になった場合、ループバック・プライベート・メタデータアドレス等への到達を防げていなかった | 修正済み：`_validate_server_url`で`ipaddress`モジュールによりループバック・プライベート・リンクローカル・予約・マルチキャスト・未指定アドレスと`localhost`を拒否するよう追加した。テストも追加（境界値含む） |
+| style-reviewer | HIGH | `a1f3c9d02b77_publish_tables.py`のdocstringが、`quiz_answer_log`への`add_column`を「既存テーブルのみは移行テスト対象外」というCODING_RULES.mdの規定（create_table限定）に誤って当てはめ、既存データ移行テストを不要と記載していた | 修正済み：既存データがある状態への適用を検証する専用テスト（`test_publish_tables_migration_preserves_existing_quiz_answer_log_rows`）を追加し、docstringの記載も修正した |
+| dry-reviewer | HIGH | カードID→問題ID解決クエリが`publish_snapshot_builder.build_quiz_snapshot`と`publish_answer_sync_service._pending_answer_logs`に重複実装されていた | 修正済み：`quiz_service.list_vocab_sourced_questions_for_deck`として共通化し、両方から呼ぶように変更した |
+| dry-reviewer | MEDIUM | リモート削除のbest-effort try/except（ログ出力つき）が`publish_local_service.py`内に3箇所重複していた | 修正済み：`_try_delete_target_remote`として共通化した |
+| dry-reviewer | 軽微 | `PublishConfirmList.tsx`・`PublishHistorySection.tsx`がキー生成に`publishTargetKey.ts`のヘルパーを使わず独自のテンプレートリテラルを直接書いていた | 修正済み：両方とも`keyForTarget`/`publishTargetKey`を使うように変更した |
+| test-coverage-reviewer | MEDIUM | `_reconstruct_chosen_index`の正解番号が選択肢最後（index=3）の場合の折返し（wraparound）が未検証だった | 修正済み：境界値テストを追加した |
+| test-coverage-reviewer | MEDIUM | `test_sync_all_published_continues_after_one_target_fails`が、実際には両対象とも`upload_gantt`を使うため「両方失敗」になっており、混在（一方成功・一方失敗）ケースを検証できていなかった | 修正済み：GANTT対象（失敗）とVOCAB対象（成功）を混在させる構成へ書き直した |
+| test-coverage-reviewer | 軽微 | フロントの「確認画面から選択画面へ戻る」テストで、戻った後もチェックボックスの選択状態が保持されていることが未検証だった | 修正済み：アサーションを追加した |
+| secret-reviewer | 軽微 | `PublishConnectionSection.tsx`がパスワード入力欄を接続成功時のみクリアし、失敗時は残していた | 修正済み：失敗時も成功時と同様にクリアするようにした |
+| dependency-reviewer | — | 新規に追加した依存は無し（`ipaddress`・`uuid`はいずれも標準ライブラリ） | 対応不要 |
+| xss-reviewer | — | 本単位は生HTML挿入系APIを使用せず、既存の`t()`経由の文言表示のみ | 対応不要 |
+
+**変更ファイル一覧（新規）**
+- `backend/app/models/publish.py`（`PublishTarget`・`PublishUnpublishHistory`）
+- `backend/alembic/versions/a1f3c9d02b77_publish_tables.py`（新規2テーブル＋`quiz_answer_log`
+  への2列追加）
+- `backend/app/constants/enums.py`（`PublishTargetType`・`PublishUnpublishReason`）、
+  `backend/app/constants/app_setting_keys.py`（`PUBLISH_SERVER_URL`・`PUBLISH_USERNAME`・
+  `PUBLISH_CONNECTED`）、`backend/app/init/seed_data.py`（初期値投入）
+- `backend/app/services/publish_token_storage.py`（DPAPIトークン保管）、
+  `publish_exceptions.py`（ドメイン例外、`app/ai/exceptions.py`と同じ流儀）、
+  `publish_client_service.py`（HTTPクライアント）、`publish_snapshot_builder.py`
+  （スナップショット組み立て）、`publish_local_service.py`（オーケストレーション）、
+  `publish_answer_sync_service.py`（解答実績アップロード、D-29）、
+  `quiz_service.py`（`list_vocab_sourced_questions_for_deck`追加、dry-reviewerレビューを
+  受けた共通化）
+  `backend/app/schemas/publish.py`、`backend/app/schemas/setting.py`
+  （`PublishConnectionSettingsRead/Update`追加）、`backend/app/services/settings_service.py`
+  （`publish_connection`グループ追加）、`backend/app/api/settings.py`・
+  `backend/app/api/publish_settings.py`（新規API一式）、`backend/app/api/goals.py`
+  （delete/complete/abandon連携）、`backend/app/api/vocab.py`（デッキ削除連携、D-28）、
+  `backend/app/api/errors.py`（新規エラーコード登録）、`backend/app/main.py`
+  （ルーター登録）
+  `backend/app/models/quiz.py`（`QuizAnswerLog`へ2列追加、D-29）
+  `backend/app/services/system_info_service.py`（本単位の実装中に発見した既存バグの修正：
+  npm workspaces移行〈単位3〉で`frontend/package-lock.json`が削除されたにもかかわらず
+  参照パスが更新されておらず、システム情報画面がエラーになっていた。ルート
+  `package-lock.json`を参照するよう修正し、workspace特有の解決パターン
+  〈`frontend/node_modules/<name>`・`packages/<name>`〉への対応も追加した）
+- `backend/tests/`：`publish_local_helpers.py`（テスト用ヘルパー）、
+  `test_publish_token_storage.py`・`test_publish_snapshot_builder.py`・
+  `test_publish_client_service.py`・`test_publish_local_service.py`・
+  `test_publish_answer_sync_service.py`・`test_api_publish.py`（新規）、
+  `test_backup_service.py`・`test_settings_service.py`・`test_system_info_service.py`・
+  `test_build_package_package.py`・`test_migration_data.py`（既存データがある状態への
+  `quiz_answer_log`列追加の検証、style-reviewerレビュー対応）（既存ファイルへ追加）
+- `frontend/src/api/publish.ts`（新規）、`frontend/src/pages/PublishSettingsPage.tsx`・
+  `frontend/src/features/publish/`一式（`PublishConnectionSection.tsx`・
+  `PublishConnectionForm.tsx`・`PublishTargetsSection.tsx`・`PublishTargetRow.tsx`・
+  `PublishConfirmList.tsx`・`PublishHistorySection.tsx`・`usePublishTargets.ts`・
+  `publishTargetKey.ts`、各テストファイル）
+- `frontend/src/constants/routes.ts`・`queryKeys.ts`（新規ルート・クエリキー）、
+  `frontend/src/locales/ja.json,en.json`（`publish.*`・新規エラーコード6件）、
+  `frontend/src/pages/SettingsPage.tsx`（導線リンク追加）、`frontend/src/features/goal/
+  DeleteGoalModal.tsx`（Web公開中データがある場合の警告文追加、D-28に応じたテスト更新含む）、
+  `frontend/src/test/fixtures.ts`（`makePublishConnection`/`makePublishTarget`/
+  `makePublishHistory`追加）
+- **単位1・2・3への補強（D-29、publish_server・publish_viewer）**：
+  `publish_server/app/config.py`（`PUBLISH_MAX_ANSWER_UPLOAD_BATCH_SIZE`追加）、
+  `publish_server/app/schemas/quiz.py`（`LocalAnswerIn`・`LocalAnswerUploadRequest/Result`・
+  `QuizQuestionPreview`へ`answered_count`/`correct_count`追加）、
+  `publish_server/app/api/publish.py`（`PUT /publish/quiz/{local_deck_id}/answers`追加）、
+  `publish_server/app/services/publish_service.py`（`record_local_answers`追加）、
+  `publish_server/app/api/view.py`・`app/services/view_service.py`（`get_quiz_answer_stats`・
+  `answer_stats_for`追加）、`publish_server/tests/test_quiz_answer_sync_api.py`（新規8件）、
+  `publish_viewer/src/features/quiz/QuizQuestionCard.tsx`（正誤件数表示）、
+  `publish_viewer/src/locales/ja.json,en.json`（`quiz.answerStatsLabel`）、
+  `docs/INFRASTRUCTURE.md`（v0.4、新規環境変数1件を反映）
 
 **テスト観点**
-- 正常系：アカウント作成→接続確認→公開対象選択→公開→最終公開日時表示→再公開（差分検知で「未反映の変更あり」表示）→公開停止
-- 異常系：publish_server到達不可時のエラー表示、トークン失効時の再認証要求
+- 正常系：アカウント作成→接続確認→公開対象選択→公開→最終公開日時表示→再公開（差分検知で
+  「未反映の変更あり」表示）→公開停止→「すべて同期」
+- 異常系：publish_server到達不可時のエラー表示、トークン失効時の再認証要求、未接続状態での
+  公開操作が`PUBLISH_NOT_CONNECTED`（409）になること
 - 認可境界：他目標のデータを誤って公開対象に含めないことの確認
-- 不正入力：公開サーバURL欄への不正値（SSRF対策：意図しない内部アドレス指定時の扱いを検討）
-- 認証突破試行：トークン平文が`client_logs`・サーバログに出力されないことの確認（`secret-reviewer`観点）
+- 不正入力：公開サーバURL欄への不正値（スキーム検証〈http/https以外を拒否〉に加え、
+  auth-reviewer・injection-reviewerレビューを受けてSSRF対策を追加：ループバック・
+  プライベート・リンクローカル・予約・マルチキャスト・未指定アドレスと`localhost`を
+  拒否する。レビュー詳細・残課題は本節の観点別レビュー結果表、10章項目10を参照）
+- 認証突破試行：トークン平文がAPIレスポンス・ログ・`export_all_data()`のいずれにも出力
+  されないことを明示的に検証
+- 自動公開停止の4経路（削除・完了・中断・単語帳デッキ削除）それぞれが、publish_server到達
+  失敗時でも中核操作自体を失敗させないことを検証
+- D-29：単語帳由来以外（`VocabAnswerLog`）が送信payloadに絶対混ざらないこと、`chosen_index`の
+  再構成（正解/不正解）、1バッチ内の部分スキップ（照合不能・重複uuid）を明示的に検証
+- バックアップ・エクスポート：新規2テーブルが自動的に対象へ含まれること、APIトークンが
+  含まれないことを明示的に検証
 
-**完了条件**：上記テスト全通過、**PyInstallerビルド後の実機でトークン保管方式が動作することを確認**（実機検証必須）
+**完了条件**：上記テスト全通過、カバレッジ100%（例外処理除く）、`ruff check`／`tsc`／`lint`
+通過、**PyInstallerで凍結した実行ファイルでDPAPIトークン保管方式が動作することを確認**
+（実機検証済み、上記「状況」参照）
 
-**デグレ確認項目**：既存設定画面・AI接続設定等への影響がないこと。既存`pytest`/`vitest`全件が通ること
+**デグレ確認項目**：既存設定画面・AI接続設定等への影響がないこと。既存`backend`（3051件）・
+`publish_server`（158件）・`publish_viewer`（79件）・`frontend`（2159件）のpytest/vitestが
+全件通過し、件数が減っていないことを確認済み
 
 ---
 
@@ -579,9 +733,10 @@
    | ログイン試行回数制限 | 5回失敗で15分ロック |
    | APIトークン長 | 32バイト（256bit）乱数、保存はSHA-256ハッシュ |
 
-7. ~~**単位5（Web回答履歴のローカル取込）を実施するか**~~ → **2026-11-28 利用者確認済み：実施する（確定）**。正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答（`quiz_answer_record`）を取り込んで反映する必要がある。ローカル→Web方向の同期（逆方向）は不要（Web側は正答率等の集計値を画面表示しないため）。単位4（ローカル↔publish_server間のHTTPクライアント新設）に依存するため、単位4完了後に着手する。単位3には影響なし（`quiz_answer_record`の`local_question_id`・`answered_at`は単位2で既に取込用キーとして確保済み）
+7. ~~**単位5（Web回答履歴のローカル取込）を実施するか**~~ → **2026-11-28 利用者確認済み：実施する（確定）**。正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答（`quiz_answer_record`）を取り込んで反映する必要がある。~~ローカル→Web方向の同期（逆方向）は不要（Web側は正答率等の集計値を画面表示しないため）~~ → **2026-11-29利用者確認済み：前提が変わったため撤回。ローカル→Web方向（解答実績のアップロード）は単位4拡張として実装済み（D-08参照）。本項の「単位5」が指すのはあくまでWeb→ローカル方向（回答イベントの取込）のみ**。単位4（ローカル↔publish_server間のHTTPクライアント新設）に依存するため、単位4完了後に着手する。単位3には影響なし（`quiz_answer_record`の`local_question_id`・`answered_at`は単位2で既に取込用キーとして確保済み）
 8. **目標の削除・アーカイブと公開済みデータの連動**（D-27）：既定は非連動（利用者が明示的に「公開停止」）で良いか。単位1に影響なし。単位2着手前に確認
 9. **新規に追加するローカル側テーブル（公開設定等）をバックアップのエクスポート/インポート対象に含めるか**（6.2節。秘密情報であるトークンは対象外とする前提）。単位1に影響なし（単位1はローカル側テーブルを追加しない）。単位4着手前に確認
+10. **【未解決・CRITICAL】ローカルAPI（`backend/`）が`BIND_HOST="0.0.0.0"`（`app/constants/desktop.py`）かつ認証・CORS/Origin検証を一切持たない状態は、Web公開機能の着手前から存在するアプリ全体のアーキテクチャ上の特性だが、単位4で新設した公開系エンドポイント（`POST /publish/connection/account`・`/targets/publish`・`/sync`等）は、悪意あるWebページやLAN上の他端末からの直接呼び出しに対し、利用者のローカル実データを攻撃者が指定した`server_url`へ送信させてしまう（データ外部送信・SSRF）という、既存のどのエンドポイントにも無かった新しい種類のリスクを持つ（auth-reviewer・injection-reviewerレビュー2026-11-29で指摘、CRITICAL／MEDIUM〜HIGH）**。単位4では、この欄に渡せる宛先をループバック・プライベート・リンクローカル等の内部アドレスへ拒否する対策のみ実施した（`publish_local_service._validate_server_url`、`ipaddress`モジュール使用）。`BIND_HOST`をループバックに限定するか、CORS/Origin検証や認証を全API共通で追加するかは、既存の全エンドポイントに影響するアプリ全体の設計判断（LAN経由の複数端末アクセスを意図的に許容している可能性があるため、単位4の範囲で独断で変更せず利用者確認が必要）。単位6着手前に確認**
 
 ---
 

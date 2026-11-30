@@ -113,7 +113,8 @@ dependencies = ["fastapi>=0.115"]
     (frontend_dir / "package.json").write_text(
         json.dumps({"dependencies": {"react": "^19.2.8"}}), encoding="utf-8"
     )
-    (frontend_dir / "package-lock.json").write_text(
+    # ロックファイルはリポジトリ直下に1つ（npm workspaces、2026-11-29確認済み）。
+    (repo_root / "package-lock.json").write_text(
         json.dumps(
             {"lockfileVersion": 3, "packages": {"node_modules/react": {"version": "19.2.8"}}}
         ),

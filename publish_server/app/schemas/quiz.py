@@ -11,6 +11,8 @@
 カード一覧（`published_vocab_deck.cards_json`）と照合し、一致しない場合は拒否する。
 """
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
@@ -40,7 +42,11 @@ class QuizQuestionUploadRequest(BaseModel):
 
 
 class QuizQuestionPreview(BaseModel):
-    """D-07：回答前のレスポンス。正解番号・解説を含めない。"""
+    """D-07：回答前のレスポンス。正解番号・解説を含めない。
+
+    `answered_count`・`correct_count`はローカル解答実績のWeb同期（単位4拡張）で追加。
+    正解番号ではなく件数の集計のみのため、D-07には抵触しない。
+    """
 
     id: int
     question_text: str
@@ -48,6 +54,8 @@ class QuizQuestionPreview(BaseModel):
     choice_2: str
     choice_3: str
     choice_4: str
+    answered_count: int = 0
+    correct_count: int = 0
 
 
 class QuizAnswerRequest(BaseModel):
@@ -60,3 +68,26 @@ class QuizAnswerResult(BaseModel):
     is_correct: bool
     correct_choice_index: int
     explanation: str
+
+
+class LocalAnswerIn(BaseModel):
+    """ローカル解答実績のWeb同期（単位4拡張）の1件分。`chosen_index`はローカル側が
+    正誤から再構成した値（`backend/app/services/publish_answer_sync_service.py`
+    `_reconstruct_chosen_index`参照、ローカルは実際に選んだ選択肢を保存していないため）。
+    """
+
+    local_question_id: int
+    chosen_index: int = Field(ge=0, le=_MAX_CHOICE_INDEX)
+    is_correct: bool
+    answered_at: datetime
+    #: 重複送信対策（冪等性）。`QuizAnswerRequest`と同じ方式。
+    client_answer_uuid: str = Field(min_length=1, max_length=64)
+
+
+class LocalAnswerUploadRequest(BaseModel):
+    entries: list[LocalAnswerIn]
+
+
+class LocalAnswerUploadResult(BaseModel):
+    accepted_count: int
+    skipped_count: int

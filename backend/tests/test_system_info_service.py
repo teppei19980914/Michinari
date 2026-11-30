@@ -38,7 +38,8 @@ dependencies = [
         json.dumps({"dependencies": {"react": "^19.2.8", "recharts": "^3.10.1"}}),
         encoding="utf-8",
     )
-    (frontend_dir / "package-lock.json").write_text(
+    # ロックファイルはリポジトリ直下に1つ（npm workspaces、2026-11-29確認済み）。
+    (tmp_path / "package-lock.json").write_text(
         json.dumps(
             {
                 "lockfileVersion": 3,

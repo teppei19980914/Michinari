@@ -45,7 +45,8 @@
     "explanationHeading": "解説",
     "nextButton": "次の問題へ",
     "completedHeading": "すべての問題に回答しました",
-    "noQuestions": "問題がありません"
+    "noQuestions": "問題がありません",
+    "answerStatsLabel": "解答済み {{answeredCount}} 回・正解 {{correctCount}} 回"
   },
   "common": {
     "loading": "読み込み中…",

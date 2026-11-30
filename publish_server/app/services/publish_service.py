@@ -14,15 +14,17 @@ delete_session`と同じ方針）。一方、問題のアップロードは単�
 
 import json
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models.account import PublishAccount
+from app.models.quiz_answer_record import QuizAnswerRecord
 from app.models.snapshot_gantt import PublishedGanttSnapshot
 from app.models.snapshot_quiz import PublishedQuizQuestion
 from app.models.snapshot_vocab import PublishedVocabDeck
 from app.schemas.gantt import GanttSnapshotUploadRequest
-from app.schemas.quiz import QuizQuestionIn
+from app.schemas.quiz import LocalAnswerIn, LocalAnswerUploadResult, QuizQuestionIn
 from app.schemas.vocab import VocabDeckUploadRequest
 from app.services.exceptions import (
     QuestionNotFromVocabCardError,
@@ -204,3 +206,75 @@ def delete_quiz_questions(db: Session, account: PublishAccount, local_deck_id: i
         PublishedQuizQuestion.vocab_deck_snapshot_id == deck.id
     ).delete()
     db.commit()
+
+
+def record_local_answers(
+    db: Session,
+    account: PublishAccount,
+    local_deck_id: int,
+    entries: list[LocalAnswerIn],
+) -> LocalAnswerUploadResult:
+    """ローカル解答実績のWeb同期（単位4拡張）。`quiz_answer_record`はWeb・ローカルどちらが
+    起源かを区別しない設計（`app/models/quiz_answer_record.py`参照）ため、既存テーブルへ
+    そのまま追加する。
+
+    1件ごとに照合・冪等性チェックを行い、**失敗した個々のentryはスキップして残りは処理する**
+    （一括アップロードの性質上、差し替え済みの問題や重複送信が混ざるのは正常なケースのため、
+    `replace_quiz_questions`等とは異なり全体を拒否しない）。
+    """
+    settings = get_settings()
+    if len(entries) > settings.max_answer_upload_batch_size:
+        raise TooManyItemsError(
+            "answer entries", len(entries), settings.max_answer_upload_batch_size
+        )
+
+    deck = _find_vocab_deck(db, account, local_deck_id)
+    if deck is None:
+        raise VocabDeckNotPublishedError(local_deck_id)
+
+    questions_by_local_id = {
+        question.local_question_id: question
+        for question in db.query(PublishedQuizQuestion)
+        .filter(PublishedQuizQuestion.vocab_deck_snapshot_id == deck.id)
+        .all()
+    }
+    existing_uuids = {
+        row[0]
+        for row in db.query(QuizAnswerRecord.client_answer_uuid)
+        .filter(
+            QuizAnswerRecord.account_id == account.id,
+            QuizAnswerRecord.client_answer_uuid.in_(
+                [entry.client_answer_uuid for entry in entries]
+            ),
+        )
+        .all()
+    }
+
+    accepted_count = 0
+    skipped_count = 0
+    for entry in entries:
+        question = questions_by_local_id.get(entry.local_question_id)
+        if entry.client_answer_uuid in existing_uuids or question is None:
+            skipped_count += 1
+            continue
+        db.add(
+            QuizAnswerRecord(
+                account_id=account.id,
+                question_id=question.id,
+                local_question_id=entry.local_question_id,
+                chosen_index=entry.chosen_index,
+                is_correct=entry.is_correct,
+                answered_at=entry.answered_at,
+                client_answer_uuid=entry.client_answer_uuid,
+            )
+        )
+        try:
+            db.commit()
+        except IntegrityError:
+            # 他アカウントが先に同じclient_answer_uuidを使っていた場合（DB全体でUNIQUE、
+            # answer_service.answer_questionと同じ理由）。このentryだけスキップする。
+            db.rollback()
+            skipped_count += 1
+            continue
+        accepted_count += 1
+    return LocalAnswerUploadResult(accepted_count=accepted_count, skipped_count=skipped_count)

@@ -34,6 +34,28 @@ def get_question(session: Session, question_id: int) -> QuizQuestion:
     return question
 
 
+def list_vocab_sourced_questions_for_deck(session: Session, deck_id: int) -> list[QuizQuestion]:
+    """単語帳デッキ由来（`vocab_card_id`がそのデッキのカードに実在する）の問題一覧
+    （Web公開機能・単位4：`publish_snapshot_builder.build_quiz_snapshot`・
+    `publish_answer_sync_service._pending_answer_logs`の共通処理、D-03）。
+    """
+    card_ids = [
+        row[0]
+        for row in session.execute(select(VocabCard.id).where(VocabCard.deck_id == deck_id)).all()
+    ]
+    if not card_ids:
+        return []
+    return list(
+        session.execute(
+            select(QuizQuestion)
+            .where(QuizQuestion.vocab_card_id.in_(card_ids))
+            .order_by(QuizQuestion.id)
+        )
+        .scalars()
+        .all()
+    )
+
+
 def _due_theme_questions(session: Session, today: dt.date) -> list[QuizQuestion]:
     """テーマ由来の出題対象（ACTIVEな資格試験・読書の目標のみ）。"""
     return list(

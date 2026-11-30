@@ -278,3 +278,12 @@ SCHEDULE_REVISION_DESCRIPTION_MAX_CHARS_IN_PROMPT = (
 )
 #: AI応答の1ブロックの最大文字数（13.4、ReDoS対策の多層防御）。内部パラメータ。
 SCHEDULE_REVISION_MAX_BLOCK_CHARS = "schedule.revision.max_block_chars"
+
+# Web公開機能（開発Todo_Web公開_v1.0、単位4）。接続先URLとusernameのみ（接続状態も含む）。
+# APIトークンの平文・ハッシュはいずれもここに置かない（D-19、DPAPI暗号化した別ファイルで
+# 保管する。`app/services/publish_token_storage.py`参照）。
+PUBLISH_SERVER_URL = "publish.server_url"
+PUBLISH_USERNAME = "publish.username"
+#: トークンがローカルに保存され、接続済みとみなせるか（`publish_settings.py`側のAPIのみが
+#: 書き込む。整合性を保つため`PATCH /settings`からの直接書き込みは許可しない）。
+PUBLISH_CONNECTED = "publish.connected"

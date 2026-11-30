@@ -240,6 +240,25 @@ class VocabSituationLimitsSettingsUpdate(BaseModel):
     explanation_max_chars: int | None = Field(default=None, ge=1)
 
 
+class PublishConnectionSettingsRead(BaseModel):
+    """Web公開機能の接続設定（開発Todo_Web公開_v1.0 単位4）。APIトークンはここに
+    含めない（D-19、DPAPI暗号化した別ファイルで保管）。`username`・`connected`は
+    `app/api/publish_settings.py`側のAPIのみが書き込む（下のUpdateに無い理由）。
+    """
+
+    server_url: str
+    username: str
+    connected: bool
+
+
+class PublishConnectionSettingsUpdate(BaseModel):
+    """`server_url`のみ`PATCH /settings`から変更できる。接続状態・usernameを
+    矛盾した値に外部から上書きされないよう、意図的にそれ以外のフィールドを持たない。
+    """
+
+    server_url: str | None = None
+
+
 class AppSettingsRead(BaseModel):
     ai_connection: AiConnectionSettingsRead
     threshold: ThresholdSettingsRead
@@ -252,6 +271,7 @@ class AppSettingsRead(BaseModel):
     quick_record: QuickRecordSettingsRead
     vocab_mastery: VocabMasterySettingsRead
     vocab_situation_limits: VocabSituationLimitsSettingsRead
+    publish_connection: PublishConnectionSettingsRead
 
 
 class AppSettingsUpdate(BaseModel):
@@ -266,6 +286,7 @@ class AppSettingsUpdate(BaseModel):
     quick_record: QuickRecordSettingsUpdate | None = None
     vocab_mastery: VocabMasterySettingsUpdate | None = None
     vocab_situation_limits: VocabSituationLimitsSettingsUpdate | None = None
+    publish_connection: PublishConnectionSettingsUpdate | None = None
 
 
 class PromptTemplateRead(BaseModel):

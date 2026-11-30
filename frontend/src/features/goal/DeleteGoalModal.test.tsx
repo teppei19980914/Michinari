@@ -11,9 +11,13 @@ import { DeleteGoalModal } from './DeleteGoalModal'
 const deleteGoal = vi.hoisted(() => vi.fn())
 vi.mock('../../api/goals', () => ({ deleteGoal }))
 
+const hasPublishedTargetsForGoal = vi.hoisted(() => vi.fn())
+vi.mock('../../api/publish', () => ({ hasPublishedTargetsForGoal }))
+
 beforeEach(() => {
   vi.clearAllMocks()
   deleteGoal.mockResolvedValue(undefined)
+  hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: false })
 })
 
 afterEach(() => {
@@ -75,5 +79,19 @@ describe('DeleteGoalModal', () => {
     )
 
     expect(screen.getByText(t('goals.delete.warning.READING'))).toBeTruthy()
+  })
+
+  it('does not show the publish warning when the goal has nothing published', async () => {
+    renderWithProviders(<DeleteGoalModal goal={makeGoal({ id: 9 })} onClose={() => {}} />)
+
+    await waitFor(() => expect(hasPublishedTargetsForGoal).toHaveBeenCalledWith(9))
+    expect(screen.queryByText(t('goals.delete.publishWarning'))).toBeNull()
+  })
+
+  it('shows the publish warning when the goal has published data', async () => {
+    hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: true })
+    renderWithProviders(<DeleteGoalModal goal={makeGoal({ id: 9 })} onClose={() => {}} />)
+
+    expect(await screen.findByText(t('goals.delete.publishWarning'))).toBeTruthy()
   })
 })

@@ -5,13 +5,14 @@ pytestが使う実際のDBファイル（tests/_test.db、conftest.py）を書�
 （BACKUP_DIRも同様にtmp_path配下へ差し替える）。
 """
 
+import json
 import sqlite3
 from pathlib import Path
 
 import pytest
 
 from app.models.base import Base
-from app.services import backup_service
+from app.services import backup_service, publish_token_storage
 from app.services.exceptions import ValidationError
 
 
@@ -257,6 +258,27 @@ def test_export_all_data_includes_schema_version_and_table_rows(full_schema_db):
     # 復習クイズ（quiz_question・quiz_answer_log）も同様（開発Todo_復習クイズ_v1.0）。
     assert data["tables"]["quiz_question"] == []
     assert data["tables"]["quiz_answer_log"] == []
+    # Web公開機能（publish_target・publish_unpublish_history）も同様（開発Todo_Web公開_v1.0
+    # 単位4。APIトークンはこの2テーブルに含まれない＝DBではなくDPAPI暗号化した別ファイルで
+    # 保管するため、バックアップ対象に秘密情報が混入しないことの裏付けでもある）。
+    assert data["tables"]["publish_target"] == []
+    assert data["tables"]["publish_unpublish_history"] == []
+
+
+def test_export_all_data_never_includes_the_publish_api_token(
+    full_schema_db, monkeypatch, tmp_path
+):
+    """公開APIトークンはDBではなくDPAPI暗号化した別ファイルに保管するため（D-19）、
+    バックアップ・エクスポートの対象に秘密情報として混入しないことを明示的に検証する
+    （指示必須の観点）。
+    """
+    monkeypatch.setattr(publish_token_storage, "DEFAULT_DATA_DIR", tmp_path)
+    publish_token_storage.save_token("super-secret-publish-token")
+    _insert_minimal_goal(full_schema_db)
+
+    data = backup_service.export_all_data()
+
+    assert "super-secret-publish-token" not in json.dumps(data)
 
 
 def test_export_all_data_round_trips_goal_consultation_log_rows(full_schema_db):

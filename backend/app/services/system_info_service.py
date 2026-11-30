@@ -83,16 +83,30 @@ def _frontend_libraries(repo_root: Path) -> list[LibraryInfo]:
     """`package.json`の依存名に対し、`package-lock.json`（lockfileVersion 3）で実際に
     解決されたバージョンを引く。バックエンドの`importlib.metadata.version()`と同じく、
     宣言された範囲（例: "^19.2.8"）ではなくインストール済みの実バージョンを表示するため。
+
+    ロックファイルはリポジトリ直下の1つに統合されている（npm workspaces、開発Todo_Web公開
+    _v1.0 単位3。`frontend/package-lock.json`は廃止された、2026-11-29確認済み）。解決先は
+    3パターンありうる：①直下へhoistされた`node_modules/<name>`、②バージョン競合で
+    frontend配下へ個別解決された`frontend/node_modules/<name>`、③ワークスペース内の
+    自パッケージ（`packages/<name>`、`publish_viewer`用の共有パッケージ等。`node_modules/
+    <name>`はシンボリックリンク〈`link: true`〉で`version`を持たないため、実体である
+    こちらを見る）。
     """
     package_json = repo_root / "frontend" / "package.json"
     package_json_data = json.loads(package_json.read_text(encoding="utf-8"))
-    package_lock = repo_root / "frontend" / "package-lock.json"
+    package_lock = repo_root / "package-lock.json"
     lock_packages = json.loads(package_lock.read_text(encoding="utf-8")).get("packages", {})
 
     libraries = []
     for name in package_json_data.get("dependencies", {}):
-        lock_entry = lock_packages.get(f"node_modules/{name}")
-        version = lock_entry["version"] if lock_entry else _UNKNOWN_VERSION
+        lock_entry = (
+            lock_packages.get(f"node_modules/{name}")
+            or lock_packages.get(f"frontend/node_modules/{name}")
+            or lock_packages.get(f"packages/{name}")
+        )
+        version = (
+            lock_entry["version"] if lock_entry and "version" in lock_entry else _UNKNOWN_VERSION
+        )
         libraries.append(LibraryInfo(name=name, version=version))
     return libraries
 

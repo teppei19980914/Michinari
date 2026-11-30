@@ -1,0 +1,242 @@
+"""publish_client_service のテスト（開発Todo_Web公開_v1.0 単位4）。
+
+実際のネットワーク接続は行わず、`httpx.request`/`httpx.get`をモックに差し替える
+（publish_serverは別デプロイ単位のためASGI直結のTestClientは使わない、
+`backend/app/*`からpublish_server側コードをimportしない方針〈D-12〉と同じ理由）。
+"""
+
+import httpx
+import pytest
+
+from app.services import publish_client_service as client_service
+from app.services.publish_exceptions import (
+    PublishAuthenticationFailedError,
+    PublishServerError,
+    PublishServerUnreachableError,
+    PublishTokenInvalidError,
+    PublishUsernameAlreadyExistsError,
+    PublishValidationError,
+)
+
+_BASE_URL = "https://publish.example.test"
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int, body: dict | None = None, cookies: dict | None = None):
+        self.status_code = status_code
+        self._body = body or {}
+        self.cookies = cookies or {}
+
+    def json(self) -> dict:
+        return self._body
+
+
+def _patch_request(monkeypatch, response: _FakeResponse, *, capture: dict | None = None):
+    def _fake(method, url, **kwargs):
+        if capture is not None:
+            capture["method"] = method
+            capture["url"] = url
+            capture["kwargs"] = kwargs
+        return response
+
+    monkeypatch.setattr(httpx, "request", _fake)
+
+
+def _patch_get(monkeypatch, response: _FakeResponse | Exception):
+    def _fake(url, **kwargs):
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(httpx, "get", _fake)
+
+
+# ---- check_reachable -----------------------------------------------------------
+
+
+def test_check_reachable_returns_true_on_200(monkeypatch):
+    _patch_get(monkeypatch, _FakeResponse(200))
+    assert client_service.check_reachable(_BASE_URL) is True
+
+
+def test_check_reachable_returns_false_on_request_error(monkeypatch):
+    _patch_get(monkeypatch, httpx.RequestError("boom"))
+    assert client_service.check_reachable(_BASE_URL) is False
+
+
+def test_check_reachable_returns_false_on_error_status(monkeypatch):
+    _patch_get(monkeypatch, _FakeResponse(503))
+    assert client_service.check_reachable(_BASE_URL) is False
+
+
+# ---- アカウント作成・ログイン・トークン発行 -------------------------------------
+
+
+def test_create_account_success(monkeypatch):
+    capture = {}
+    _patch_request(monkeypatch, _FakeResponse(201), capture=capture)
+    client_service.create_account(_BASE_URL, "alice", "password123")
+    assert capture["method"] == "POST"
+    assert capture["url"] == f"{_BASE_URL}/api/v1/auth/account"
+    assert capture["kwargs"]["json"] == {"username": "alice", "password": "password123"}
+
+
+def test_create_account_username_taken_raises_domain_exception(monkeypatch):
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(400, {"error": {"code": "USERNAME_ALREADY_EXISTS", "message": "taken"}}),
+    )
+    with pytest.raises(PublishUsernameAlreadyExistsError):
+        client_service.create_account(_BASE_URL, "alice", "password123")
+
+
+def test_login_success_returns_csrf_and_cookie(monkeypatch):
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(
+            200,
+            {"account": {"id": 1, "username": "alice"}, "csrf_token": "csrf-abc"},
+            cookies={"publish_session": "session-xyz"},
+        ),
+    )
+    result = client_service.login(_BASE_URL, "alice", "password123")
+    assert result.csrf_token == "csrf-abc"
+    assert result.session_cookie == "session-xyz"
+
+
+def test_login_invalid_credentials_raises_domain_exception(monkeypatch):
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(401, {"error": {"code": "INVALID_CREDENTIALS", "message": "nope"}}),
+    )
+    with pytest.raises(PublishAuthenticationFailedError):
+        client_service.login(_BASE_URL, "alice", "wrong-password")
+
+
+def test_login_without_session_cookie_raises_server_error(monkeypatch):
+    """セッションCookieが無い応答（想定外の形）はPublishServerErrorとして扱う。"""
+    _patch_request(monkeypatch, _FakeResponse(200, {"csrf_token": "csrf-abc"}))
+    with pytest.raises(PublishServerError):
+        client_service.login(_BASE_URL, "alice", "password123")
+
+
+def test_issue_api_token_sends_cookie_and_csrf_header(monkeypatch):
+    capture = {}
+    _patch_request(
+        monkeypatch, _FakeResponse(201, {"id": 1, "token": "raw-token-xyz"}), capture=capture
+    )
+    login_result = client_service.LoginResult(csrf_token="csrf-abc", session_cookie="session-xyz")
+
+    token = client_service.issue_api_token(_BASE_URL, login_result)
+
+    assert token == "raw-token-xyz"
+    assert capture["kwargs"]["cookies"] == {"publish_session": "session-xyz"}
+    assert capture["kwargs"]["headers"] == {"X-CSRF-Token": "csrf-abc"}
+
+
+# ---- アップロード・削除（Bearer認証） -------------------------------------------
+
+
+def test_upload_gantt_sends_bearer_header_and_payload(monkeypatch):
+    capture = {}
+    _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
+    payload = {"goal_name": "資格A", "items": [], "columns": [], "cells": [], "holidays": []}
+
+    client_service.upload_gantt(_BASE_URL, "api-token-1", 7, payload)
+
+    assert capture["method"] == "PUT"
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/gantt/7"
+    assert capture["kwargs"]["json"] == payload
+    assert capture["kwargs"]["headers"] == {"Authorization": "Bearer api-token-1"}
+
+
+def test_upload_gantt_with_invalid_token_raises_token_invalid_error(monkeypatch):
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(401, {"error": {"code": "API_TOKEN_INVALID", "message": "invalid"}}),
+    )
+    with pytest.raises(PublishTokenInvalidError):
+        client_service.upload_gantt(_BASE_URL, "bad-token", 7, {})
+
+
+def test_delete_gantt_sends_bearer_header(monkeypatch):
+    capture = {}
+    _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
+    client_service.delete_gantt(_BASE_URL, "api-token-1", 7)
+    assert capture["method"] == "DELETE"
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/gantt/7"
+
+
+def test_upload_vocab_and_delete_vocab(monkeypatch):
+    capture = {}
+    _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
+    client_service.upload_vocab(_BASE_URL, "api-token-1", 3, {"deck_name": "英単語", "cards": []})
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/vocab/3"
+
+    client_service.delete_vocab(_BASE_URL, "api-token-1", 3)
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/vocab/3"
+    assert capture["method"] == "DELETE"
+
+
+def test_upload_quiz_and_delete_quiz(monkeypatch):
+    capture = {}
+    _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
+    client_service.upload_quiz(_BASE_URL, "api-token-1", 3, {"questions": []})
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/3"
+
+    client_service.delete_quiz(_BASE_URL, "api-token-1", 3)
+    assert capture["method"] == "DELETE"
+
+
+def test_upload_quiz_answers_wraps_entries_and_hits_answers_path(monkeypatch):
+    capture = {}
+    _patch_request(
+        monkeypatch, _FakeResponse(200, {"accepted_count": 1, "skipped_count": 0}), capture=capture
+    )
+    entries = [
+        {
+            "local_question_id": 1,
+            "chosen_index": 0,
+            "is_correct": True,
+            "answered_at": "2026-01-01T09:00:00",
+            "client_answer_uuid": "uuid-1",
+        }
+    ]
+
+    client_service.upload_quiz_answers(_BASE_URL, "api-token-1", 3, entries)
+
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/3/answers"
+    assert capture["kwargs"]["json"] == {"entries": entries}
+
+
+# ---- 通信エラー・想定外のエラー形 -------------------------------------------------
+
+
+def test_request_error_raises_server_unreachable(monkeypatch):
+    def _raise(method, url, **kwargs):
+        raise httpx.RequestError("connection refused")
+
+    monkeypatch.setattr(httpx, "request", _raise)
+    with pytest.raises(PublishServerUnreachableError):
+        client_service.create_account(_BASE_URL, "alice", "password123")
+
+
+def test_unmapped_error_code_raises_generic_server_error(monkeypatch):
+    _patch_request(
+        monkeypatch, _FakeResponse(500, {"error": {"code": "INTERNAL_ERROR", "message": "oops"}})
+    )
+    with pytest.raises(PublishServerError):
+        client_service.create_account(_BASE_URL, "alice", "password123")
+
+
+def test_non_json_error_body_is_treated_as_validation_error_for_400(monkeypatch):
+    """413（本文サイズ超過）等、JSON形式でない応答のケース（body_size_limitミドルウェアの
+    既知の仕様、`publish_server/app/middleware/body_size_limit.py`docstring参照）。"""
+
+    class _NonJsonResponse(_FakeResponse):
+        def json(self):
+            raise ValueError("not json")
+
+    _patch_request(monkeypatch, _NonJsonResponse(413, {}))
+    with pytest.raises(PublishValidationError):
+        client_service.upload_gantt(_BASE_URL, "api-token-1", 7, {})

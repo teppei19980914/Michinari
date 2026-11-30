@@ -417,3 +417,29 @@ class VocabTermSuggestionStatus(enum.StrEnum):
     PENDING = "PENDING"
     ADDED = "ADDED"
     DISMISSED = "DISMISSED"
+
+
+class PublishTargetType(enum.StrEnum):
+    """Web公開機能（開発Todo_Web公開_v1.0 単位4）の公開対象の種類。
+
+    GANTTは目標単位（`local_id`=goal.id）、VOCABは単語帳デッキ単位
+    （`local_id`=vocab_deck.id。単語帳由来の問題〈D-03〉も同じ対象として一緒に公開する）。
+    """
+
+    GANTT = "GANTT"
+    VOCAB = "VOCAB"
+
+
+class PublishUnpublishReason(enum.StrEnum):
+    """Web公開機能（単位4）の公開停止理由（`publish_unpublish_history.reason`）。
+
+    物理削除（`delete_goal`）は履歴を残さない仕様のため、この列には現れない
+    （目標の削除・アーカイブと「公開済みデータ」の連動、D-27の利用者確認結果）。
+    """
+
+    #: 利用者が選択画面の「公開停止」ボタンを押した。
+    MANUAL_UNPUBLISH = "MANUAL_UNPUBLISH"
+    #: 目標が完了した（CLOSED_WITH_RESULT）。
+    GOAL_COMPLETED = "GOAL_COMPLETED"
+    #: 目標が中断した（CLOSED_WITHOUT_RESULT）。
+    GOAL_ABANDONED = "GOAL_ABANDONED"

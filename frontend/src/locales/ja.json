@@ -558,6 +558,7 @@
         "WORK": "この操作は取り消せません。案件情報・業務記録・評価レポートなど、この案件の関連データがすべて削除されます。"
       },
       "typeNamePrompt": "確認のため、目標名「{{name}}」を入力してください",
+      "publishWarning": "この目標はWeb公開中のデータがあります。削除すると公開中のデータも完全に削除され、復元できません。",
       "confirmButton": "削除する"
     },
     "end": {
@@ -869,6 +870,7 @@
     "resourcesLink": "学習環境の設定へ",
     "dataManagementLink": "データ管理へ",
     "systemInfoLink": "システム情報へ",
+    "publishLink": "Web公開設定へ",
     "desktop": {
       "title": "デスクトップ・通知",
       "description": "画面の開き方と、記録のリマインドを設定します。",
@@ -959,6 +961,57 @@
       "restore": "復元",
       "restoreConfirm": "このバックアップの内容で現在のデータを上書きします。よろしいですか？",
       "restoreSucceeded": "復元しました。画面を再読み込みします"
+    }
+  },
+  "publish": {
+    "title": "Web公開設定",
+    "backToSettingsLink": "設定へ戻る",
+    "connection": {
+      "title": "接続設定",
+      "serverUrlLabel": "公開サーバURL",
+      "usernameLabel": "ユーザー名",
+      "passwordLabel": "パスワード",
+      "createAccountButton": "新規アカウントを作成して接続",
+      "loginButton": "既存アカウントでログイン",
+      "disconnectButton": "切断",
+      "disconnectConfirm": "切断します。公開中のデータはそのまま残ります。よろしいですか？",
+      "connectedAs": "{{username}} として接続中（{{serverUrl}}）",
+      "disconnected": "未接続です。公開サーバへ接続してください",
+      "connectSucceeded": "接続しました",
+      "disconnectSucceeded": "切断しました"
+    },
+    "targets": {
+      "title": "公開対象",
+      "emptyList": "公開できる対象がありません",
+      "workGoalWarning": "仕事目標です。社外に見せてよい内容か確認してください",
+      "statusNotPublished": "未公開",
+      "statusPublished": "公開中",
+      "statusStale": "未反映の変更あり",
+      "statusSyncError": "直前の同期に失敗しました",
+      "lastPublishedAtLabel": "最終公開日時：{{datetime}}",
+      "selectPrompt": "公開する対象を選んでください",
+      "nextButton": "次へ（確認）",
+      "backButton": "選択に戻る",
+      "publishButton": "公開する",
+      "stopButton": "公開停止",
+      "syncAllButton": "すべて同期",
+      "noSelection": "対象を1つ以上選んでください",
+      "publishSucceeded": "公開しました",
+      "stopSucceeded": "公開を停止しました",
+      "syncSucceeded": "同期しました",
+      "confirmTitle": "公開内容の確認",
+      "confirmDescription": "以下の内容をWeb上に公開します。これまでに公開していた同じ対象は上書きされます。",
+      "confirmWorkGoalNotice": "仕事目標が含まれています。社外に見せてよい内容か、公開前に必ず確認してください。"
+    },
+    "history": {
+      "title": "公開停止の履行履歴",
+      "empty": "履歴はありません",
+      "targetWithLabel": "{{goalName}} / {{targetLabel}}",
+      "reason": {
+        "MANUAL_UNPUBLISH": "手動で公開停止",
+        "GOAL_COMPLETED": "目標の完了に伴い公開停止",
+        "GOAL_ABANDONED": "目標の中断に伴い公開停止"
+      }
     }
   },
   "goalResult": {
@@ -1830,6 +1883,13 @@
     "DATABASE_BUSY": "ほかの処理がデータを使用中のため、保存・生成できませんでした。1〜2分ほど待ってから、もう一度お試しください",
     "INTERNAL_ERROR": "想定外の問題が起きたため、処理を完了できませんでした。少し待ってからもう一度お試しください（同じ表示が続く場合は「詳細」の番号を控えて連絡してください）",
     "NETWORK_ERROR": "アプリ本体との通信ができませんでした。アプリを再起動してみてください",
+    "PUBLISH_SERVER_UNREACHABLE": "公開サーバに接続できませんでした。接続先URLやネットワークの状態を確認してから、もう一度お試しください",
+    "PUBLISH_AUTHENTICATION_FAILED": "ユーザー名またはパスワードが正しくありません",
+    "PUBLISH_TOKEN_INVALID": "公開サーバとの接続が失効しました。公開設定画面から再接続してください",
+    "PUBLISH_USERNAME_ALREADY_EXISTS": "そのユーザー名は既に使われています。別のユーザー名を指定してください",
+    "PUBLISH_VALIDATION_ERROR": "公開サーバに拒否されました。内容量が上限を超えていないか確認してください",
+    "PUBLISH_SERVER_ERROR": "公開サーバでエラーが発生しました。少し待ってからもう一度お試しください",
+    "PUBLISH_NOT_CONNECTED": "公開サーバに接続されていません。公開設定画面からアカウントに接続してください",
     "default": "エラーが発生しました。しばらく待ってから、もう一度お試しください",
     "reasons": {
       "MATERIAL_HAS_LOGS": "この教材には実績が記録されているため削除できません。先に実績を削除するか、教材を編集してご利用ください",

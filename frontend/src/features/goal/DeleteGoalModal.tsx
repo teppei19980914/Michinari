@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { t } from '../../locales/t'
 import { Button } from '../../components/Button'
 import { Input } from '../../components/Input'
 import { Modal } from '../../components/Modal'
 import { useToast } from '../../components/toastContext'
 import { deleteGoal, type GoalRead } from '../../api/goals'
+import { hasPublishedTargetsForGoal } from '../../api/publish'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { resolveDeleteGoalWarningKey } from './deleteGoalLabels'
 
@@ -25,6 +26,13 @@ function DeleteGoalDialog({ goal, onClose }: { goal: GoalRead; onClose: () => vo
   const queryClient = useQueryClient()
   const { showApiErrorWithTitle } = useToast()
   const [typedName, setTypedName] = useState('')
+  // Web公開中のデータがあるかの確認（開発Todo_Web公開_v1.0 単位4）。取得できなければ
+  // 警告を出さない側に倒す（取得失敗で削除自体を止めたくないため、既定値はfalse）。
+  const publishTargetsQuery = useQuery({
+    queryKey: QUERY_KEYS.publishTargetsForGoal(goal.id),
+    queryFn: () => hasPublishedTargetsForGoal(goal.id),
+  })
+  const hasPublishedTargets = publishTargetsQuery.data?.has_published_targets ?? false
 
   const mutation = useMutation({
     mutationFn: () => deleteGoal(goal.id),
@@ -42,6 +50,7 @@ function DeleteGoalDialog({ goal, onClose }: { goal: GoalRead; onClose: () => vo
     <Modal open onClose={onClose} title={t('goals.delete.title')}>
       <div className="flex flex-col gap-3 text-sm text-text-secondary">
         <p>{t(resolveDeleteGoalWarningKey(goal.category))}</p>
+        {hasPublishedTargets && <p>{t('goals.delete.publishWarning')}</p>}
         <label className="flex flex-col gap-1">
           {t('goals.delete.typeNamePrompt', { name: goal.name })}
           <Input value={typedName} onChange={(e) => setTypedName(e.target.value)} />
