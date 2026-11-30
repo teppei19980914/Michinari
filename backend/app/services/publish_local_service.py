@@ -39,8 +39,8 @@ from app.services import (
     settings_service,
     vocab_service,
 )
-from app.services.publish_answer_import_service import ImportResult
 from app.services.exceptions import NotFoundError, ValidationError
+from app.services.publish_answer_import_service import ImportResult
 from app.services.publish_exceptions import PublishNotConnectedError
 
 _logger = logging.getLogger(__name__)
