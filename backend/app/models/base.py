@@ -11,7 +11,7 @@ def utcnow() -> datetime:
 
 
 def ensure_utc(value: datetime) -> datetime:
-    """UTCのdatetimeをtz-aware に揃える。
+    """UTCのdatetimeをtz-awareに揃える。
 
     `utcnow()`はtz-aware値を設定するが、SQLiteのDateTime列は再読込時にtzinfoを失う
     （naiveに戻る）。同じ行でもflush直後に読むか、commit後の再クエリ（同一セッションでも

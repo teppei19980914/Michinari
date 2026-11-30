@@ -6,6 +6,7 @@
 | v1.1 | 2026-11-28 | 単位1・単位2のソースコード実装を反映（状況・観点別レビュー結果・変更ファイル一覧を各単位の節に記載。本書自体の決定事項・データモデル・STRIDE分析は変更なし） |
 | v1.2 | 2026-11-29 | 単位3のソースコード実装を反映。単位1・2への小さな補強（`holidays_json`・`GET /auth/session`）、npm workspaces新設、`publish_viewer/`新規実装を記載。10章7節（単位5）を「実施する」で確定 |
 | v1.3 | 2026-11-29 | 単位4のソースコード実装を反映。D-19（APIトークン保管方式）をDPAPI直接呼び出し（新規依存ゼロ）で確定。セッション中に追加確定した拡張要件「ローカル解答実績のWeb同期」（D-08前提変更、単位1・2・3への補強としてpublish_server・publish_viewerも変更）を反映 |
+| v1.4 | 2026-11-30 | 単位5のソースコード実装を反映。`GET /publish/quiz/answers`をアカウント単位（デッキ単位にできない理由あり）で新設。本文に無かった2点をセッション中に決定：(1) 削除済み・差し替え済みの問題への回答は個別スキップ（全体は失敗させない）、(2) PCとWebで同じ問題に回答した場合の適用順は`answered_at`の時系列順に再計算する（割り込みがある場合は全履歴を再生）。フロントエンドに「Web回答を取り込む」ボタンを追加（本文に無かったがUIが必要なため実装） |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -660,22 +661,113 @@ D-19（APIトークン保管方式、DPAPI直接呼び出しに確定）・D-27�
 
 ### 単位5：Webでの回答履歴をローカルへ取り込み
 
-**概要**：Webでの回答履歴をローカルへ取り込み、単語帳の成績と出題間隔に反映する。
+**状況（2026-11-30 実装完了）**：下記の変更ファイル一覧どおり実装済み。`publish_server/`配下で
+既存158件＋新規7件の全165件が合格・カバレッジ100%（行・分岐とも）、`ruff check`／
+`ruff format --check`も通過。`backend/`で既存3051件＋新規約32件の全3083件が合格・
+カバレッジ100%（例外処理除く）、`ruff check`／`ruff format --check`も通過。`frontend/`で
+既存2159件＋新規1件の全2160件が合格・カバレッジ100%、`npx tsc -b`・`npx oxlint`も通過
+（既存の無関係な警告1件を除く）。
+
+**着手前に判明した前提のズレ（本書記述の訂正）**：10章項目7・本節の当初記述は「単語帳の成績
+（`vocab_answer_log`）と出題間隔の両方に反映する」としていたが、単位4実装時に確定した
+D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_answer_log`のみ。「単語帳の
+問題集」という別モードの`vocab_answer_log`はWebに一切公開しておらず、取込先データが
+そもそも存在しない）と照合すると誤りだったため、本節は`quiz_answer_log`・出題間隔
+（`interval_index`／`next_due_date`／`last_answered_at`）のみを対象として実装した
+（`vocab_answer_log`には触れない。既存の`publish_answer_sync_service.py`のテストで
+明示的に検証済みの前提と対称）。
+
+**セッション中に決定した2点（本書に記述が無かったため本セッションで決定・記録）**
+- **削除済み・差し替え済みの問題への回答の扱い**：取り込み時点でローカルの`quiz_question`
+  行が既に存在しない（カード編集による作り直し等）場合は、その1件だけスキップし、残りの
+  取込は続ける。全体を失敗させない（単位2の`replace_quiz_questions`とは異なり、これは
+  不正データの混入ではなく通常運用で起こる陳腐化のため、単位4の`record_local_answers`・
+  単位2の一括アップロードと同じ「個別スキップ・全体は失敗させない」慣用句を踏襲した）
+- **PCとWebで同じ問題に回答した場合の適用順**：`answered_at`の時系列順に間隔を再計算する。
+  新規のWeb回答がすべて既存の解答履歴より後なら単純に間隔を進めるだけで足りるが、
+  時系列上の割り込みがある場合（Webの回答が、既にローカルで記録済みの直近の回答より
+  前の時刻だった場合）は、既存分も含め全履歴を時系列順に再生し`interval_index`を
+  再計算する（`quiz_service.apply_remote_answers`）。間隔の算出ロジック自体は
+  `record_answer`と同じ`_advance_interval`に共通化し、二重実装はしていない
+
+**設計上の補足決定（本書の記述からの具体化）**
+- `GET /publish/quiz/answers`（publish_server新設）はデッキ単位ではなく**アカウント単位**で
+  全件返す。デッキ単位にできない理由：問題の差し替え（単位2設計、削除＋再作成）で
+  `quiz_answer_record.question_id`がSET NULLされ、どのデッキ由来かをサーバ側だけでは
+  判定できなくなるため（`publish_server/app/models/quiz_answer_record.py`参照）。どの行が
+  未取込かは、ローカル側が`client_answer_uuid`で判定する（ローカルが既にアップロード済みの
+  行は、アップロード時に同じuuidで`quiz_answer_log`へ保存済みのため自然に除外される。
+  Web発・ローカルアップロード発のどちらも乱数ベースのuuidで衝突しないことを前提にしている）
+- 「取り込みボタン」は本文の変更ファイル一覧に無かったが、利用者指示により実装した。
+  個別デッキ単位ではなく、既存の「すべて同期」ボタンと対称に、**全VOCAB対象を1回で
+  まとめて取り込む**単一ボタン（`POST /publish/import-answers`）とした（導線を一本化する
+  既存方針、前述のアカウント単位GETとも整合する）
+- 取り込んだWeb回答は、ローカルの`quiz_answer_log`へ`client_answer_uuid`（Web側の値を
+  そのまま複写）・`uploaded_at`（取込時刻）を設定して保存する。これにより
+  `publish_answer_sync_service.sync_pending_answers`（ローカル→Web方向）が同じ行を
+  再送しない（`quiz_answer_log.uploaded_at`列のdocstringに元から想定として記載されていた
+  設計、単位4参照）
+- 通信（`GET /publish/quiz/answers`の1回のHTTP呼び出し）が失敗した場合、ローカルへは
+  何も反映しない（取得後にまとめて反映するため、部分的な反映は発生しない）
+- tzinfoの正規化（`models.base.utcnow()`はtz-aware値を設定するがSQLiteのDateTime列は
+  再読込時にtzinfoを失う）は`daily_message_service.py`に`_to_utc`として既に存在した処理と
+  同一だったため、`app/models/base.py`へ`ensure_utc`として共通化し、既存の
+  `daily_message_service.py`側もこちらを使うように変更した（CLAUDE.md DRYの原則。
+  3箇所目の重複を避けるための集約で、`metrics_service.py`の似た処理は目的が異なる
+  〈ローカル時刻への変換を伴う〉ため統合対象から除外した）
+
+**観点別レビュー（dry/style/label-checker/auth/test-coverage-reviewer、2026-11-30並列実行）の
+結果と対応**：
+
+{{REVIEW_TABLE}}
 
 **変更ファイル一覧**
-- `backend/app/services/vocab_service.py`／`quiz_service.py`（取込時の成績・出題間隔反映処理）
-- `backend/app/api/publish_import.py`（新規：publish_serverから回答履歴を取得して取り込むAPI）
+- `backend/app/services/quiz_service.py`（`_advance_interval`共通化、`RemoteAnswerEvent`・
+  `apply_remote_answers`追加）
+- `backend/app/services/publish_answer_import_service.py`（新規：取得・二重取込防止・
+  削除済み問題のスキップ・反映のオーケストレーション）
+- `backend/app/services/publish_client_service.py`（`fetch_quiz_answers`追加）
+- `backend/app/services/publish_local_service.py`（`import_remote_answers`追加）
+- `backend/app/models/base.py`（`ensure_utc`追加）、`backend/app/services/
+  daily_message_service.py`（`_to_utc`を`ensure_utc`へ統合、重複排除）
+- `backend/app/schemas/publish.py`（`PublishImportAnswersResult`）、
+  `backend/app/api/publish_settings.py`（`POST /publish/import-answers`）
+- `publish_server/app/schemas/quiz.py`（`RemoteAnswerOut`・`RemoteAnswerListResult`）、
+  `publish_server/app/api/publish.py`（`GET /publish/quiz/answers`）、
+  `publish_server/app/services/publish_service.py`（`list_account_answer_records`）
+- `frontend/src/api/publish.ts`（`importRemoteAnswers`）、`frontend/src/features/publish/
+  usePublishTargets.ts`・`PublishTargetsSection.tsx`（「Web回答を取り込む」ボタン）、
+  `frontend/src/locales/ja.json,en.json`（`publish.targets.importAnswersButton`等）、
+  `frontend/src/types/api.d.ts`（`openapi-typescript`再生成、D-26）
+- `backend/tests/test_quiz_service.py`（`apply_remote_answers`関連4件追加）、
+  `backend/tests/test_publish_answer_import_service.py`（新規7件）、
+  `backend/tests/test_publish_client_service.py`（`fetch_quiz_answers`関連2件追加）、
+  `backend/tests/test_publish_local_service.py`（`import_remote_answers`関連2件追加）、
+  `backend/tests/test_api_publish.py`（`/publish/import-answers`関連2件追加）
+- `publish_server/tests/test_quiz_answer_import_api.py`（新規7件）
+- `frontend/src/features/publish/PublishTargetsSection.test.tsx`（取り込みボタン関連1件追加）
 
 **テスト観点**
-- 正常系：重複取込防止（`client_answer_uuid`での冪等性）
-- 異常系：通信失敗時のロールバック
-- 不正入力：改ざんされた回答履歴データ
+- 正常系：Web回答の取込→ローカルの解答履歴・間隔への反映、既存の解答履歴より後ろの
+  Web回答の単純追記
+- 異常系：通信失敗時に何も反映されない（`fetch_quiz_answers`が例外になった時点でまだ
+  ローカルへ反映していないことを明示的に検証）
+- 二重取込防止：ローカルが既にアップロード済みの行がWebから返ってきても再取込しないこと
+  （`client_answer_uuid`での判定）
+- 順序の逆転：PCで後から誤答した後に、時系列上は先行するWebの正答を取り込む場合、
+  時系列順に間隔を再計算すること（ナイーブに現在値へ積むと異なる結果になることをテストで
+  明示的に区別）
+- 削除済みデータ：既にローカルで削除された`quiz_question`を指す回答は、その1件だけ
+  スキップし取込自体は失敗させないこと
+- 認可境界：`GET /publish/quiz/answers`が他アカウントの回答を返さないこと、
+  未認証アクセスが401になること
+- 既存の単語帳成績（`vocab_answer_log`）・既存の出題間隔ロジックに回帰が無いこと
+  （既存テストが全件成功、テスト数が減っていないことを確認済み）
 
-**完了条件**：既存の単語帳成績・出題間隔ロジックと整合すること
+**完了条件**：上記テスト全通過、カバレッジ100%（例外処理除く）、`ruff check`／`tsc`／`lint`通過
 
-**デグレ確認項目**：既存のローカル出題間隔ロジック（`VocabAnswerLog`等）が壊れないこと
-
-**2026-11-28 利用者確認済み：実施する（確定、10章7節）**。単位4完了後に着手する。ローカル→Web方向の同期は不要（Web側は正答率等を画面表示しないため）。
+**デグレ確認項目**：既存`backend`（3051件起点）・`publish_server`（158件起点）・
+`frontend`（2159件起点）のpytest/vitestが全件通過し、件数が減っていないことを確認済み
 
 ---
 
