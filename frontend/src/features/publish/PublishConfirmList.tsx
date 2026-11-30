@@ -18,7 +18,7 @@ export function PublishConfirmList({ selected }: { selected: PublishTargetRead[]
       )}
       <ul className="flex flex-col gap-1 text-sm text-text-primary">
         {selected.map((target) => (
-          <li key={`${target.target_type}:${target.local_id}`}>{target.label}</li>
+          <li key={keyForTarget(target)}>{target.label}</li>
         ))}
       </ul>
     </div>

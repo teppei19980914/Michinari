@@ -75,11 +75,14 @@ describe('PublishConnectionSection (disconnected)', () => {
       <PublishConnectionSection connection={makePublishConnection({ connected: false })} />,
     )
 
+    await user.type(screen.getByLabelText(t('publish.connection.passwordLabel')), 'password123')
     await user.click(
       screen.getByRole('button', { name: t('publish.connection.createAccountButton') }),
     )
 
     expect(await screen.findByText(t('errors.PUBLISH_USERNAME_ALREADY_EXISTS'))).toBeTruthy()
+    // 失敗時もパスワードを画面状態に残さない（secret-reviewerレビュー、成功時と同様の扱い）。
+    expect(screen.getByLabelText(t('publish.connection.passwordLabel'))).toHaveValue('')
   })
 })
 

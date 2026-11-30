@@ -32,6 +32,12 @@ export function PublishConnectionSection({
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publishTargets() })
   }
 
+  const onConnectionAttemptError = (error: unknown) => {
+    // 失敗時もパスワードを画面状態に残さない（secret-reviewerレビュー、成功時と同様の扱い）。
+    setPassword('')
+    showApiError(error)
+  }
+
   const createAccountMutation = useMutation({
     mutationFn: () => createPublishAccount(serverUrl, username, password),
     meta: { overlay: 'saving' },
@@ -40,7 +46,7 @@ export function PublishConnectionSection({
       invalidateAfterConnectionChange()
       showToast(t('publish.connection.connectSucceeded'))
     },
-    onError: showApiError,
+    onError: onConnectionAttemptError,
   })
 
   const loginMutation = useMutation({
@@ -51,7 +57,7 @@ export function PublishConnectionSection({
       invalidateAfterConnectionChange()
       showToast(t('publish.connection.connectSucceeded'))
     },
-    onError: showApiError,
+    onError: onConnectionAttemptError,
   })
 
   const disconnectMutation = useMutation({

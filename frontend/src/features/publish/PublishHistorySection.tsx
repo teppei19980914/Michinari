@@ -1,6 +1,7 @@
 import { t } from '../../locales/t'
 import { Card } from '../../components/Card'
 import type { PublishHistoryRead } from '../../api/publish'
+import { publishTargetKey } from './publishTargetKey'
 
 /** 公開停止の履行履歴（読み取り専用、開発Todo_Web公開_v1.0 単位4）。 */
 export function PublishHistorySection({ history }: { history: PublishHistoryRead[] }) {
@@ -13,7 +14,7 @@ export function PublishHistorySection({ history }: { history: PublishHistoryRead
         <ul className="flex flex-col gap-1 text-sm text-text-secondary">
           {history.map((row) => (
             <li
-              key={`${row.target_type}:${row.local_id}:${row.changed_at}`}
+              key={`${publishTargetKey(row.target_type, row.local_id)}:${row.changed_at}`}
               className="flex gap-3"
             >
               <span className="text-text-faint">
