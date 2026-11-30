@@ -484,6 +484,23 @@ def test_validate_server_url_rejects_missing_hostname(seeded_session):
         )
 
 
+def test_validate_server_url_accepts_public_ip_literal(seeded_session, monkeypatch):
+    """リテラルの公開IPアドレスは、プライベート/ループバック等のいずれにも該当しないため
+    受理されること（`_validate_server_url`の内部アドレス判定分岐の正常系）。"""
+    monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
+    monkeypatch.setattr(
+        publish_client_service,
+        "login",
+        lambda *a: publish_client_service.LoginResult(csrf_token="csrf", session_cookie="cookie"),
+    )
+    monkeypatch.setattr(publish_client_service, "issue_api_token", lambda *a: "issued-token")
+    monkeypatch.setattr(publish_token_storage, "save_token", lambda t: None)
+
+    publish_local_service.connect_with_new_account(
+        seeded_session, "http://8.8.8.8", "alice", "password123"
+    )
+
+
 @pytest.mark.parametrize(
     "server_url",
     [
