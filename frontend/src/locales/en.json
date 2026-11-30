@@ -1046,10 +1046,12 @@
       "publishButton": "Publish",
       "stopButton": "Stop publishing",
       "syncAllButton": "Sync all",
+      "importAnswersButton": "Import web answers",
       "noSelection": "Please select at least one target",
       "publishSucceeded": "Published",
       "stopSucceeded": "Publishing stopped",
       "syncSucceeded": "Synced",
+      "importAnswersSucceeded": "Imported {{importedCount}} (skipped {{skippedCount}})",
       "confirmTitle": "Review what will be published",
       "confirmDescription": "The following will be published to the web. Any previously published version of the same target will be overwritten.",
       "confirmWorkGoalNotice": "A work goal is included. Please double-check that nothing here should stay internal before publishing."

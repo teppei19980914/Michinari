@@ -6,6 +6,7 @@ export type PublishTargetRead = components['schemas']['PublishTargetRead']
 export type PublishHistoryRead = components['schemas']['PublishHistoryRead']
 export type PublishTargetType = components['schemas']['PublishTargetType']
 export type PublishGoalHasTargetsRead = components['schemas']['PublishGoalHasTargetsRead']
+export type PublishImportAnswersResult = components['schemas']['PublishImportAnswersResult']
 
 export function getPublishConnection(): Promise<PublishConnectionRead> {
   return apiClient.get<PublishConnectionRead>('/publish/connection')
@@ -66,4 +67,8 @@ export function syncAllPublished(): Promise<PublishTargetRead[]> {
 
 export function listPublishHistory(): Promise<PublishHistoryRead[]> {
   return apiClient.get<PublishHistoryRead[]>('/publish/history')
+}
+
+export function importRemoteAnswers(): Promise<PublishImportAnswersResult> {
+  return apiClient.post<PublishImportAnswersResult>('/publish/import-answers')
 }

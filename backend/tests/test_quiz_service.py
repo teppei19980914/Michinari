@@ -259,6 +259,111 @@ def test_record_answer_for_vocab_sourced_question_logs_vocab_card_id_not_theme(s
     assert seeded_session.scalars(select(VocabAnswerLog)).all() == []
 
 
+def test_apply_remote_answers_with_no_existing_history_advances_in_chronological_order(
+    seeded_session,
+):
+    """既存の解答履歴が無い場合、新規のWeb回答を時系列順に適用するだけでよい（開発Todo_
+    Web公開_v1.0 単位5）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck)
+    question = _make_vocab_question(seeded_session, card, next_due_date=TODAY)
+    _set_setting(seeded_session, QUIZ_INTERVAL_DAYS, "1,3,7")
+    t1 = dt.datetime(2026, 3, 20, 9, 0, 0, tzinfo=dt.UTC)
+    t2 = dt.datetime(2026, 3, 20, 18, 0, 0, tzinfo=dt.UTC)
+    events = [
+        quiz_service.RemoteAnswerEvent(is_correct=True, answered_at=t2, client_answer_uuid="b"),
+        quiz_service.RemoteAnswerEvent(is_correct=True, answered_at=t1, client_answer_uuid="a"),
+    ]
+
+    imported = quiz_service.apply_remote_answers(seeded_session, question, events)
+
+    assert imported == 2
+    assert question.interval_index == 1  # 2連続正解だが上限index(2)には届かない
+    assert question.last_answered_at == t2
+    assert question.next_due_date == t2.date() + dt.timedelta(days=3)
+    logs = seeded_session.scalars(
+        select(QuizAnswerLog)
+        .where(QuizAnswerLog.question_id == question.id)
+        .order_by(QuizAnswerLog.answered_at)
+    ).all()
+    assert [log.client_answer_uuid for log in logs] == ["a", "b"]
+    assert all(log.uploaded_at is not None for log in logs)
+    assert all(log.vocab_card_id == card.id and log.theme_id is None for log in logs)
+
+
+def test_apply_remote_answers_simple_append_after_existing_history(seeded_session):
+    """新規のWeb回答が既存の解答履歴より全て後ろなら、既存の間隔状態から単純に進めるだけで
+    よい（割り込みが無いケース）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck)
+    question = _make_vocab_question(seeded_session, card, next_due_date=TODAY, interval_index=1)
+    _set_setting(seeded_session, QUIZ_INTERVAL_DAYS, "1,3,7")
+    t_local = dt.datetime(2026, 3, 20, 9, 0, 0, tzinfo=dt.UTC)
+    seeded_session.add(
+        QuizAnswerLog(
+            vocab_card_id=card.id, question_id=question.id, is_correct=True, answered_at=t_local
+        )
+    )
+    seeded_session.flush()
+    t_web = dt.datetime(2026, 3, 20, 18, 0, 0, tzinfo=dt.UTC)
+    event = quiz_service.RemoteAnswerEvent(
+        is_correct=True, answered_at=t_web, client_answer_uuid="web-1"
+    )
+
+    imported = quiz_service.apply_remote_answers(seeded_session, question, [event])
+
+    assert imported == 1
+    assert question.interval_index == 2
+    assert question.last_answered_at == t_web
+    assert question.next_due_date == t_web.date() + dt.timedelta(days=7)
+
+
+def test_apply_remote_answers_reorders_when_remote_event_is_earlier_than_local(seeded_session):
+    """PCで後から誤答した後にWebの（時系列上は先の）正答を取り込む場合、適用順を時系列順に
+    並べ直して間隔を再計算する（適用順の逆転防止、開発Todo_Web公開_v1.0 単位5）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck)
+    question = _make_vocab_question(seeded_session, card, next_due_date=TODAY, interval_index=0)
+    t_late = dt.datetime(2026, 3, 20, 18, 0, 0, tzinfo=dt.UTC)
+    seeded_session.add(
+        QuizAnswerLog(
+            vocab_card_id=card.id, question_id=question.id, is_correct=False, answered_at=t_late
+        )
+    )
+    question.last_answered_at = t_late
+    question.next_due_date = t_late.date() + dt.timedelta(days=1)
+    seeded_session.flush()
+    _set_setting(seeded_session, QUIZ_INTERVAL_DAYS, "1,3,7")
+    t_early = dt.datetime(2026, 3, 20, 9, 0, 0, tzinfo=dt.UTC)
+    event = quiz_service.RemoteAnswerEvent(
+        is_correct=True, answered_at=t_early, client_answer_uuid="web-early"
+    )
+
+    imported = quiz_service.apply_remote_answers(seeded_session, question, [event])
+
+    assert imported == 1
+    # 時系列順（正解→誤答）で再計算すると、最後の誤答で0へ戻るのが正しい結果。
+    # 時系列を無視して現在値へそのまま積んだ場合は1になってしまう（バグの再発防止）。
+    assert question.interval_index == 0
+    assert question.last_answered_at == t_late
+    assert question.next_due_date == t_late.date() + dt.timedelta(days=1)
+
+
+def test_apply_remote_answers_with_empty_list_does_nothing(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck)
+    question = _make_vocab_question(seeded_session, card, next_due_date=TODAY)
+
+    imported = quiz_service.apply_remote_answers(seeded_session, question, [])
+
+    assert imported == 0
+    assert seeded_session.scalars(select(QuizAnswerLog)).all() == []
+
+
 def test_delete_questions_for_vocab_card_removes_only_that_cards_questions(seeded_session):
     goal = make_exam_goal(seeded_session)
     deck = make_deck(seeded_session, goal)

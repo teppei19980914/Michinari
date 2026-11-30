@@ -718,6 +718,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publish/import-answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Remote Answers
+         * @description Web回答履歴のローカル取込（開発Todo_Web公開_v1.0 単位5、「Web回答を取り込む」ボタン）。
+         */
+        post: operations["import_remote_answers_api_v1_publish_import_answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/publish/history": {
         parameters: {
             query?: never;
@@ -4917,6 +4937,16 @@ export interface components {
              */
             changed_at: string;
         };
+        /**
+         * PublishImportAnswersResult
+         * @description Web回答履歴のローカル取込（単位5）の結果。
+         */
+        PublishImportAnswersResult: {
+            /** Imported Count */
+            imported_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+        };
         /** PublishLoginRequest */
         PublishLoginRequest: {
             /** Server Url */
@@ -8343,6 +8373,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublishTargetRead"][];
+                };
+            };
+        };
+    };
+    import_remote_answers_api_v1_publish_import_answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishImportAnswersResult"];
                 };
             };
         };

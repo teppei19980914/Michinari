@@ -12,6 +12,7 @@ from app.schemas.publish import (
     PublishAccountCreateRequest,
     PublishGoalHasTargetsRead,
     PublishHistoryRead,
+    PublishImportAnswersResult,
     PublishLoginRequest,
     PublishTargetRead,
     PublishTargetsPublishRequest,
@@ -139,6 +140,16 @@ def sync_all_published(session: Session = Depends(get_db)) -> list[PublishTarget
     views = publish_local_service.sync_all_published(session)
     session.commit()
     return [_serialize_target(v) for v in views]
+
+
+@router.post("/import-answers", response_model=PublishImportAnswersResult)
+def import_remote_answers(session: Session = Depends(get_db)) -> PublishImportAnswersResult:
+    """Web回答履歴のローカル取込（開発Todo_Web公開_v1.0 単位5、「Web回答を取り込む」ボタン）。"""
+    result = publish_local_service.import_remote_answers(session)
+    session.commit()
+    return PublishImportAnswersResult(
+        imported_count=result.imported_count, skipped_count=result.skipped_count
+    )
 
 
 @router.get("/history", response_model=list[PublishHistoryRead])

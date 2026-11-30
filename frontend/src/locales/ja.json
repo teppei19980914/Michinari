@@ -995,10 +995,12 @@
       "publishButton": "公開する",
       "stopButton": "公開停止",
       "syncAllButton": "すべて同期",
+      "importAnswersButton": "Web回答を取り込む",
       "noSelection": "対象を1つ以上選んでください",
       "publishSucceeded": "公開しました",
       "stopSucceeded": "公開を停止しました",
       "syncSucceeded": "同期しました",
+      "importAnswersSucceeded": "{{importedCount}}件取り込みました（スキップ{{skippedCount}}件）",
       "confirmTitle": "公開内容の確認",
       "confirmDescription": "以下の内容をWeb上に公開します。これまでに公開していた同じ対象は上書きされます。",
       "confirmWorkGoalNotice": "仕事目標が含まれています。社外に見せてよい内容か、公開前に必ず確認してください。"

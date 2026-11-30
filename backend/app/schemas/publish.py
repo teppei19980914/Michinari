@@ -53,3 +53,10 @@ class PublishHistoryRead(BaseModel):
 
 class PublishGoalHasTargetsRead(BaseModel):
     has_published_targets: bool
+
+
+class PublishImportAnswersResult(BaseModel):
+    """Web回答履歴のローカル取込（単位5）の結果。"""
+
+    imported_count: int
+    skipped_count: int

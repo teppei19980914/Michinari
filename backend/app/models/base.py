@@ -10,6 +10,18 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def ensure_utc(value: datetime) -> datetime:
+    """UTCのdatetimeをtz-aware に揃える。
+
+    `utcnow()`はtz-aware値を設定するが、SQLiteのDateTime列は再読込時にtzinfoを失う
+    （naiveに戻る）。同じ行でもflush直後に読むか、commit後の再クエリ（同一セッションでも
+    expire_on_commitにより再読込される）で読むかでtzinfoの有無が変わるため、異なる経路の
+    値を比較・直列化する前にここで統一する（保存しているUTC値自体は変わらない。
+    `daily_message_service.py`・Web公開機能・単位5で共通に必要になったため集約した）。
+    """
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
 class Base(DeclarativeBase):
     pass
 

@@ -30,6 +30,7 @@ from app.models.goal import Goal
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.services import (
     goal_service,
+    publish_answer_import_service,
     publish_answer_sync_service,
     publish_client_service,
     publish_snapshot_builder,
@@ -38,6 +39,7 @@ from app.services import (
     settings_service,
     vocab_service,
 )
+from app.services.publish_answer_import_service import ImportResult
 from app.services.exceptions import NotFoundError, ValidationError
 from app.services.publish_exceptions import PublishNotConnectedError
 
@@ -381,6 +383,18 @@ def delete_remote_targets_silently(
         _try_delete_target_remote(
             connection, target_type, local_id, context="削除された目標の公開データ"
         )
+
+
+def import_remote_answers(session: Session) -> ImportResult:
+    """「Web回答を取り込む」ボタン専用（開発Todo_Web公開_v1.0 単位5）。全VOCAB対象を
+    まとめて1回で取り込む（デッキ単位にしない理由は`publish_answer_import_service`・
+    publish_server側`list_account_answer_records`のdocstring参照）。接続自体が無い場合は
+    例外を伝播する。
+    """
+    connection = _require_connection(session)
+    return publish_answer_import_service.import_remote_answers(
+        session, connection.server_url, connection.api_token
+    )
 
 
 def list_history(session: Session) -> list[PublishHistoryView]:

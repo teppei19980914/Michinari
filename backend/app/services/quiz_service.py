@@ -9,13 +9,14 @@ AI呼び出しは含まない（`quiz_generation_service`・`vocab_quiz_generati
 
 import datetime as dt
 import hashlib
+from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import QUIZ_DAILY_LIMIT, QUIZ_INTERVAL_DAYS
 from app.constants.enums import GoalCategory, GoalStatus
-from app.models.base import utcnow
+from app.models.base import ensure_utc, utcnow
 from app.models.goal import Goal
 from app.models.quiz import QuizAnswerLog, QuizQuestion
 from app.models.recap import RecapTheme
@@ -129,6 +130,16 @@ def count_questions_by_theme(session: Session, theme_ids: list[int]) -> dict[int
     return dict(rows)
 
 
+def _advance_interval(question: QuizQuestion, is_correct: bool, intervals: list[int]) -> None:
+    """間隔を進める（正解）か最初の間隔へ戻す（不正解）。`record_answer`・
+    `apply_remote_answers`（Web公開機能・単位5）の共通処理（CLAUDE.md DRYの原則）。
+    """
+    if is_correct and intervals:
+        question.interval_index = min(question.interval_index + 1, len(intervals) - 1)
+    else:
+        question.interval_index = 0
+
+
 def record_answer(session: Session, question: QuizQuestion, is_correct: bool) -> QuizQuestion:
     """解答を記録し、間隔を進める（正解）か最初の間隔へ戻す（不正解）。
 
@@ -138,10 +149,7 @@ def record_answer(session: Session, question: QuizQuestion, is_correct: bool) ->
     """
     intervals = setting_reader.get_int_list(session, QUIZ_INTERVAL_DAYS)
     now = utcnow()
-    if is_correct and intervals:
-        question.interval_index = min(question.interval_index + 1, len(intervals) - 1)
-    else:
-        question.interval_index = 0
+    _advance_interval(question, is_correct, intervals)
     days = intervals[question.interval_index] if intervals else 1
     question.next_due_date = now.date() + dt.timedelta(days=days)
     question.last_answered_at = now
@@ -156,6 +164,78 @@ def record_answer(session: Session, question: QuizQuestion, is_correct: bool) ->
     )
     session.flush()
     return question
+
+
+@dataclass(frozen=True)
+class RemoteAnswerEvent:
+    """Web上で回答された1件分（Web公開機能・単位5、`publish_answer_import_service.py`が
+    publish_serverから取得した`quiz_answer_record`を変換して渡す）。
+    """
+
+    is_correct: bool
+    answered_at: dt.datetime
+    client_answer_uuid: str
+
+
+def apply_remote_answers(
+    session: Session, question: QuizQuestion, remote_answers: list[RemoteAnswerEvent]
+) -> int:
+    """Web回答履歴のローカル取込（開発Todo_Web公開_v1.0 単位5）。
+
+    同じ問題にPCとWebの両方で回答した場合、間隔の算出は`answered_at`の時系列順に行う
+    （PCで先に回答済みの区間にWebの回答が割り込む「順序の逆転」が起きうるため）。
+    新しい回答がすべて既存の解答履歴より後なら`_advance_interval`を順に適用するだけで
+    足りるが、割り込みが起きている場合は既存分も含め全履歴を時系列順に再生して
+    `interval_index`を再計算する（間隔の算出ロジック自体は`record_answer`と同じ
+    `_advance_interval`を再利用し、二重実装はしない）。
+
+    返り値は新規に取り込んだ件数。
+    """
+    if not remote_answers:
+        return 0
+    existing_logs = list(
+        session.scalars(
+            select(QuizAnswerLog)
+            .where(QuizAnswerLog.question_id == question.id)
+            .order_by(QuizAnswerLog.answered_at)
+        ).all()
+    )
+    intervals = setting_reader.get_int_list(session, QUIZ_INTERVAL_DAYS)
+    sorted_new = sorted(remote_answers, key=lambda event: ensure_utc(event.answered_at))
+    needs_replay = bool(existing_logs) and ensure_utc(sorted_new[0].answered_at) < ensure_utc(
+        existing_logs[-1].answered_at
+    )
+    if needs_replay:
+        merged = sorted(
+            [(ensure_utc(log.answered_at), log.is_correct) for log in existing_logs]
+            + [(ensure_utc(event.answered_at), event.is_correct) for event in sorted_new],
+            key=lambda item: item[0],
+        )
+        question.interval_index = 0
+        for _, is_correct in merged:
+            _advance_interval(question, is_correct, intervals)
+        last_answered_at = merged[-1][0]
+    else:
+        for event in sorted_new:
+            _advance_interval(question, event.is_correct, intervals)
+        last_answered_at = ensure_utc(sorted_new[-1].answered_at)
+    days = intervals[question.interval_index] if intervals else 1
+    question.next_due_date = last_answered_at.date() + dt.timedelta(days=days)
+    question.last_answered_at = last_answered_at
+    for event in sorted_new:
+        session.add(
+            QuizAnswerLog(
+                theme_id=question.theme_id,
+                vocab_card_id=question.vocab_card_id,
+                question_id=question.id,
+                is_correct=event.is_correct,
+                answered_at=event.answered_at,
+                client_answer_uuid=event.client_answer_uuid,
+                uploaded_at=utcnow(),
+            )
+        )
+    session.flush()
+    return len(sorted_new)
 
 
 def delete_questions_for_vocab_card(session: Session, vocab_card_id: int) -> None:

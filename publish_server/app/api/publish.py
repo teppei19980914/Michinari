@@ -18,6 +18,8 @@ from app.schemas.quiz import (
     LocalAnswerUploadRequest,
     LocalAnswerUploadResult,
     QuizQuestionUploadRequest,
+    RemoteAnswerListResult,
+    RemoteAnswerOut,
 )
 from app.schemas.vocab import VocabDeckUploadRequest
 from app.services import publish_service
@@ -93,3 +95,26 @@ def put_quiz_answers(
     回答と区別せず記録する（正誤件数の集計表示に使う、`GET /view/vocab/{deck_id}/quiz`参照）。
     """
     return publish_service.record_local_answers(db, account, local_deck_id, body.entries)
+
+
+@router.get("/quiz/answers", response_model=RemoteAnswerListResult)
+def get_quiz_answers(
+    account: PublishAccount = Depends(get_account_from_api_token),
+    db: Session = Depends(get_db),
+) -> RemoteAnswerListResult:
+    """Web回答履歴のローカル取込（単位5）。アカウント単位で全件返す（`publish_service.
+    list_account_answer_records`のdocstring参照、デッキ単位にできない理由）。どの行が
+    未取込かはローカル側が`client_answer_uuid`で判定する。
+    """
+    records = publish_service.list_account_answer_records(db, account)
+    return RemoteAnswerListResult(
+        entries=[
+            RemoteAnswerOut(
+                local_question_id=record.local_question_id,
+                is_correct=record.is_correct,
+                answered_at=record.answered_at,
+                client_answer_uuid=record.client_answer_uuid,
+            )
+            for record in records
+        ]
+    )
