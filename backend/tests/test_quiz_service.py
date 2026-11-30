@@ -279,9 +279,9 @@ def test_apply_remote_answers_with_no_existing_history_advances_in_chronological
     imported = quiz_service.apply_remote_answers(seeded_session, question, events)
 
     assert imported == 2
-    assert question.interval_index == 1  # 2連続正解だが上限index(2)には届かない
+    assert question.interval_index == 2  # 2連続正解でindex 0→1→2（上限）
     assert question.last_answered_at == t2
-    assert question.next_due_date == t2.date() + dt.timedelta(days=3)
+    assert question.next_due_date == t2.date() + dt.timedelta(days=7)
     logs = seeded_session.scalars(
         select(QuizAnswerLog)
         .where(QuizAnswerLog.question_id == question.id)
