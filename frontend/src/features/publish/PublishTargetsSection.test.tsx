@@ -76,7 +76,7 @@ describe('PublishTargetsSection', () => {
     expect(publishTargets).not.toHaveBeenCalled()
     // 確認画面から戻っても選択状態は保持される（test-coverage-reviewerレビュー2026-11-29で
     // 未検証だった観点）。
-    expect(screen.getByRole('checkbox')).toBeChecked()
+    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(true)
   })
 
   it('stops publishing a target', async () => {

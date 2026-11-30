@@ -82,7 +82,9 @@ describe('PublishConnectionSection (disconnected)', () => {
 
     expect(await screen.findByText(t('errors.PUBLISH_USERNAME_ALREADY_EXISTS'))).toBeTruthy()
     // 失敗時もパスワードを画面状態に残さない（secret-reviewerレビュー、成功時と同様の扱い）。
-    expect(screen.getByLabelText(t('publish.connection.passwordLabel'))).toHaveValue('')
+    expect(
+      screen.getByLabelText<HTMLInputElement>(t('publish.connection.passwordLabel')).value,
+    ).toBe('')
   })
 })
 
