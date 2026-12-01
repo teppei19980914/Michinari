@@ -69,6 +69,11 @@ class TestOriginGuardMiddleware:
 
         assert response.status_code == 403
 
+    def test_patch_from_external_origin_is_rejected(self, client):
+        response = client.patch(_NONEXISTENT_PATH, headers={"Origin": "https://evil.example.com"})
+
+        assert response.status_code == 403
+
     def test_delete_from_external_origin_is_rejected(self, client):
         response = client.delete(_NONEXISTENT_PATH, headers={"Origin": "https://evil.example.com"})
 
