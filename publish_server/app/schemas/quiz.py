@@ -91,3 +91,19 @@ class LocalAnswerUploadRequest(BaseModel):
 class LocalAnswerUploadResult(BaseModel):
     accepted_count: int
     skipped_count: int
+
+
+class RemoteAnswerOut(BaseModel):
+    """Web回答履歴のローカル取込（単位5）の1件分。`question_id`が差し替えでSET NULLされても
+    `local_question_id`は残るため、照合キーにはこちらを使う
+    （`app/models/quiz_answer_record.py`参照）。
+    """
+
+    local_question_id: int
+    is_correct: bool
+    answered_at: datetime
+    client_answer_uuid: str
+
+
+class RemoteAnswerListResult(BaseModel):
+    entries: list[RemoteAnswerOut]

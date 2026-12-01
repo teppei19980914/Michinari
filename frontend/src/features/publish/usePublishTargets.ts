@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { t } from '../../locales/t'
 import { useToast } from '../../components/toastContext'
 import {
+  importRemoteAnswers,
   publishTargets,
   syncAllPublished,
   unpublishTarget,
@@ -68,6 +69,20 @@ export function usePublishTargets(targets: PublishTargetRead[]) {
     onError: showApiError,
   })
 
+  const importAnswersMutation = useMutation({
+    mutationFn: importRemoteAnswers,
+    meta: { overlay: 'saving' },
+    onSuccess: (result) => {
+      showToast(
+        t('publish.targets.importAnswersSucceeded', {
+          importedCount: result.imported_count,
+          skippedCount: result.skipped_count,
+        }),
+      )
+    },
+    onError: showApiError,
+  })
+
   function toggle(target: PublishTargetRead, checked: boolean) {
     const key = keyForTarget(target)
     setSelectedKeys((current) => {
@@ -100,5 +115,6 @@ export function usePublishTargets(targets: PublishTargetRead[]) {
     publishMutation,
     stopMutation,
     syncMutation,
+    importAnswersMutation,
   }
 }

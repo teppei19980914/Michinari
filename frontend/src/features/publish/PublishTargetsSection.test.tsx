@@ -10,13 +10,20 @@ import { PublishTargetsSection } from './PublishTargetsSection'
 const publishTargets = vi.hoisted(() => vi.fn())
 const unpublishTarget = vi.hoisted(() => vi.fn())
 const syncAllPublished = vi.hoisted(() => vi.fn())
-vi.mock('../../api/publish', () => ({ publishTargets, unpublishTarget, syncAllPublished }))
+const importRemoteAnswers = vi.hoisted(() => vi.fn())
+vi.mock('../../api/publish', () => ({
+  publishTargets,
+  unpublishTarget,
+  syncAllPublished,
+  importRemoteAnswers,
+}))
 
 beforeEach(() => {
   vi.clearAllMocks()
   publishTargets.mockResolvedValue([])
   unpublishTarget.mockResolvedValue(undefined)
   syncAllPublished.mockResolvedValue([])
+  importRemoteAnswers.mockResolvedValue({ imported_count: 0, skipped_count: 0 })
 })
 
 afterEach(() => {
@@ -98,6 +105,25 @@ describe('PublishTargetsSection', () => {
     await user.click(screen.getByRole('button', { name: t('publish.targets.syncAllButton') }))
 
     await waitFor(() => expect(syncAllPublished).toHaveBeenCalled())
+  })
+
+  it('imports web answers and shows the result toast', async () => {
+    const user = userEvent.setup()
+    importRemoteAnswers.mockResolvedValue({ imported_count: 3, skipped_count: 1 })
+    renderWithProviders(
+      <PublishTargetsSection targets={[makePublishTarget({ is_published: true })]} />,
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: t('publish.targets.importAnswersButton') }),
+    )
+
+    await waitFor(() => expect(importRemoteAnswers).toHaveBeenCalled())
+    expect(
+      await screen.findByText(
+        t('publish.targets.importAnswersSucceeded', { importedCount: 3, skippedCount: 1 }),
+      ),
+    ).toBeTruthy()
   })
 
   it('shows an error toast and keeps the confirm step when publishing fails', async () => {

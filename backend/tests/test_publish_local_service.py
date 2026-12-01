@@ -18,7 +18,13 @@ from app.services import (
 )
 from app.services.exceptions import NotFoundError, ValidationError
 from app.services.publish_exceptions import PublishNotConnectedError, PublishServerUnreachableError
-from tests.publish_local_helpers import make_goal, make_schedule, make_vocab_card, make_vocab_deck
+from tests.publish_local_helpers import (
+    make_goal,
+    make_quiz_question,
+    make_schedule,
+    make_vocab_card,
+    make_vocab_deck,
+)
 
 _SERVER_URL = "https://publish.example.test"
 
@@ -47,6 +53,7 @@ def fake_client(monkeypatch):
         "upload_quiz",
         "delete_quiz",
         "upload_quiz_answers",
+        "fetch_quiz_answers",
     ):
 
         def _make(name):
@@ -638,3 +645,35 @@ def test_sync_all_published_syncs_pending_answers_for_vocab_target(
     # 呼ばれたこと（upload_quiz_answersへの到達）を確認する。
     call_names = [name for name, _args in fake_client.calls]
     assert call_names == []
+
+
+# ---- import_remote_answers（開発Todo_Web公開_v1.0 単位5） -------------------------
+
+
+def test_import_remote_answers_requires_connection(seeded_session):
+    with pytest.raises(PublishNotConnectedError):
+        publish_local_service.import_remote_answers(seeded_session)
+
+
+def test_import_remote_answers_delegates_and_returns_result(seeded_session, connected, monkeypatch):
+    goal = make_goal(seeded_session)
+    deck = make_vocab_deck(seeded_session, goal)
+    card = make_vocab_card(seeded_session, deck)
+    question = make_quiz_question(seeded_session, card)
+    monkeypatch.setattr(
+        publish_client_service,
+        "fetch_quiz_answers",
+        lambda *a: [
+            {
+                "local_question_id": question.id,
+                "is_correct": True,
+                "answered_at": "2026-01-02T09:00:00+00:00",
+                "client_answer_uuid": "web-uuid-1",
+            }
+        ],
+    )
+
+    result = publish_local_service.import_remote_answers(seeded_session)
+
+    assert result.imported_count == 1
+    assert result.skipped_count == 0

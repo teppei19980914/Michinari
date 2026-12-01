@@ -209,6 +209,32 @@ def test_upload_quiz_answers_wraps_entries_and_hits_answers_path(monkeypatch):
     assert capture["kwargs"]["json"] == {"entries": entries}
 
 
+def test_fetch_quiz_answers_sends_bearer_header_and_returns_entries(monkeypatch):
+    capture = {}
+    entries = [
+        {
+            "local_question_id": 1,
+            "is_correct": True,
+            "answered_at": "2026-01-01T09:00:00+00:00",
+            "client_answer_uuid": "uuid-1",
+        }
+    ]
+    _patch_request(monkeypatch, _FakeResponse(200, {"entries": entries}), capture=capture)
+
+    result = client_service.fetch_quiz_answers(_BASE_URL, "api-token-1")
+
+    assert result == entries
+    assert capture["method"] == "GET"
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/answers"
+    assert capture["kwargs"]["headers"] == {"Authorization": "Bearer api-token-1"}
+
+
+def test_fetch_quiz_answers_with_invalid_token_raises_token_invalid_error(monkeypatch):
+    _patch_request(monkeypatch, _FakeResponse(401, {"error": {"code": "API_TOKEN_INVALID"}}))
+    with pytest.raises(PublishTokenInvalidError):
+        client_service.fetch_quiz_answers(_BASE_URL, "bad-token")
+
+
 # ---- 通信エラー・想定外のエラー形 -------------------------------------------------
 
 

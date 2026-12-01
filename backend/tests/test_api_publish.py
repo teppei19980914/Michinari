@@ -12,7 +12,13 @@ from app.constants.enums import GoalCategory, GoalStatus
 from app.models.book import Book
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.services import publish_client_service, publish_token_storage
-from tests.publish_local_helpers import make_goal, make_schedule, make_vocab_card, make_vocab_deck
+from tests.publish_local_helpers import (
+    make_goal,
+    make_quiz_question,
+    make_schedule,
+    make_vocab_card,
+    make_vocab_deck,
+)
 
 _SERVER_URL = "https://publish.example.test"
 
@@ -37,6 +43,7 @@ def fake_client(monkeypatch):
             return _fn
 
         monkeypatch.setattr(publish_client_service, name, _make(name))
+    monkeypatch.setattr(publish_client_service, "fetch_quiz_answers", lambda *a: [])
     return calls
 
 
@@ -203,6 +210,40 @@ def test_sync_endpoint_reports_per_target_errors(
     assert response.status_code == 200
     view = next(r for r in response.json() if r["target_type"] == "GANTT")
     assert view["last_sync_error"] is True
+
+
+# ---- import-answers（開発Todo_Web公開_v1.0 単位5） --------------------------------
+
+
+def test_import_answers_without_connection_returns_409(client):
+    response = client.post("/api/v1/publish/import-answers")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "PUBLISH_NOT_CONNECTED"
+
+
+def test_import_answers_endpoint_returns_counts(
+    seeded_session, client, connected, fake_client, monkeypatch
+):
+    deck = make_vocab_deck(seeded_session, make_goal(seeded_session))
+    card = make_vocab_card(seeded_session, deck)
+    question = make_quiz_question(seeded_session, card)
+    monkeypatch.setattr(
+        publish_client_service,
+        "fetch_quiz_answers",
+        lambda *a: [
+            {
+                "local_question_id": question.id,
+                "is_correct": True,
+                "answered_at": "2026-01-02T09:00:00+00:00",
+                "client_answer_uuid": "web-uuid-1",
+            }
+        ],
+    )
+
+    response = client.post("/api/v1/publish/import-answers")
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"imported_count": 1, "skipped_count": 0}
 
 
 # ---- 目標削除・完了・中断との連携 ---------------------------------------------------

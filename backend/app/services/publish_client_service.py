@@ -191,3 +191,20 @@ def upload_quiz_answers(
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
+
+
+def fetch_quiz_answers(base_url: str, api_token: str) -> list[dict]:
+    """Web回答履歴を取得する（Webでの回答履歴のローカルへの取込、単位5）。
+
+    アカウント単位で全件返る（`publish_server/app/services/publish_service.py`
+    `list_account_answer_records`のdocstring参照）。通信が途中で失敗した場合は
+    ここで例外になり、呼び出し元（`publish_answer_import_service`）はまだ何も
+    ローカルへ反映していないため、部分的に反映されることはない。
+    """
+    response = _request(
+        "GET",
+        f"{base_url}/api/v1/publish/quiz/answers",
+        headers=_bearer_headers(api_token),
+    )
+    _raise_for_error(response)
+    return response.json()["entries"]

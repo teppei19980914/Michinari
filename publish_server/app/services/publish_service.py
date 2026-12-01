@@ -278,3 +278,16 @@ def record_local_answers(
             continue
         accepted_count += 1
     return LocalAnswerUploadResult(accepted_count=accepted_count, skipped_count=skipped_count)
+
+
+def list_account_answer_records(db: Session, account: PublishAccount) -> list[QuizAnswerRecord]:
+    """Web回答履歴のローカル取込（単位5）用の一覧取得。アカウント単位で返す
+    （デッキ単位にしない理由：差し替え後は`question_id`がSET NULLされ、どのデッキ由来かを
+    サーバ側だけでは判定できなくなるため。`local_question_id`での照合はローカル側が行う）。
+    """
+    return (
+        db.query(QuizAnswerRecord)
+        .filter(QuizAnswerRecord.account_id == account.id)
+        .order_by(QuizAnswerRecord.answered_at)
+        .all()
+    )

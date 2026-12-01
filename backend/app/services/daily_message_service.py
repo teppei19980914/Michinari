@@ -25,7 +25,7 @@ from app.ai import orchestration as ai_orchestration
 from app.ai import prompt_builder
 from app.constants.app_setting_keys import AI_ASSISTANT_UID_DAILY_MESSAGE
 from app.constants.enums import AiPurpose, ConversationScope, GoalCategory
-from app.models.base import utcnow
+from app.models.base import ensure_utc, utcnow
 from app.models.goal import Goal
 from app.models.record import DailyMessage
 from app.services import (
@@ -56,25 +56,13 @@ class DailyMessageResult:
     is_fallback: bool = False
 
 
-def _to_utc(value: dt.datetime) -> dt.datetime:
-    """generated_atをtz-aware(UTC)に揃える。
-
-    models.base.utcnowはtz-aware値を設定するが、SQLiteのDateTime列は再読込時に
-    tzinfoを失う（naiveに戻る）。同じDailyMessage行でも、flush直後（このモジュール内、
-    session.commit前）に読むか、commit後の再クエリ（同一セッションでも
-    expire_on_commitにより再読込される）で読むかでtzinfoの有無が変わってしまうため、
-    API応答へ渡す前にここで統一する（保存しているUTC値自体は変わらない）。
-    """
-    return value if value.tzinfo is not None else value.replace(tzinfo=dt.UTC)
-
-
 def _to_result(message: DailyMessage) -> DailyMessageResult:
     return DailyMessageResult(
         target_date=message.target_date,
         goal_id=message.goal_id,
         goal_name=message.goal.name if message.goal is not None else None,
         body=message.body,
-        generated_at=_to_utc(message.generated_at),
+        generated_at=ensure_utc(message.generated_at),
     )
 
 

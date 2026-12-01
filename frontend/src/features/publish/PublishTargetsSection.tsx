@@ -44,14 +44,24 @@ export function PublishTargetsSection({ targets }: { targets: PublishTargetRead[
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <h2 className="font-medium text-text-primary">{t('publish.targets.title')}</h2>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={wizard.syncMutation.isPending}
-          onClick={() => wizard.syncMutation.mutate()}
-        >
-          {t('publish.targets.syncAllButton')}
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={wizard.importAnswersMutation.isPending}
+            onClick={() => wizard.importAnswersMutation.mutate()}
+          >
+            {t('publish.targets.importAnswersButton')}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={wizard.syncMutation.isPending}
+            onClick={() => wizard.syncMutation.mutate()}
+          >
+            {t('publish.targets.syncAllButton')}
+          </Button>
+        </div>
       </div>
       <p className="text-sm text-text-secondary">{t('publish.targets.selectPrompt')}</p>
       <div className="flex flex-col">
