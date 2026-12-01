@@ -35,13 +35,19 @@ _BLOCKED_HOSTNAMES = frozenset({"localhost"})
 
 
 def _is_internal_address(ip_str: str) -> bool:
-    """IPv6のゾーンID付き表記（`fe80::1%eth0`等）を剥がしてから内部アドレス判定する。
+    """IPアドレス文字列を解析し、内部アドレス（SSRF対策上拒否すべき範囲）かを判定する。
+
+    `ipaddress.ip_address()`はIPv6のゾーンID付き表記（`fe80::1%eth0`等）もPython 3.9以降
+    ネイティブに解釈できる（本プロジェクトは3.12+が前提、`pyproject.toml`）ため、手動で
+    `%`以降を取り除く処理は不要（単位6、test-coverage-reviewerレビュー2026-12-02：以前の
+    実装にあった手動split処理は、実際の`socket.getaddrinfo`の戻り値〈`info[4][0]`〉には
+    ゾーンIDが含まれないため到達不能で、かつ`ipaddress`側の対応と重複していた）。
 
     解決結果が`ipaddress`で解釈できない形式だった場合は、安全側（内部アドレス扱い＝拒否）
     に倒す。
     """
     try:
-        ip = ipaddress.ip_address(ip_str.split("%", 1)[0])
+        ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return True
     return (

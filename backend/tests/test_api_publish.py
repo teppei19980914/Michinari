@@ -11,27 +11,17 @@ import pytest
 from app.constants.enums import GoalCategory, GoalStatus
 from app.models.book import Book
 from app.models.publish import PublishTarget, PublishUnpublishHistory
-from app.services import publish_client_service, publish_token_storage, publish_url_validation
+from app.services import publish_client_service, publish_token_storage
 from tests.publish_local_helpers import (
     make_goal,
     make_quiz_question,
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
+    mock_public_dns,
 )
 
 _SERVER_URL = "https://publish.example.test"
-
-
-def _mock_public_dns(monkeypatch) -> None:
-    """`_SERVER_URL`（RFC 2606の解決不能なテスト用ドメイン）を、実際のDNSへ問い合わせずに
-    公開IPアドレスへ解決したことにする（`validate_server_url`がDNS解決するようになった
-    単位6対応、`tests/test_publish_local_service.py`の同名ヘルパーと対称）。"""
-    monkeypatch.setattr(
-        publish_url_validation.socket,
-        "getaddrinfo",
-        lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))],
-    )
 
 
 @pytest.fixture
@@ -60,7 +50,7 @@ def fake_client(monkeypatch):
 
 @pytest.fixture
 def connected(seeded_session, client, monkeypatch):
-    _mock_public_dns(monkeypatch)
+    mock_public_dns(monkeypatch)
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -96,6 +86,18 @@ def test_create_account_rejects_non_http_scheme(client):
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_login_rejects_internal_address(client):
+    """`/connection/account`と対になる拒否系テスト（単位6、test-coverage-reviewer
+    レビュー2026-12-02、HIGH：`/connection/login`経由のSSRF拒否がAPI層で一度も
+    検証されていなかった）。"""
+    response = client.post(
+        "/api/v1/publish/connection/login",
+        json={"server_url": "http://169.254.169.254", "username": "bob", "password": "password123"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_create_account_success_sets_connected_state(client, connected):
     response = client.get("/api/v1/publish/connection")
     assert response.json() == {
@@ -106,7 +108,7 @@ def test_create_account_success_sets_connected_state(client, connected):
 
 
 def test_login_to_existing_account(client, monkeypatch):
-    _mock_public_dns(monkeypatch)
+    mock_public_dns(monkeypatch)
     monkeypatch.setattr(
         publish_client_service,
         "login",

@@ -17,8 +17,21 @@ from app.models.goal import Goal
 from app.models.quiz import QuizAnswerLog, QuizQuestion
 from app.models.schedule import ScheduleCell, ScheduleColumn, ScheduleItem
 from app.models.vocab import VocabCard, VocabDeck
+from app.services import publish_url_validation
 
 DEFAULT_PASSWORD = "correct-horse-battery-staple"
+
+
+def mock_public_dns(monkeypatch) -> None:
+    """接続テストで使う`_SERVER_URL`（RFC 2606の解決不能なテスト用ドメイン）を、実際の
+    DNSへ問い合わせずに公開IPアドレスへ解決したことにする（`publish_url_validation.
+    validate_server_url`がDNS解決するようになった単位6対応。`test_publish_local_service.py`・
+    `test_api_publish.py`の両方から使う、dry-reviewerレビュー2026-12-02で重複指摘）。"""
+    monkeypatch.setattr(
+        publish_url_validation.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))],
+    )
 
 
 def make_goal(

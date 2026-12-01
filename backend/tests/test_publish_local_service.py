@@ -25,20 +25,10 @@ from tests.publish_local_helpers import (
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
+    mock_public_dns,
 )
 
 _SERVER_URL = "https://publish.example.test"
-
-
-def _mock_public_dns(monkeypatch) -> None:
-    """`_SERVER_URL`（RFC 2606の解決不能なテスト用ドメイン）を、実際のDNSへ問い合わせずに
-    公開IPアドレスへ解決したことにする（`validate_server_url`がDNS解決するようになった
-    単位6対応、下記`test_validate_server_url_*_dns_*`群参照）。"""
-    monkeypatch.setattr(
-        publish_url_validation.socket,
-        "getaddrinfo",
-        lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))],
-    )
 
 
 class _RecordingClient:
@@ -505,7 +495,8 @@ def test_validate_server_url_rejects_missing_hostname(seeded_session):
 
 def test_validate_server_url_accepts_public_ip_literal(seeded_session, monkeypatch):
     """リテラルの公開IPアドレスは、プライベート/ループバック等のいずれにも該当しないため
-    受理されること（`_validate_server_url`の内部アドレス判定分岐の正常系）。"""
+    受理されること（`publish_url_validation.validate_server_url`の内部アドレス判定分岐の
+    正常系）。"""
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -542,6 +533,24 @@ def test_validate_server_url_rejects_internal_addresses(seeded_session, server_u
         )
 
 
+@pytest.mark.parametrize(
+    "server_url",
+    [
+        "http://localhost:8200",
+        "http://127.0.0.1",
+        "http://10.0.0.5",
+        "http://169.254.169.254",
+    ],
+)
+def test_connect_with_existing_account_rejects_internal_addresses(seeded_session, server_url):
+    """`connect_with_new_account`と対になる拒否系テスト（単位6、test-coverage-reviewer
+    レビュー2026-12-02、HIGH：`connect_with_existing_account`の失敗系がゼロ件だった）。"""
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_existing_account(
+            seeded_session, server_url, "alice", "password123"
+        )
+
+
 def test_validate_server_url_rejects_hostname_resolving_to_an_internal_address(
     seeded_session, monkeypatch
 ):
@@ -562,7 +571,7 @@ def test_validate_server_url_rejects_hostname_resolving_to_an_internal_address(
 def test_validate_server_url_accepts_hostname_resolving_to_a_public_address(
     seeded_session, monkeypatch
 ):
-    _mock_public_dns(monkeypatch)
+    mock_public_dns(monkeypatch)
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -601,7 +610,7 @@ def test_validate_server_url_rejects_trailing_dot_localhost(seeded_session):
 
 
 def test_connect_with_new_account_creates_and_logs_in(seeded_session, monkeypatch):
-    _mock_public_dns(monkeypatch)
+    mock_public_dns(monkeypatch)
     calls = []
     monkeypatch.setattr(
         publish_client_service, "create_account", lambda *a: calls.append(("create_account", a))
@@ -640,7 +649,7 @@ def test_disconnect_clears_token_and_connection_state(seeded_session, connected,
 
 
 def test_connect_with_existing_account_skips_create_account(seeded_session, monkeypatch):
-    _mock_public_dns(monkeypatch)
+    mock_public_dns(monkeypatch)
     create_calls = []
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: create_calls.append(a))
     monkeypatch.setattr(
