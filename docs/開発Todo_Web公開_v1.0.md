@@ -8,6 +8,7 @@
 | v1.3 | 2026-11-29 | 単位4のソースコード実装を反映。D-19（APIトークン保管方式）をDPAPI直接呼び出し（新規依存ゼロ）で確定。セッション中に追加確定した拡張要件「ローカル解答実績のWeb同期」（D-08前提変更、単位1・2・3への補強としてpublish_server・publish_viewerも変更）を反映 |
 | v1.4 | 2026-11-30 | 単位5のソースコード実装を反映。`GET /publish/quiz/answers`をアカウント単位（デッキ単位にできない理由あり）で新設。本文に無かった2点をセッション中に決定：(1) 削除済み・差し替え済みの問題への回答は個別スキップ（全体は失敗させない）、(2) PCとWebで同じ問題に回答した場合の適用順は`answered_at`の時系列順に再計算する（割り込みがある場合は全履歴を再生）。フロントエンドに「Web回答を取り込む」ボタンを追加（本文に無かったがUIが必要なため実装） |
 | v1.5 | 2026-12-01 | 単位6（横断の最終確認・ドキュメント更新・3.0.0リリース準備）を実施。10章項目10（CRITICAL）を解消：`BIND_HOST`をループバック限定化＋Origin検証ミドルウェア新設（利用者指示「脆弱性は根本から解決」に基づく2段対策）。最終セキュリティレビューでCRITICAL1件・HIGH2件を追加発見し修正（`PATCH /settings`経由のSSRF検証バイパス、DNS解決によるSSRFバイパス、Originヘッダ不正形式での500エラー化）。10章項目3（Dockerfile不要で確定）・項目4（ドメイン未確定のままプレースホルダ記載で確定）を解消。影響範囲一覧と実差分の突き合わせ・横展開確認（対象外データの非混入・差分検知の網羅性）はいずれも問題なし。要件定義書・仕様書・設計書（データ構造編・ロジック・プロンプト編）・技術選定書・ヘルプ本文・README.md・OPERATIONS.md関連文書を更新（単位1〜5実装時には一度も更新されていなかったことが判明したため、本単位で遡及反映）。バージョンを3.0.0へ更新、`docs/release-notes/v3.0.0.md`を作成。詳細は7章単位6節参照 |
+| v1.6 | 2026-12-02 | セッション中断（レート制限）からの再開に伴う後続対応。dry/style/test-coverage/dependency-reviewerの再実行により、テスト品質上の指摘HIGH3件・MEDIUM2件を追加発見し修正：(1)`connect_with_existing_account`のSSRF拒否が未検証だった点、(2)DNS複数レコード時の`any()`判定が単一要素モックでしか検証されていなかった点、(3)IPv6ゾーンID手動split処理が実機検証の結果死んだコードだったため削除し`ipaddress`のネイティブ対応へ一本化、(4)`origin_guard`のPATCHメソッド個別テスト欠落、(5)DNS解決モックの呼び出し引数未検証。テストヘルパー`_mock_public_dns`の重複（dry-reviewer指摘）を`tests/publish_local_helpers.py`へ共通化。デグレ確認で本単位と無関係な既存の不具合（`test_api_schedule_revision.py`の日付リテラル依存、実際のカレンダー日付が進んだことで発覚）を発見したが、Web公開機能とは無関係のため修正せず記録のみ |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -780,7 +781,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ### 単位6：横断の最終確認・ドキュメント更新・3.0.0リリース準備
 
-**状況（2026-12-01 実装完了、main未マージ）**：下記のとおり実施済み。影響範囲一覧と実差分の突き合わせ・横展開確認（対象外データの非混入、差分検知の網羅性）はいずれも問題なし。最終セキュリティレビューで10章項目10（CRITICAL）の対策を実施し、レビュー過程で新たにCRITICAL1件・HIGH2件・MEDIUM1件を発見・修正した（詳細下記）。`backend`3116件・`publish_server`165件・`frontend`2160件・`publish_viewer`79件・`packages/schedule-gantt-shared`30件、いずれもカバレッジ100%（例外処理除く）で全テスト合格。`ruff check`／`ruff format --check`／`tsc -b`／`oxlint`／`osv-scanner`（475パッケージ、検出ゼロ）も通過。要件定義書・仕様書・設計書（データ構造編・ロジック・プロンプト編）・技術選定書・ヘルプ本文は、単位1〜5実装時に一度も更新されていなかったことが本単位の確認で判明したため、本単位で遡及反映した。
+**状況（2026-12-02 実装完了、main未マージ）**：下記のとおり実施済み。影響範囲一覧と実差分の突き合わせ・横展開確認（対象外データの非混入、差分検知の網羅性）はいずれも問題なし。最終セキュリティレビューで10章項目10（CRITICAL）の対策を実施し、レビュー過程で新たにCRITICAL1件・HIGH2件・MEDIUM1件のセキュリティ上の指摘と、HIGH3件・MEDIUM2件のテスト品質上の指摘を発見・修正した（詳細下記）。`backend`3125件（本単位と無関係な既知の不具合によるテスト1件を除く、下記参照）・`publish_server`165件・`frontend`2160件・`publish_viewer`79件・`packages/schedule-gantt-shared`30件、いずれもカバレッジ100%（例外処理除く）で全テスト合格。`ruff check`／`ruff format --check`／`tsc -b`／`oxlint`／`osv-scanner`（475パッケージ、検出ゼロ）も通過。要件定義書・仕様書・設計書（データ構造編・ロジック・プロンプト編）・技術選定書・ヘルプ本文は、単位1〜5実装時に一度も更新されていなかったことが本単位の確認で判明したため、本単位で遡及反映した。
 
 **影響範囲一覧と実差分の突き合わせ結果**：記載漏れ（Todo側の補記不足。実装自体は問題なし）が数件見つかった：`publish_server/app/constants/security.py`・`validation.py`・`app/middleware/security_headers.py`（単位1・2の変更ファイル一覧に個別記載が無かった）、`backend/app/models/__init__.py`・`frontend/src/App.tsx`（Publishモデル登録・ルート追加に伴う暗黙の変更）。実装漏れは検出されなかった。
 
@@ -796,7 +797,18 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 | xss-reviewer | MEDIUM | 公開ビューア（`publish_viewer/`）自身にCSPヘッダの推奨値がドキュメント化・設定されていなかった（publish_server側のCSPは維持されているが、HTMLを配信する公開ビューア自身には適用されない） | 修正済み：`docs/INFRASTRUCTURE.md`9章に推奨ヘッダ値とRenderダッシュボードでの設定方法（一次ソース確認済み）を追記 |
 | （デグレ確認で発覚、観点別レビューの対象外） | — | 公開ビューアを別サブドメインで配信する構成にすると、`publish_viewer/src/api/client.ts`のAPI接続先が相対パス`/api/v1`固定のため到達できない（単位3時点の実機検証がいずれも開発環境のVite proxy経由だったため表面化しなかった） | 修正済み：ビルド時環境変数`VITE_API_BASE_URL`で切替可能にした（`src/vite-env.d.ts`新設） |
 | （デグレ確認で発覚） | — | npm workspaces環境で`frontend`・`publish_viewer`の一部テストファイルが「Reactの実体が2つ読み込まれる」ことによる`useState`等の例外で失敗することがあった（`schedule-gantt-shared`をパッケージ名でimportする際のVite依存最適化の既知の挙動） | 修正済み：`frontend/vite.config.ts`・`publish_viewer/vite.config.ts`に`resolve.dedupe: ['react', 'react-dom']`を追加 |
-| secret-reviewer / dependency-reviewer / dry-reviewer / style-reviewer / test-coverage-reviewer | — | 上記以外の指摘（ログ出力・依存パッケージ・DRY・命名規則・テストカバレッジの質） | 問題なし、または軽微（LOW）の改善提案のみ（対応不要と判断） |
+| test-coverage-reviewer | HIGH | `connect_with_existing_account`（`/connection/login`）のSSRF拒否が、サービス層・API層のどちらにも失敗系テストが0件だった | 修正済み：両層にパラメトライズ済みの拒否テストを追加 |
+| test-coverage-reviewer | HIGH | DNS複数レコード時の`any()`判定（1件でも内部アドレスなら拒否）が、常に単一要素を返すモックでしか検証されておらず、`resolved[0]`だけを見る退行を検知できなかった | 修正済み：複数アドレス（内部混在・全件公開の両方）を返すモックのテストを追加 |
+| test-coverage-reviewer | HIGH | `_is_internal_address`のIPv6ゾーンID手動split処理が、実機検証の結果、(1)`ipaddress`がPython 3.9以降ネイティブにゾーンID表記を解釈できるため不要、(2)実際の`socket.getaddrinfo`の戻り値にはゾーンIDが含まれないため到達不能、という二重の理由で死んだコードだった | 修正済み：手動split処理を削除し`ipaddress`のネイティブ対応に一本化。`is_reserved`項が他の判定条件に隠れて単独の決定要因として検証されていなかった点も、実機で確認した専用アドレスでテストを追加 |
+| test-coverage-reviewer | MEDIUM | `origin_guard.py`の`_UNSAFE_METHODS`4種のうちPATCHだけ個別テストが無かった | 修正済み：PATCHの拒否テストを追加 |
+| test-coverage-reviewer | MEDIUM | DNS解決モックが呼び出し引数（ホスト名）を検査しておらず、誤ったホスト名を渡すバグを検知できなかった | 修正済み：呼び出し引数を記録して検証するテストを追加 |
+| dry-reviewer | MEDIUM | `test_publish_local_service.py`・`test_api_publish.py`に完全に同一の`_mock_public_dns`ヘルパーが重複していた | 修正済み：既存の`tests/publish_local_helpers.py`（横断共有ヘルパーの既存の置き場所）へ`mock_public_dns`として切り出し、両ファイルから共用するよう統一 |
+| style-reviewer | LOW | `test_publish_local_service.py`のコメントが削除済みの`_validate_server_url`（旧private関数名）を参照していた | 修正済み：`publish_url_validation.validate_server_url`（移動後の名称）を参照するよう修正 |
+| dependency-reviewer | LOW（対応不要） | 内部ワークスペースパッケージ名`schedule-gantt-shared`が公開npmレジストリに未登録で、将来のdependency confusionの理論上のリスク | **対応せず・記録**：現状`npm ci`運用で実害なし。スコープ付き命名（`@michinari/...`）への変更は本単位の範囲外（新しい機能を追加しない方針、かつnpm workspaces全体の命名変更は影響範囲が広い）として見送る |
+| auth-reviewer（dependency-reviewer経由で再確認） | — | `keyring`のPyInstaller(onefile)互換性問題（D-19でDPAPI直接呼び出しを採用した根拠）が本レビュー時点でも未解決か | 確認済み：GitHub公式Issue（`jaraco/keyring#591`）が2026-12-02時点でも`open`のまま3年近く動きが無く、D-19の判断は継続して妥当 |
+| secret-reviewer / dry-reviewer（上記以外） / style-reviewer（上記以外） | — | 上記以外の指摘 | 問題なし、または軽微（LOW）の改善提案のみ（対応不要と判断） |
+
+**デグレ確認で発見した、本単位と無関係な既存の不具合（修正せず報告のみ）**：`backend/tests/test_api_schedule_revision.py::test_generate_endpoint_returns_null_proposal_when_auto_has_no_delay`が実際のカレンダー日付が2026-12-02になった時点で失敗するようになった（`_TODAY_ISO = "2026-11-25"`というハードコードされた日付リテラルに依存しており、過去に同種の問題が解消された別件〈PR #148〉と同じ病理が別のテストファイルに残っていたもの）。Web公開機能・単位6の変更とは無関係（スケジュール修正案機能側の既存バグ）のため、本単位では修正しない。
 
 **変更ファイル一覧**
 - `backend/app/constants/desktop.py`（`BIND_HOST`をループバック限定へ変更）
