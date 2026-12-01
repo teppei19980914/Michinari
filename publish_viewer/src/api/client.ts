@@ -12,7 +12,11 @@ import { CSRF_HEADER_NAME } from '../constants/api'
  * （`AuthContext`がメモリ上に保持する値。モジュール内のグローバル変数にはしない）。
  */
 
-const BASE_URL = '/api/v1'
+// 既定は相対パス（開発時のVite proxy、またはpublish_serverを同一オリジンへリバースプロキシ
+// する配信構成向け）。publish_serverを別サブドメインとして配信する構成（単位6で判明、
+// docs/INFRASTRUCTURE.md 9〜10章）では、ビルド時に`VITE_API_BASE_URL`を設定して絶対URLへ
+// 切り替える（Viteの環境変数はビルド時に埋め込まれる、公式仕組み）。
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 
 export class ApiError extends Error {
   readonly code: string

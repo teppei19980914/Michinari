@@ -11,7 +11,7 @@ import pytest
 from app.constants.enums import GoalCategory, GoalStatus
 from app.models.book import Book
 from app.models.publish import PublishTarget, PublishUnpublishHistory
-from app.services import publish_client_service, publish_token_storage
+from app.services import publish_client_service, publish_token_storage, publish_url_validation
 from tests.publish_local_helpers import (
     make_goal,
     make_quiz_question,
@@ -21,6 +21,17 @@ from tests.publish_local_helpers import (
 )
 
 _SERVER_URL = "https://publish.example.test"
+
+
+def _mock_public_dns(monkeypatch) -> None:
+    """`_SERVER_URL`（RFC 2606の解決不能なテスト用ドメイン）を、実際のDNSへ問い合わせずに
+    公開IPアドレスへ解決したことにする（`validate_server_url`がDNS解決するようになった
+    単位6対応、`tests/test_publish_local_service.py`の同名ヘルパーと対称）。"""
+    monkeypatch.setattr(
+        publish_url_validation.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))],
+    )
 
 
 @pytest.fixture
@@ -49,6 +60,7 @@ def fake_client(monkeypatch):
 
 @pytest.fixture
 def connected(seeded_session, client, monkeypatch):
+    _mock_public_dns(monkeypatch)
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -94,6 +106,7 @@ def test_create_account_success_sets_connected_state(client, connected):
 
 
 def test_login_to_existing_account(client, monkeypatch):
+    _mock_public_dns(monkeypatch)
     monkeypatch.setattr(
         publish_client_service,
         "login",

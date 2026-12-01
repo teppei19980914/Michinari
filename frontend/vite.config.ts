@@ -7,6 +7,13 @@ import tailwindcss from '@tailwindcss/vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    // `schedule-gantt-shared`（npm workspaces、D-05）をパッケージ名で importすると、
+    // Viteの依存最適化が本体とは別にReactを解決し、2つ目のReactのdispatcherがnullのまま
+    // フックが呼ばれて`useState`等が例外を投げることがある（単位6のデグレ確認で発覚。
+    // `ScheduleGrid.tsx`がpackages側の`useViewportWidthRem`を使うため影響した）。
+    dedupe: ['react', 'react-dom'],
+  },
   server: {
     proxy: {
       // バックエンドの既定ポート（app_setting: server.port、backend/app/init/seed_data.py）。

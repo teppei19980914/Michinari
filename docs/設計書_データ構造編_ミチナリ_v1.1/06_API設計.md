@@ -317,6 +317,27 @@
 
 **AIによるスケジュール修正案の応答への反映（単位5）**：`POST /records/{date}/finalize`・`/reading-finalize`・`/work-finalize`は、応答（`DailyRecordRead`）へ`schedule_revision_candidates`（遅れのある行を1件以上持ち、同じ報告対象日にまだAUTO生成していないACTIVE目標のID一覧）を追加する。`/progress`は確定（報告済への遷移）を伴わないため対象外。`GET /dashboard`の目標カード（`GoalCardRead`）には`has_pending_schedule_revision`を追加し、未判断の修正案がある目標かを示す（1クエリで一括取得、N+1禁止）。
 
+**Web公開機能（開発Todo_Web公開_v1.0 単位4、ベースパス`/publish`）**
+
+ローカルから別プロセスのWebサービス（`publish_server/`）への接続・公開操作。`publish_server`自体のAPI（閲覧・回答・認証等）は別サービスであり本書の対象外（開発Todo_Web公開_v1.0.md 4章・`docs/INFRASTRUCTURE.md`が正）。
+
+| メソッド | パス | 概要 |
+| --- | --- | --- |
+| GET | /publish/connection | 接続状態（`server_url`・`username`・`connected`）を返す |
+| POST | /publish/connection/account | 新規アカウントを作成して接続する（D-16：1人1アカウント）。`server_url`はSSRF対策の検証（`publish_url_validation`）を通す |
+| POST | /publish/connection/login | 既存アカウントでログインして接続する（再接続・別PCからの接続） |
+| DELETE | /publish/connection | 切断する（ローカルの接続状態・トークンのみ消去。サーバ側のトークン失効は行わない） |
+| GET | /publish/targets | 公開対象（ガント・単語帳デッキ）の一覧と、各々の公開状態・「未反映の変更あり」判定を返す |
+| GET | /publish/targets/for-goal/{goal_id} | 指定した目標が公開対象を持つか（削除確認ダイアログの警告文表示に使う） |
+| GET | /publish/targets/for-deck/{deck_id} | 指定した単語帳デッキが公開対象を持つか（同上、D-28） |
+| POST | /publish/targets/publish | 選択した対象をまとめて公開する（アップロード＝全置換） |
+| DELETE | /publish/targets/{target_type}/{local_id} | 公開停止（D-10：サーバ側データを即削除） |
+| POST | /publish/sync | 現在有効な全対象を一括で再公開する（「すべて同期」。対象ごとにbest-effort、1件の失敗で他を止めない） |
+| POST | /publish/import-answers | Web側の回答実績を取り込み、ローカルの解答履歴・出題間隔へ反映する（単位5） |
+| GET | /publish/history | 公開停止の履行履歴（新しい順） |
+
+**設定連携**：`PATCH /settings`の`publish_connection.server_url`からも接続先URLを単独更新できる（`username`・`connected`はここからは書き込めない）。この経路も同じSSRF検証を通る（単位6で追加、上記6.4のSTRIDE表参照）。
+
 **その他**
 
 | メソッド | パス | 概要 |
@@ -349,6 +370,14 @@
 | SCHEDULE_REVISION_CONFLICT | 409 | スケジュールの一括保存時に、送信された`revision`が現在値と一致しない（他の画面での同時更新、開発Todo_スケジュール・ガントチャート_v1.1 D-07） |
 | SCHEDULE_REVISION_PROPOSAL_NOT_PENDING | 409 | AIによるスケジュール修正案（単位5）の判断APIで、対象の修正案が既に`PENDING`でない（判断済み・置き換え済み）。名称が似る`SCHEDULE_REVISION_CONFLICT`とは別のコード（前者は一括保存のrevision競合、本コードは修正案の判断対象） |
 | SCHEDULE_REVISION_PROMPT_TOO_LONG | 409 | AIによるスケジュール修正案の生成で、固定変数（当日の記録を含む）だけでプロンプトが`ai.max_prompt_chars`を超える（24章の目標相談チャット等と同じフェイルセーフ） |
+| PUBLISH_SERVER_UNREACHABLE | 502 | Web公開サーバーへ接続できない（単位4） |
+| PUBLISH_AUTHENTICATION_FAILED | 401 | Web公開サーバーでのログイン失敗（ユーザー名・パスワード不一致） |
+| PUBLISH_TOKEN_INVALID | 401 | 保存済みのAPIトークンが失効・無効 |
+| PUBLISH_USERNAME_ALREADY_EXISTS | 400 | Web公開アカウントのユーザー名が既に使われている |
+| PUBLISH_VALIDATION_ERROR | 400 | Web公開サーバー側の入力検証エラー（接続先URLのSSRF検証〈`publish_url_validation`〉を含む） |
+| PUBLISH_SERVER_ERROR | 502 | Web公開サーバー側の予期しないエラー |
+| PUBLISH_NOT_CONNECTED | 409 | Web公開サーバーへ未接続の状態での公開操作 |
+| ORIGIN_NOT_ALLOWED | 403 | 状態変更リクエストの`Origin`ヘッダがループバックを指していない（単位6、`backend/app/middleware/origin_guard.py`） |
 | NOT_FOUND | 404 | 対象が存在しない |
 | AI_AUTH_REQUIRED | 401 | AI基盤の認証が必要 |
 | AI_CONFIG_ERROR | 400 | AI連携の設定不備 |
@@ -365,6 +394,8 @@
 
 **信頼境界**：本アプリはシングルユーザーのローカル常駐デスクトップアプリであり、`127.0.0.1`のみで待受け、既存エンドポイント全てが無認証（6.1「認証: なし」）。`POST /client-logs`は「フロントエンド（同一マシン上のブラウザ）→バックエンド」という既存の信頼境界内の入力であり、リモート攻撃者からの直接到達は想定しない。
 
+`127.0.0.1`限定での待受けは、Web公開機能の単位4レビュー（2026-11-29）までは`BIND_HOST`（`app/constants/desktop.py`）が実際には`"0.0.0.0"`（全インタフェース）になっており、この一文が実態と食い違っていた（認証が無いことと組み合わさるとLAN上の他端末から直接到達できてしまうCRITICAL、1.1（改82））。単位6で`BIND_HOST`をループバックへ修正し、同一PC上の悪意あるWebページ対策としてOrigin検証ミドルウェアを追加したことで、本節冒頭の記述が実態どおりになった（詳細は02_技術構成.md「ローカルAPIの待ち受けアドレスとOrigin検証」）。同一マシンの別ユーザーからの到達は依然防げないという既知の制約も同節に記載した。
+
 **脅威と対策（STRIDE）**
 
 | 脅威 | カテゴリ | 対策 | 実装箇所 |
@@ -374,7 +405,8 @@
 | 検証エラーの`details`（pydanticの`errors()`が持つ`input`キー）をそのままログすると利用者の入力値が漏洩する | I（情報漏洩） | `loc`/`type`のみを抽出してログし、`input`は使わない | `backend/app/api/errors.py` |
 | ログエクスポートAPIに不正な日付範囲（`date_to < date_from`）を渡す | T（改ざん） | `ValidationError`で400。範囲の上限は設けない（同一マシン内のローカルファイルで最大でも1MB×4世代のため） | `backend/app/services/system_log_export_service.py` |
 | ログファイル自体に将来的に機微情報が混入する | I（情報漏洩） | 「ログには入力値を書かない」ことをコード上のコメントで明記し、レビュー時の指針とする（完全な自動検知は困難なため、コードレビュー運用で担保するAccept判断） | 全変更箇所のコメント |
-| なりすまし・権限昇格 | S/E | 該当なし（既存エンドポイント同様、ローカル単一ユーザーのため認可境界が存在しない。アプリ全体の設計方針を踏襲するAccept判断） | - |
+| なりすまし・権限昇格 | S/E | 認可境界自体は無い（アプリ全体の設計方針、Accept判断）が、到達経路は単位6でMitigate済み：`BIND_HOST`のループバック限定＋Origin検証ミドルウェア（1.1（改82）、上記「信頼境界」参照）。同一マシンの別ユーザーからの到達は既知の制約として残る（Accept） | `backend/app/constants/desktop.py`／`backend/app/middleware/origin_guard.py` |
+| Web公開機能の接続先URL（`PUBLISH_SERVER_URL`）に内部アドレスを指定させ、ローカルの実データを外部へ送信させる（SSRF、1.1（改82）） | I（情報漏洩） | 接続時・`PATCH /settings`での単独更新時の両方でSSRF検証（ループバック・プライベート等の内部アドレス拒否、ホスト名がIPリテラルでない場合はDNS解決した全アドレスで判定）をMitigate | `backend/app/services/publish_url_validation.py` |
 
 ---
 

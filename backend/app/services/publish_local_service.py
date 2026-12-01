@@ -14,11 +14,9 @@ publish_serverに到達できない場合でも失敗させない。`recap_gener
 
 from __future__ import annotations
 
-import ipaddress
 import logging
 from dataclasses import dataclass, replace
 from datetime import datetime
-from urllib.parse import urlparse
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -35,19 +33,16 @@ from app.services import (
     publish_client_service,
     publish_snapshot_builder,
     publish_token_storage,
+    publish_url_validation,
     setting_reader,
     settings_service,
     vocab_service,
 )
-from app.services.exceptions import NotFoundError, ValidationError
+from app.services.exceptions import NotFoundError
 from app.services.publish_answer_import_service import ImportResult
 from app.services.publish_exceptions import PublishNotConnectedError
 
 _logger = logging.getLogger(__name__)
-
-_ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
-#: ローカルホスト相当の名前（SSRF対策、下記`_validate_server_url`参照）。
-_BLOCKED_HOSTNAMES = frozenset({"localhost"})
 
 
 @dataclass(frozen=True)
@@ -414,44 +409,11 @@ def list_history(session: Session) -> list[PublishHistoryView]:
     ]
 
 
-def _validate_server_url(server_url: str) -> None:
-    """接続先URLを検証する（SSRF対策）。
-
-    `BIND_HOST="0.0.0.0"`（`app/constants/desktop.py`）かつローカルAPIに認証・CORS検証が
-    ないため、悪意あるWebページやLAN上の他端末がこのアプリのAPIを直接呼び出せる
-    （auth-reviewer・injection-reviewerレビュー2026-11-29）。この関数が受け付けたURLへ、
-    ローカルの実データを添えて外部へPOSTする（`publish_client_service`）ため、
-    ループバック・プライベート・リンクローカル等の内部アドレスは拒否し、意図しない
-    内部サービスへの到達（SSRF）を防ぐ。認証・CORSの全面対応は単位4の範囲外（別途要検討）。
-    """
-    parsed = urlparse(server_url)
-    if parsed.scheme not in _ALLOWED_URL_SCHEMES:
-        raise ValidationError("Publish server URL must use http or https")
-    hostname = parsed.hostname
-    if not hostname:
-        raise ValidationError("Publish server URL must include a hostname")
-    if hostname.lower() in _BLOCKED_HOSTNAMES:
-        raise ValidationError("Publish server URL must not point to a local address")
-    try:
-        ip = ipaddress.ip_address(hostname)
-    except ValueError:
-        return
-    if (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_reserved
-        or ip.is_multicast
-        or ip.is_unspecified
-    ):
-        raise ValidationError("Publish server URL must not point to a private or internal address")
-
-
 def connect_with_new_account(
     session: Session, server_url: str, username: str, password: str
 ) -> None:
     """新規アカウントを作成して接続する（D-16：Web公開アカウントは1人1つ）。"""
-    _validate_server_url(server_url)
+    publish_url_validation.validate_server_url(server_url)
     publish_client_service.create_account(server_url, username, password)
     _login_and_store(session, server_url, username, password)
 
@@ -460,7 +422,7 @@ def connect_with_existing_account(
     session: Session, server_url: str, username: str, password: str
 ) -> None:
     """既存アカウントでログインして接続する（再接続・別PCからの接続）。"""
-    _validate_server_url(server_url)
+    publish_url_validation.validate_server_url(server_url)
     _login_and_store(session, server_url, username, password)
 
 

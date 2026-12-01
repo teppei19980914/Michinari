@@ -6,6 +6,7 @@
 | v0.2 | 2026-11-28 | 単位2実装分の環境変数を追記（D-20の上限値4件・D-09の論理日境界時刻1件） |
 | v0.3 | 2026-11-29 | 単位3実装分（公開ビューア`publish_viewer/`）のホスティング方針・Cookie前提・デプロイ手順を追記 |
 | v0.4 | 2026-11-29 | 単位4拡張（ローカル解答実績のWeb同期）の環境変数1件を追記 |
+| v1.0 | 2026-12-01 | 単位6（最終化）。公開ビューアのセキュリティヘッダ・CSP推奨値を追記（9章、xss-reviewerレビュー2026-12-01のMEDIUM対応）。公開ビューアのAPI接続先をビルド時環境変数`VITE_API_BASE_URL`で切替可能にした変更を反映（9章、別サブドメイン配信時に相対パス`/api/v1`では到達できなかった実装上のギャップの修正）。サーバ運用（アカウント削除・公開停止）の節を新設（11章）。デプロイ手順を最終化（7章） |
 
 本ドキュメントは`publish_server/`（Web公開サービス、開発Todo_Web公開_v1.0 D-12）のサーバー構築者向け
 情報を記載する。既存のデスクトップアプリ（`backend/`）はローカル完結のため対象外（配布は
@@ -74,27 +75,45 @@ publish_server自体はTLSを終端しない。Renderが前段でTLS終端を行
 Supabase側の定期バックアップ機能を利用する想定（保持期間等の詳細は未確定、
 開発Todo_Web公開_v1.0.md 10章9節）。
 
-## 7. デプロイ手順（骨子、単位6で最終化）
+## 7. デプロイ手順（単位6で最終化）
 
-1. Supabaseでプロジェクトを作成し、接続文字列を取得する
-2. Renderで新規Web Serviceを作成し、`publish_server/`をルートディレクトリに指定する
-3. 上記の環境変数を設定する（`PUBLISH_CORS_ALLOWED_ORIGINS`には公開ビューアの本番オリジンを設定する）
-4. Alembicマイグレーションを実行する（`uv run alembic upgrade head`）
-5. publish_serverを起動する（Render側のビルド・起動コマンドは単位6で確定）
-6. ヘルスチェック確認（`GET /health`）
-7. 公開ビューア（`publish_viewer/`）を`npm install`→`npm run generate:api-types`→`npm run build`でビルドし、`publish_viewer/dist/`を別の静的ホスティング（9章参照）へデプロイする
-8. ドメイン・DNS設定（publish_serverと公開ビューアを同一登録可能ドメインの別サブドメインにする。10章参照）
+1. Supabaseでプロジェクトを作成し、接続文字列（`postgresql+psycopg://...`形式、`PUBLISH_DATABASE_URL`に設定する値）を取得する
+2. Renderで新規Web Serviceを作成し、`publish_server/`をルートディレクトリに指定する（Python Native Environment、Dockerfile不要。D-15は「Dockerfileなしで進める」で確定済み、2026-12-01利用者確認）
+   - ビルドコマンド：`uv sync --no-dev`（開発用パッケージ〈pytest等〉を除いて同期する）
+   - 起動コマンド：`uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+     Renderは全Web Serviceに対し、割り当てられたポート（環境変数`PORT`、既定値10000）で`0.0.0.0`へバインドすることを要求する（一次ソース：https://render.com/docs/web-services ）。これはデスクトップアプリ`backend/`のBIND_HOST（単位6でループバック限定に変更、`app/constants/desktop.py`参照）とは正反対の要件だが、矛盾ではない。`backend/`は単一利用者のローカル端末で動く無認証APIであり外部到達を遮断する必要があるのに対し、publish_serverはインターネット経由の複数利用者アクセスを前提とした認証付きサービスで、外部からの到達そのものが要件であり、ネットワーク境界の防御はRenderのプラットフォーム層（TLS終端・リバースプロキシ）が担う
+3. 上記2章の環境変数を設定する（`PUBLISH_CORS_ALLOWED_ORIGINS`には公開ビューアの本番オリジンを設定する）
+4. Alembicマイグレーションを実行する（`uv run alembic upgrade head`。Renderでは「Pre-Deploy Command」として設定するか、起動コマンドの前段で実行する）
+5. デプロイを実行し、ヘルスチェック確認（`GET /health`が200を返すこと）
+6. 公開ビューア（`publish_viewer/`）をビルドする：リポジトリ直下で`npm install`→`cd publish_viewer && npm run generate:api-types`（publish_serverの最新OpenAPIスキーマから型を再生成）→`VITE_API_BASE_URL=https://<publish_serverの本番オリジン> npm run build`（9章）
+7. `publish_viewer/dist/`を別の静的ホスティング（Render Static Site等）へデプロイし、9章の推奨セキュリティヘッダをホスティング側で設定する
+8. ドメイン・DNS設定（publish_serverと公開ビューアを同一登録可能ドメインの別サブドメインにする。10章参照。具体的なドメインは本書作成時点で未確定〈2026-12-01利用者確認〉、構築時に決定したドメインへ差し替えること）
 
 ## 8. 想定する利用規模
 
 個人利用規模（数名〜数十名程度）を想定。
 
-## 9. 公開ビューア（`publish_viewer/`）のビルド・配信（単位3）
+## 9. 公開ビューア（`publish_viewer/`）のビルド・配信（単位3・単位6）
 
 - 開発（ローカル）：npm workspaces（リポジトリ直下の`package.json`、CODING_RULES.md「置き場所ルール」）を使い、依存関係のインストールはリポジトリ直下で行う（`npm install`）。`cd publish_viewer && npm run dev`でViteの開発サーバを起動する（既定で自己署名証明書によるHTTPS、10章参照）。`/api`はpublish_server（既定で開発ポート8200、`uv run uvicorn app.main:app --reload --port 8200`で起動）へプロキシする。
+- **本番ビルド時の接続先設定（`VITE_API_BASE_URL`、単位6で追加）**：`publish_viewer/src/api/client.ts`のAPI接続先は既定で相対パス`/api/v1`（開発時のVite proxyが前提）。本章で案内する「publish_serverと別サブドメインで配信する」構成では、相対パスのままだと公開ビューア自身のオリジンへリクエストしてしまい到達できない（単位3時点の実装はこのギャップに気づかず、実機検証がいずれも開発環境〈Vite proxy経由〉で行われていたため表面化しなかった。単位6のデグレ確認で発覚し修正）。ビルド時に環境変数`VITE_API_BASE_URL`へpublish_serverの本番オリジン（例: `https://api.example.com`、末尾スラッシュ無し）を設定すること（Viteの環境変数はビルド時に埋め込まれる、公式の仕組み）：
+  ```
+  VITE_API_BASE_URL=https://api.example.com npm run build
+  ```
+  未設定時は相対パスのまま（ローカル開発、またはホスティング側でpublish_serverへのリバースプロキシを別途組む構成向け）。
 - 本番ビルド：`cd publish_viewer && npm run build`で`dist/`に静的ファイルを出力する（`npm run generate:api-types`でpublish_serverの最新OpenAPIスキーマから型を再生成してから実行すること）。
 - 配信：`dist/`配下を静的ホスティング（Render Static Site等）にそのままアップロードする。publish_viewer自体はAPIサーバを兼ねないため、サーバ側の実行環境（Python等）は不要。
-- `publish_server`側のCSP（`default-src 'none'`、`app/middleware/security_headers.py`）は変更していない。公開ビューアはpublish_serverとは別オリジンの静的サイトであり、publish_serverにHTML等を同梱しない前提のため、この制約は公開ビューアの配信方式に影響しない。
+- **セキュリティヘッダ・CSP（単位6で追加、xss-reviewerレビュー2026-12-01のMEDIUM対応）**：`publish_server`側のCSP（`default-src 'none'`、`app/middleware/security_headers.py`）は維持しているが、これはAPI専用のCSPであり、HTMLを配信する公開ビューア自身には適用されない。単位3時点ではこの点が未確定のまま残っていた（`app/middleware/security_headers.py`のdocstringで「単位3でビューア用の静的配信を追加する際は別途見直す」と明記されていたが、単位3〜5では対応されなかった）。公開ビューアのホスティング先で、以下のレスポンスヘッダを設定すること：
+  | ヘッダ | 推奨値 |
+  | --- | --- |
+  | `Content-Security-Policy` | `default-src 'self'; connect-src 'self' <publish_serverの本番オリジン>; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'` |
+  | `X-Content-Type-Options` | `nosniff` |
+  | `X-Frame-Options` | `DENY` |
+  | `Referrer-Policy` | `no-referrer` |
+
+  `connect-src`には上記`VITE_API_BASE_URL`で設定したオリジンと同じ値を指定する（相対パスのまま＝同一オリジン配信の場合は`'self'`のみで足りる）。
+  Renderの静的サイトは`_headers`ファイル（Netlify/Cloudflare Pages等が使う方式）をサポートしておらず、**Renderダッシュボード上でヘッダを設定する**（一次ソース：https://render.com/docs/static-site-headers 。「ヘッダパスはドメインを含まない相対パスで、サイトに紐づく全カスタムドメインに一致する。ワイルドカード〈`/*`等〉が使える」「ヘッダ名は大文字小文字を区別しない」との記載を確認済み。render.yamlでの設定方法は同ページに記載が無く、本書では未検証）。他のホスティング先を選ぶ場合は、同等のレスポンスヘッダ設定機能があることをそのサービスの公式ドキュメントで確認すること（CLAUDE.md情報源信頼性ルール）。
+  現時点ではReactの自動エスケープのみに依存する一層防御だった（公開ビューアは生HTML挿入系APIを使用しないことをxss-reviewerレビューで確認済み）ため、CSP等の追加はライブラリの将来の脆弱性等に備えた多層防御として重要。
 
 ## 10. 公開ビューアのCookie前提（SameSite、単位3）
 
@@ -104,3 +123,20 @@ publish_serverのセッションCookie（`publish_session`）は`HttpOnly`・`Se
 - `Secure`属性があるため、公開ビューアの配信・publish_serverへの通信はいずれもHTTPS必須（ローカル開発時はViteの自己署名証明書〈`publish_viewer/vite.config.ts`の`@vitejs/plugin-basic-ssl`〉で代替する。初回アクセス時にブラウザの警告を承認する必要がある）。
 - **登録可能ドメイン配下に信頼できないサブドメインを追加しないこと**。`SameSite=Strict`の判定は「サイトが同じか」のみで行われるため、同じルートドメイン配下の別サブドメインであれば（`PUBLISH_CORS_ALLOWED_ORIGINS`の許可外であっても）ブラウザは自動的にCookieを付与する。CORSの許可オリジン一覧はJS経由の応答読み取りを防ぐ層であり、Cookie送信自体を防ぐものではない。
 - 公開ビューア自体にXSS脆弱性があれば、HttpOnly属性はCookie窃取を防ぐが、ページ上で動くスクリプトはアンビエントなCookie経由で認証済みGETリクエストを行えてしまう（CSRFトークンもReactのstate、すなわち同じJS実行コンテキスト内にあるため同時に読み取られる）。公開ビューアの表示部分（単語帳カード・クイズの問題文・解説等のユーザー入力由来データ）で、CLAUDE.mdが禁止する生HTML挿入系APIを一切使わないことが、この構成における最後の防御線になる（`xss-reviewer`による多層防御）。
+
+## 11. 運用（アカウント削除・公開停止、単位6で新設）
+
+MVPでは**アカウント削除の自己サービスAPIを実装していない**（`publish_server/app/api/`配下に該当エンドポイントは無い。本書作成時点での確認済み事項）。削除したい利用者からの申し出があった場合、サーバ運用者（本書の読者）が以下の手順でDB側を直接操作する必要がある。
+
+### 11.1 アカウント削除（サーバ運用者による手動操作）
+
+1. 利用者から申し出のあったユーザー名（`publish_account.username`）を確認する。
+2. `publish_account`テーブルの該当行を削除する（`DELETE FROM publish_account WHERE username = '<username>';`）。
+3. 関連テーブル（`publish_api_token`・`publish_session`・`published_gantt_snapshot`・`published_vocab_deck`・`published_quiz_question`・`quiz_answer_record`・`share_link`）は、すべて`account_id`に`ON DELETE CASCADE`が設定されているため（`publish_server/app/models/*.py`各テーブルの外部キー定義）、上記2の削除だけで自動的に連動削除される。個別のDELETE文を追加で実行する必要は無い。
+4. 削除は取り消せない（バックアップ以外に復元手段は無い）。実行前に、本当に対象アカウントかをユーザー名で再確認すること。
+
+利用者側のローカルアプリの「切断」ボタン（`backend/app/services/publish_local_service.py`の`disconnect`）は、**ローカルのAPIトークン・接続状態を消すのみ**で、サーバ側のアカウント・トークン・データには一切触れない（`disconnect`のdocstring参照：パスワードを保存しないため再ログイン無しにサーバ側トークンを失効させられない設計上の制約）。利用者が「サーバ側のデータも消したい」場合は、ローカルの各公開対象で明示的に「公開停止」する（11.2参照）か、アカウント自体の削除をサーバ運用者へ依頼する必要がある。この制約は利用者向けヘルプ・問い合わせ対応時に説明できるようにしておくこと。
+
+### 11.2 公開停止（利用者の自己サービス操作、参考）
+
+公開対象（ガント・単語帳）単位の「公開停止」はローカルアプリから利用者自身が行える（`DELETE /api/v1/publish/{type}/{local_id}`相当のローカルAPI→publish_serverの`publish_target`削除系API）。目標の削除・完了・中断（アーカイブは対象外）に連動して自動的にも実行される（D-27）。サーバ運用者側での対応は不要。到達失敗時（サーバ停止中等）は孤立データが残りうるが、再接続後に利用者が選び直せば解消する（単位4、専用の再試行キューは実装していない）。

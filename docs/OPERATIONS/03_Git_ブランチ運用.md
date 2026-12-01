@@ -40,6 +40,8 @@ main
 
 **テスト時の同期実行**: `GIT_AUTOMATION_SYNC=1` を設定すると、Bをその場で（起動の完了を待たせて）実行する。結果を検証する必要があるテスト（`backend/tests/test_session_start_git_hook.py`）はこれを既定で使う。
 
+**新規トップレベルディレクトリ（Web公開機能、単位1〜6）との関係**: `publish_server/`・`publish_viewer/`・`packages/`（npm workspaces）は、`backend/`・`frontend/`と同じ単一リポジトリ内の新規サブシステムであり、別のブランチ運用・別のリリースサイクルは設けていない。上記の日次ブランチフロー（1日1ブランチ、Stop Hookによる自動コミット・PR作成）はリポジトリ全体に対して1つだけ動作し、どのディレクトリへの変更であっても区別しない。デプロイ単位（publish_server・publish_viewerはRender等へ個別デプロイ、backendはPyInstaller配布）が異なることと、Gitのブランチ運用が共通であることは矛盾しない（配置ルールの詳細は`CODING_RULES.md`参照）。
+
 ### 3.2 PR 運用
 
 | アクション | 実行者 | タイミング |

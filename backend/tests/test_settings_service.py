@@ -5,7 +5,7 @@ import pytest
 from app.constants.app_setting_keys import AI_HOST
 from app.constants.enums import AiPurpose
 from app.models.setting import AppSetting, PromptTemplate
-from app.services import settings_service
+from app.services import publish_url_validation, settings_service
 from app.services.exceptions import AppSettingNotFoundError, NotFoundError, ValidationError
 
 
@@ -457,9 +457,9 @@ def test_update_app_settings_publish_connection_updates_only_server_url(seeded_s
     書き込めない（スキーマに同名フィールドが無い）。`server_url`のみが更新対象。
     """
     updated = settings_service.update_app_settings(
-        seeded_session, publish_connection={"server_url": "https://publish.example.test"}
+        seeded_session, publish_connection={"server_url": "https://8.8.8.8"}
     )
-    assert updated.publish_connection.server_url == "https://publish.example.test"
+    assert updated.publish_connection.server_url == "https://8.8.8.8"
     assert updated.publish_connection.username == ""
     assert updated.publish_connection.connected is False
 
@@ -470,3 +470,30 @@ def test_update_app_settings_publish_connection_without_server_url_is_noop(seede
     settings_service.update_app_settings(seeded_session, publish_connection={"server_url": None})
     after = settings_service.get_app_settings(seeded_session).publish_connection.server_url
     assert after == before
+
+
+def test_update_app_settings_publish_connection_rejects_internal_server_url(seeded_session):
+    """`PATCH /settings`経由の単独更新も`connect_with_new_account`等と同じSSRF検証を通る
+    こと（単位6、injection-reviewerレビュー2026-12-01、CRITICAL：単位4時点ではこの経路に
+    検証が無く、`server_url`だけを単独更新すれば内部アドレスへの接続設定を完全にバイパス
+    できた）。"""
+    with pytest.raises(ValidationError):
+        settings_service.update_app_settings(
+            seeded_session, publish_connection={"server_url": "http://169.254.169.254"}
+        )
+
+
+def test_update_app_settings_publish_connection_resolves_hostname_before_saving(
+    seeded_session, monkeypatch
+):
+    """ホスト名がIPリテラルでない場合もDNS解決した先で内部アドレス判定すること
+    （`publish_url_validation`、`test_publish_local_service.py`の同趣旨テストと対称）。"""
+    monkeypatch.setattr(
+        publish_url_validation.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("127.0.0.1", 0))],
+    )
+    with pytest.raises(ValidationError):
+        settings_service.update_app_settings(
+            seeded_session, publish_connection={"server_url": "http://attacker-controlled.example"}
+        )
