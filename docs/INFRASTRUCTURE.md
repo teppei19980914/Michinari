@@ -77,13 +77,14 @@ Supabase側の定期バックアップ機能を利用する想定（保持期間
 
 ## 7. デプロイ手順（単位6で最終化）
 
-1. Supabaseでプロジェクトを作成し、接続文字列（`postgresql+psycopg://...`形式、`PUBLISH_DATABASE_URL`に設定する値）を取得する
-2. Renderで新規Web Serviceを作成し、`publish_server/`をルートディレクトリに指定する（Python Native Environment、Dockerfile不要。D-15は「Dockerfileなしで進める」で確定済み、2026-12-01利用者確認）
-   - ビルドコマンド：`uv sync --no-dev`（開発用パッケージ〈pytest等〉を除いて同期する）
+1. Supabaseでプロジェクトを作成し、接続文字列を取得する。Supabaseが示す接続文字列は`postgresql://...`形式だが、publish_serverはpsycopg（v3）を使うため、スキームを`postgresql+psycopg://...`へ書き換えた値を`PUBLISH_DATABASE_URL`に設定する（`publish_server/pyproject.toml`のコメント、SQLAlchemy公式ドキュメント参照）
+2. Renderで新規Web Serviceを作成し、`publish_server/`をルートディレクトリ（Root Directory）に指定する（Python Native Environment、Dockerfile不要。D-15は「Dockerfileなしで進める」で確定済み、2026-12-01利用者確認）
+   - ビルドコマンド：`uv sync --no-dev && uv run alembic upgrade head`（マイグレーションもここに含める。理由は下記4参照）
    - 起動コマンド：`uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT`
      Renderは全Web Serviceに対し、割り当てられたポート（環境変数`PORT`、既定値10000）で`0.0.0.0`へバインドすることを要求する（一次ソース：https://render.com/docs/web-services ）。これはデスクトップアプリ`backend/`のBIND_HOST（単位6でループバック限定に変更、`app/constants/desktop.py`参照）とは正反対の要件だが、矛盾ではない。`backend/`は単一利用者のローカル端末で動く無認証APIであり外部到達を遮断する必要があるのに対し、publish_serverはインターネット経由の複数利用者アクセスを前提とした認証付きサービスで、外部からの到達そのものが要件であり、ネットワーク境界の防御はRenderのプラットフォーム層（TLS終端・リバースプロキシ）が担う
+     `uv`自体のインストールは不要：Renderはサービスのルートディレクトリに`uv.lock`があれば`uv`を自動的に使えるようにする（一次ソース：https://render.com/docs/uv-version 「Render automatically adds uv to your Python service's runtime if your project's root directory includes a `uv.lock` file.」）。ビルドコマンドの公式サンプルは`uv sync`（https://render.com/docs/deploys ）であり、`--no-dev`はuv公式のフラグ（開発用パッケージを除く）
 3. 上記2章の環境変数を設定する（`PUBLISH_CORS_ALLOWED_ORIGINS`には公開ビューアの本番オリジンを設定する）
-4. Alembicマイグレーションを実行する（`uv run alembic upgrade head`。Renderでは「Pre-Deploy Command」として設定するか、起動コマンドの前段で実行する）
+4. **Alembicマイグレーションの実行場所について**：Renderの「Pre-Deploy Command」機能（ビルド後・デプロイ反映前に実行、DBマイグレーション用途として案内されている）は**有料プランのみ対応**（一次ソース：Render公式ブログ・コミュニティ記載。無料プランはビルドコマンドに含める運用が必要）。どちらのプランでも動く構成として、本書は上記2のビルドコマンドにマイグレーションを含める方式を採る（`alembic upgrade head`は未適用のリビジョンが無ければ何もしないため、デプロイごとに実行しても安全）。有料プランでPre-Deploy Commandを使う場合はビルドコマンドから`&& uv run alembic upgrade head`を外し、Pre-Deploy Commandへ`uv run alembic upgrade head`を設定する
 5. デプロイを実行し、ヘルスチェック確認（`GET /health`が200を返すこと）
 6. 公開ビューア（`publish_viewer/`）をビルドする：リポジトリ直下で`npm install`→`cd publish_viewer && npm run generate:api-types`（publish_serverの最新OpenAPIスキーマから型を再生成）→`VITE_API_BASE_URL=https://<publish_serverの本番オリジン> npm run build`（9章）
 7. `publish_viewer/dist/`を別の静的ホスティング（Render Static Site等）へデプロイし、9章の推奨セキュリティヘッダをホスティング側で設定する
