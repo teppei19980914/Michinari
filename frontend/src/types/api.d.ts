@@ -876,7 +876,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/quiz/today": {
+    "/api/v1/goals/{goal_id}/quiz/today": {
         parameters: {
             query?: never;
             header?: never;
@@ -885,9 +885,12 @@ export interface paths {
         };
         /**
          * Get Today Quiz
-         * @description 今日出題すべきクイズ（間隔が来たもの、1日の上限まで）を返す。
+         * @description 指定した目標について今日出題すべきクイズ（間隔が来たもの、1日の上限まで）を返す。
+         *
+         *     今日の復習は資格試験目標に限る（仕様変更2026-12-03）。読書・仕事の目標IDを指定した
+         *     場合は、出題対象が無いため空配列を返す（`quiz_service._ELIGIBLE_CATEGORIES`）。
          */
-        get: operations["get_today_quiz_api_v1_quiz_today_get"];
+        get: operations["get_today_quiz_api_v1_goals__goal_id__quiz_today_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3439,8 +3442,8 @@ export interface components {
             show_reminder_onboarding_prompt: boolean;
             /** Show Reminder Autostart Banner */
             show_reminder_autostart_banner: boolean;
-            /** Today Quiz Count */
-            today_quiz_count: number;
+            /** Today Quiz Counts */
+            today_quiz_counts: components["schemas"]["GoalQuizCountRead"][];
             on_this_day: components["schemas"]["OnThisDayRead"] | null;
         };
         /** DayBoundaryHourRead */
@@ -3996,6 +3999,18 @@ export interface components {
          * @enum {string}
          */
         GoalOperation: "ACTIVATE" | "PAUSE" | "RESUME" | "ABANDON" | "COMPLETE" | "RECORD" | "ARCHIVE" | "DELETE" | "UNARCHIVE";
+        /**
+         * GoalQuizCountRead
+         * @description 今日の復習クイズの件数（目標別、開発Todo_復習クイズ_v1.0。仕様変更2026-12-03で
+         *     目標非依存の単一値から目標別の配列へ変更。今日の復習は資格試験目標に限るため、
+         *     資格試験以外の目標IDはここに含まれない）。
+         */
+        GoalQuizCountRead: {
+            /** Goal Id */
+            goal_id: number;
+            /** Count */
+            count: number;
+        };
         /** GoalRead */
         GoalRead: {
             /** Id */
@@ -5322,6 +5337,8 @@ export interface components {
             entries: components["schemas"]["RecapThemeEntryRead"][];
             /** Quiz Question Count */
             quiz_question_count: number;
+            /** Can Generate Quiz */
+            can_generate_quiz: boolean;
         };
         /** RecapThemeEntryRead */
         RecapThemeEntryRead: {
@@ -8710,11 +8727,13 @@ export interface operations {
             };
         };
     };
-    get_today_quiz_api_v1_quiz_today_get: {
+    get_today_quiz_api_v1_goals__goal_id__quiz_today_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                goal_id: number;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -8726,6 +8745,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuizQuestionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

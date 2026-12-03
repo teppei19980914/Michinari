@@ -107,6 +107,16 @@ class WeeklyDigestRead(BaseModel):
     total_minutes: int | None
 
 
+class GoalQuizCountRead(BaseModel):
+    """今日の復習クイズの件数（目標別、開発Todo_復習クイズ_v1.0。仕様変更2026-12-03で
+    目標非依存の単一値から目標別の配列へ変更。今日の復習は資格試験目標に限るため、
+    資格試験以外の目標IDはここに含まれない）。
+    """
+
+    goal_id: int
+    count: int
+
+
 class OnThisDayRead(BaseModel):
     """1年前の今日（開発Todo_1年前の今日_v1.0）。アプリ全体の値（goal_idに依存しない、
     目標タブの切り替えに影響されない）として1件のみ返す。month_agoから「どのくらい前か」の
@@ -149,7 +159,8 @@ class DashboardRead(BaseModel):
     weekly_digests: list[WeeklyDigestRead]
     show_reminder_onboarding_prompt: bool
     show_reminder_autostart_banner: bool
-    #: 今日の復習クイズの件数（1日の上限まで、開発Todo_復習クイズ_v1.0）。
-    today_quiz_count: int
+    #: 今日の復習クイズの件数（1日の上限まで、目標別。資格試験目標のみ、
+    #: 開発Todo_復習クイズ_v1.0、仕様変更2026-12-03）。
+    today_quiz_counts: list[GoalQuizCountRead]
     #: 1年前の今日（開発Todo_1年前の今日_v1.0）。表示しない日・候補が無い日はNone。
     on_this_day: OnThisDayRead | None

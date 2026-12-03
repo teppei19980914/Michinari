@@ -5,9 +5,10 @@ export type QuizQuestion = components['schemas']['QuizQuestionRead']
 export type QuizAnswerResult = components['schemas']['QuizAnswerResultRead']
 export type QuizGenerateResult = components['schemas']['QuizGenerateResultRead']
 
-/** 今日出題すべき復習クイズ（間隔が来たもの、1日の上限まで）。 */
-export function getTodayQuiz(): Promise<QuizQuestion[]> {
-  return apiClient.get<QuizQuestion[]>('/quiz/today')
+/** 今日出題すべき復習クイズ（間隔が来たもの、1日の上限まで）。今日の復習は資格試験目標に
+ * 限り、選択中の目標の問題のみを返す（仕様変更2026-12-03）。 */
+export function getTodayQuiz(goalId: number): Promise<QuizQuestion[]> {
+  return apiClient.get<QuizQuestion[]>(`/goals/${goalId}/quiz/today`)
 }
 
 /** 選択した選択肢で解答を送信し、正誤・解説・出典・次回出題予定日を返す。 */

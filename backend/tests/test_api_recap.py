@@ -278,6 +278,28 @@ def test_detail_includes_quiz_question_count(seeded_session, client):
     assert response.json()["quiz_question_count"] == 0
 
 
+def test_detail_can_generate_quiz_is_true_for_exam_goal(seeded_session, client):
+    goal = make_exam_goal(seeded_session)
+    theme = _seed_theme(seeded_session, goal, "メール関連", "本文", [dt.date(2026, 3, 9)])
+
+    response = client.get(f"/api/v1/recap-themes/{theme.id}")
+
+    assert response.json()["can_generate_quiz"] is True
+
+
+def test_detail_can_generate_quiz_is_false_for_reading_goal(seeded_session, client):
+    """今日の復習は資格試験目標に限るため、読書目標ではクイズ作成UIを出さない
+    （仕様変更2026-12-03）。"""
+    from tests.reading_helpers import make_reading_goal
+
+    goal = make_reading_goal(seeded_session)
+    theme = _seed_theme(seeded_session, goal, "テーマ", "本文", [dt.date(2026, 3, 9)])
+
+    response = client.get(f"/api/v1/recap-themes/{theme.id}")
+
+    assert response.json()["can_generate_quiz"] is False
+
+
 def test_rename_deletes_existing_quiz_questions(seeded_session, client):
     goal = make_exam_goal(seeded_session)
     theme = _seed_theme(seeded_session, goal, "メール", "本文", [dt.date(2026, 3, 9)])

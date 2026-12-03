@@ -38,6 +38,7 @@ from app.services.exceptions import (
     ScheduleRevisionConflictError,
     ScheduleRevisionPromptTooLongError,
     ScheduleRevisionProposalNotPendingError,
+    ThemeQuizGoalCategoryError,
     ValidationError,
     VocabDeckCardLimitExceededError,
     VocabDeckGoalCategoryError,
@@ -106,6 +107,7 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     NotFoundError: (status.HTTP_404_NOT_FOUND, "NOT_FOUND"),
     AppSettingNotFoundError: (status.HTTP_500_INTERNAL_SERVER_ERROR, "INTERNAL_ERROR"),
     VocabDeckGoalCategoryError: (status.HTTP_400_BAD_REQUEST, "VOCAB_DECK_GOAL_CATEGORY"),
+    ThemeQuizGoalCategoryError: (status.HTTP_400_BAD_REQUEST, "THEME_QUIZ_GOAL_CATEGORY"),
     VocabImportTooManyRowsError: (status.HTTP_400_BAD_REQUEST, "VOCAB_IMPORT_TOO_MANY_ROWS"),
     VocabDeckCardLimitExceededError: (
         status.HTTP_400_BAD_REQUEST,

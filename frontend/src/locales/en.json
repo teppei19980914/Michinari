@@ -1972,6 +1972,7 @@
     "RECAP_PROMPT_TOO_LONG": "Too many reports to process, so the recap could not be created",
     "DAILY_FEEDBACK_PROMPT_TOO_LONG": "Today's input exceeds the character limit and could not be sent. Please shorten it and try again",
     "VOCAB_DECK_GOAL_CATEGORY": "Vocabulary decks can only be created for exam goals",
+    "THEME_QUIZ_GOAL_CATEGORY": "Review quizzes can only be created for exam goals",
     "VOCAB_IMPORT_TOO_MANY_ROWS": "The number of rows exceeds the import limit. Please reduce the number of rows and try again",
     "VOCAB_DECK_CARD_LIMIT_EXCEEDED": "This deck has reached its card limit",
     "NOT_FOUND": "The requested data could not be found. Please reload the page and try again",

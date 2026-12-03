@@ -253,6 +253,18 @@ class VocabDeckGoalCategoryError(DomainError):
         super().__init__(f"Goal(id={goal_id}) is not an exam goal; vocab decks require EXAM")
 
 
+class ThemeQuizGoalCategoryError(DomainError):
+    """資格試験以外（読書・仕事）の目標のテーマについて復習クイズを生成しようとした場合。
+
+    今日の復習は資格試験目標に限る（仕様変更2026-12-03、`quiz_service._ELIGIBLE_CATEGORIES`）
+    ため、他カテゴリで生成しても出題先が無く無駄なAI呼び出し・孤立データになる。
+    """
+
+    def __init__(self, goal_id: int) -> None:
+        self.goal_id = goal_id
+        super().__init__(f"Goal(id={goal_id}) is not an exam goal; theme quizzes require EXAM")
+
+
 class VocabImportTooManyRowsError(DomainError):
     """単語帳の一括登録（貼り付け）で、取り込み対象の行数が`vocab.import_max_rows`を超えた場合。
 

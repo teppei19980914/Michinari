@@ -32,6 +32,7 @@ function makeDetail(overrides: Partial<Record<string, unknown>> = {}) {
     updated_at: '2026-03-10T00:00:00',
     entries: [{ source_kind: 'DIARY', record_date: '2026-03-09', text: 'SMTPの役割' }],
     quiz_question_count: 0,
+    can_generate_quiz: true,
     ...overrides,
   }
 }
@@ -178,5 +179,16 @@ describe('RecapThemeDetailPage', () => {
     await user.click(button)
     await waitFor(() => expect(generateThemeQuiz).toHaveBeenCalledWith(1))
     expect(await screen.findByText('生成失敗')).toBeDefined()
+  })
+
+  it('今日の復習は資格試験目標に限るため、読書目標のテーマではクイズ作成ボタンを出さない（仕様変更2026-12-03）', async () => {
+    getRecapTheme.mockResolvedValue(makeDetail({ can_generate_quiz: false }))
+    renderPage()
+
+    await screen.findByRole('heading', { name: 'メール関連' })
+    expect(screen.queryByRole('button', { name: t('recapTheme.quizGenerateButton') })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: t('recapTheme.quizRegenerateButton') }),
+    ).toBeNull()
   })
 })

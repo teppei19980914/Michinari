@@ -31,7 +31,7 @@ from app.constants.enums import (
 from app.models.goal import Goal
 from app.models.record import DailyGoalDiary, DailyRecord
 from app.models.vocab import VocabCard, VocabDeck, VocabTermSuggestion
-from app.services import setting_reader, theme_ai_dispatch, vocab_service
+from app.services import exam_chat_text_service, setting_reader, theme_ai_dispatch, vocab_service
 from app.services.exceptions import NotFoundError
 
 #: 日記の文の区切り（。！？・改行）。単純な文字クラスのみで正規表現の連鎖は行わない
@@ -148,10 +148,17 @@ def generate_suggestions(
     if existing:
         return [s for s in existing if s.status == VocabTermSuggestionStatus.PENDING]
 
-    diary_text = _get_diary_learned(session, goal.id, record_date)
-    if not diary_text or not diary_text.strip():
+    diary_text = _get_diary_learned(session, goal.id, record_date) or ""
+    chat_text = exam_chat_text_service.collect_user_chat_texts(
+        session, goal.id, record_date, record_date
+    ).get(record_date, "")
+    # 日次報告チャットでの発言も材料に含める（仕様変更2026-12-03）。日記が空でもチャットが
+    # あれば提案対象とする（判断3の横展開、recap_service._synthesize_chat_only_diary_rows
+    # と同じ「日記またはチャット」の考え方）。
+    material_text = f"{diary_text}\n{chat_text}".strip() if chat_text else diary_text
+    if not material_text.strip():
         return []
-    if question_safety.contains_forbidden_term(session, diary_text):
+    if question_safety.contains_forbidden_term(session, material_text):
         return []
 
     max_terms = setting_reader.get_int(session, VOCAB_SUGGEST_MAX_PER_RECORD)
@@ -163,7 +170,10 @@ def generate_suggestions(
         AiPurpose.VOCAB_TERM_EXTRACT,
         ConversationScope.VOCAB_TERM_EXTRACT,
         {
-            "diary_text": diary_text.translate(question_safety.DELIMITER_REPLACEMENTS),
+            # プロンプト本文の変数名は既存の`{{diary_text}}`のまま変更しない（seedは
+            # 不足時のみ投入のため、既存インストールの本文プレースホルダーと一致させる
+            # 必要がある）。値には日次報告チャットでの発言も連結済み（仕様変更2026-12-03）。
+            "diary_text": material_text.translate(question_safety.DELIMITER_REPLACEMENTS),
             "max_terms": str(max_terms),
             "nonce": nonce,
         },
@@ -174,7 +184,7 @@ def generate_suggestions(
     excluded_vocab_keys = _excluded_vocab_match_keys(session, goal.id)
     candidates = _extract_candidates(
         response=response,
-        sentences=_split_sentences(diary_text),
+        sentences=_split_sentences(material_text),
         term_max_chars=term_max_chars,
         max_terms=max_terms,
         excluded_vocab_keys=excluded_vocab_keys,

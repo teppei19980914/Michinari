@@ -38,7 +38,7 @@ def test_get_today_quiz_returns_due_questions_with_theme_name(seeded_session, cl
     theme = seed_theme(seeded_session, goal, "メール関連", "本文", [dt.date(2026, 3, 9)])
     _make_question(seeded_session, theme)
 
-    response = client.get("/api/v1/quiz/today")
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
 
     assert response.status_code == 200, response.text
     body = response.json()
@@ -76,7 +76,7 @@ def test_get_today_quiz_returns_vocab_sourced_question_with_deck_info(seeded_ses
     card = make_card(seeded_session, deck, term="SMTP", meaning="メール送信の仕組み")
     _make_vocab_question(seeded_session, card)
 
-    response = client.get("/api/v1/quiz/today")
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
 
     assert response.status_code == 200, response.text
     body = response.json()
@@ -98,7 +98,7 @@ def test_get_today_quiz_mixes_theme_and_vocab_sources_with_distinct_source_field
     card = make_card(seeded_session, deck, term="SMTP", meaning="メール送信の仕組み")
     _make_vocab_question(seeded_session, card)
 
-    response = client.get("/api/v1/quiz/today")
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
 
     assert response.status_code == 200
     sources = sorted(item["source"] for item in response.json())
@@ -126,7 +126,46 @@ def test_get_today_quiz_excludes_not_yet_due_questions(seeded_session, client):
     theme = seed_theme(seeded_session, goal, "メール関連", "本文", [dt.date(2026, 3, 9)])
     _make_question(seeded_session, theme, next_due_date=TODAY + dt.timedelta(days=5))
 
-    response = client.get("/api/v1/quiz/today")
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_get_today_quiz_unknown_goal_returns_404(client):
+    response = client.get("/api/v1/goals/999999/quiz/today")
+    assert response.status_code == 404
+
+
+def test_get_today_quiz_excludes_other_goals(seeded_session, client):
+    """選択中の目標以外のクイズは返さない（仕様変更2026-12-03、目標の絞り込み）。"""
+    goal = make_exam_goal(seeded_session, name="目標A")
+    other_goal = make_exam_goal(seeded_session, name="目標B")
+    theme = seed_theme(seeded_session, goal, "メール関連", "本文", [dt.date(2026, 3, 9)])
+    other_theme = seed_theme(
+        seeded_session, other_goal, "別テーマ", "本文", [dt.date(2026, 3, 10)]
+    )
+    _make_question(seeded_session, theme)
+    _make_question(seeded_session, other_theme)
+
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["theme_name"] == "メール関連"
+
+
+def test_get_today_quiz_excludes_reading_goal(seeded_session, client):
+    """今日の復習は資格試験目標に限る（仕様変更2026-12-03）。読書目標のIDを指定した場合は
+    テーマ由来の問題があっても空配列を返す。"""
+    from tests.reading_helpers import make_reading_goal
+
+    goal = make_reading_goal(seeded_session)
+    theme = seed_theme(seeded_session, goal, "テーマ", "本文", [dt.date(2026, 3, 9)])
+    _make_question(seeded_session, theme)
+
+    response = client.get(f"/api/v1/goals/{goal.id}/quiz/today")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -195,3 +234,17 @@ def test_generate_theme_quiz_creates_questions(seeded_session, client, monkeypat
 def test_generate_theme_quiz_unknown_theme_returns_404(client):
     response = client.post("/api/v1/themes/999999/quiz/generate")
     assert response.status_code == 404
+
+
+def test_generate_theme_quiz_rejects_reading_goal(seeded_session, client):
+    """今日の復習は資格試験目標に限るため、読書目標のテーマでは生成を拒否する
+    （仕様変更2026-12-03、出題先の無いクイズを作らないため）。"""
+    from tests.reading_helpers import make_reading_goal
+
+    goal = make_reading_goal(seeded_session)
+    theme = seed_theme(seeded_session, goal, "テーマ", "本文", [dt.date(2026, 3, 9)])
+
+    response = client.post(f"/api/v1/themes/{theme.id}/quiz/generate")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "THEME_QUIZ_GOAL_CATEGORY"

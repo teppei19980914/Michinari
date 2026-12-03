@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { t } from '../locales/t'
 import { apiErrorMessage } from '../api/client'
+import { ROUTE_PATTERNS } from '../constants/routes'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { QuizPage } from './QuizPage'
 
@@ -12,6 +14,17 @@ vi.mock('../api/quiz', () => ({ getTodayQuiz, answerQuiz }))
 
 const getAiStatus = vi.hoisted(() => vi.fn())
 vi.mock('../api/ai', () => ({ getAiStatus }))
+
+const GOAL_ID = 7
+
+function renderQuizPage() {
+  return renderWithProviders(
+    <Routes>
+      <Route path={ROUTE_PATTERNS.quiz} element={<QuizPage />} />
+    </Routes>,
+    { initialEntries: [`/goals/${GOAL_ID}/quiz`] },
+  )
+}
 
 describe('QuizPage', () => {
   beforeEach(() => {
@@ -28,7 +41,7 @@ describe('QuizPage', () => {
       login_in_progress: false,
     })
     getTodayQuiz.mockResolvedValue([])
-    renderWithProviders(<QuizPage />)
+    renderQuizPage()
 
     expect(await screen.findByText(t('quiz.aiRequiredDescription'))).toBeDefined()
     expect(screen.queryByText(t('quiz.completedTitle'))).toBeNull()
@@ -36,7 +49,7 @@ describe('QuizPage', () => {
 
   it('shows the loading text while fetching', () => {
     getTodayQuiz.mockReturnValue(new Promise(() => {}))
-    renderWithProviders(<QuizPage />)
+    renderQuizPage()
 
     expect(screen.getByText(t('common.loading'))).toBeDefined()
   })
@@ -44,14 +57,14 @@ describe('QuizPage', () => {
   it('shows the error message when fetching fails', async () => {
     const error = new Error('取得失敗')
     getTodayQuiz.mockRejectedValue(error)
-    renderWithProviders(<QuizPage />)
+    renderQuizPage()
 
     expect(await screen.findByText(apiErrorMessage(error))).toBeDefined()
   })
 
   it('shows the completed message when there is nothing due today', async () => {
     getTodayQuiz.mockResolvedValue([])
-    renderWithProviders(<QuizPage />)
+    renderQuizPage()
 
     expect(await screen.findByText(t('quiz.completedTitle'))).toBeDefined()
   })
@@ -68,7 +81,7 @@ describe('QuizPage', () => {
       citation_date: '2026-03-09',
       next_due_date: '2026-03-12',
     })
-    renderWithProviders(<QuizPage />)
+    renderQuizPage()
 
     await user.click(await screen.findByRole('button', { name: 'A' }))
     await user.click(await screen.findByRole('button', { name: t('quiz.nextButton') }))

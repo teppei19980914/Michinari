@@ -18,6 +18,7 @@ import {
   makeDashboard,
   makeGoal,
   makeGoalCard,
+  makeGoalQuizCount,
   makeGoalStats,
   makeTodayQuotaEntry,
   makeWeeklyDigest,
@@ -319,15 +320,26 @@ describe('DashboardPage の記録リマインド到達性案内（開発Todo リ
 })
 
 describe('DashboardPage の今日の復習（開発Todo_復習クイズ_v1.0）', () => {
-  it('passes today_quiz_count through to the quiz section', async () => {
-    getDashboard.mockResolvedValue(makeDashboard({ today_quiz_count: 2 }))
+  it('passes the selected goal の today_quiz_counts through to the quiz section', async () => {
+    getDashboard.mockResolvedValue(makeDashboard({ today_quiz_counts: [makeGoalQuizCount({ count: 2 })] }))
     renderWithProviders(<DashboardPage />)
 
     expect(await screen.findByText(t('quiz.dashboardCount', { count: 2 }))).toBeDefined()
   })
 
   it('shows nothing when there is nothing due today', async () => {
-    getDashboard.mockResolvedValue(makeDashboard({ today_quiz_count: 0 }))
+    getDashboard.mockResolvedValue(makeDashboard({ today_quiz_counts: [] }))
+    renderWithProviders(<DashboardPage />)
+
+    await screen.findByText(t('dashboard.title'))
+    expect(screen.queryByText(t('quiz.dashboardTitle'))).toBeNull()
+  })
+
+  it('資格試験以外の目標を選択中は0件扱いになる（今日の復習は資格試験目標に限る、仕様変更2026-12-03）', async () => {
+    // today_quiz_countsには選択中の目標（GOAL_ID）のエントリが無い状態を模す。
+    getDashboard.mockResolvedValue(
+      makeDashboard({ today_quiz_counts: [makeGoalQuizCount({ goal_id: OTHER_GOAL_ID, count: 2 })] }),
+    )
     renderWithProviders(<DashboardPage />)
 
     await screen.findByText(t('dashboard.title'))

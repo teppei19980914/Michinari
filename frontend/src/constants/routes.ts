@@ -27,7 +27,9 @@ export const ROUTE_PATTERNS = {
   dailyReportProgress: '/records/:date/progress',
   dailyReportView: '/records/:date/view',
   recapTheme: '/recap-themes/:themeId',
-  quiz: '/quiz',
+  //: 今日の復習は資格試験目標に限り、選択中の目標のクイズのみを出題する
+  //: （仕様変更2026-12-03、目標の絞り込み）。
+  quiz: '/goals/:goalId/quiz',
   vocab: '/vocab',
   vocabDeck: '/vocab/:deckId',
   vocabQuiz: '/vocab/:deckId/quiz',
@@ -63,7 +65,7 @@ export const ROUTES = {
   dailyReportProgress: (date: string) => `/records/${date}/progress`,
   dailyReportView: (date: string) => `/records/${date}/view`,
   recapTheme: (themeId: number) => `/recap-themes/${themeId}`,
-  quiz: ROUTE_PATTERNS.quiz,
+  quiz: (goalId: number) => `/goals/${goalId}/quiz`,
   vocab: ROUTE_PATTERNS.vocab,
   vocabDeck: (deckId: number) => `/vocab/${deckId}`,
   vocabQuiz: (deckId: number) => `/vocab/${deckId}/quiz`,

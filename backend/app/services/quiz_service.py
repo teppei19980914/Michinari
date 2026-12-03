@@ -24,8 +24,10 @@ from app.models.vocab import VocabCard, VocabDeck
 from app.services import setting_reader, vocab_service
 from app.services.exceptions import NotFoundError
 
-#: 出題対象の目標種別（テーマ累積・仕様書6.1.3と同じ、仕事は対象外）。
-_ELIGIBLE_CATEGORIES = (GoalCategory.EXAM, GoalCategory.READING)
+#: テーマ由来の出題対象の目標種別（今日の復習は資格試験限定、仕様変更2026-12-03。
+#: 読書は対象外とした。単語帳由来は`vocab_service.ai_eligible_deck_conditions`で
+#: 別途EXAM限定済み）。
+_ELIGIBLE_CATEGORIES = (GoalCategory.EXAM,)
 
 
 def get_question(session: Session, question_id: int) -> QuizQuestion:
@@ -57,8 +59,8 @@ def list_vocab_sourced_questions_for_deck(session: Session, deck_id: int) -> lis
     )
 
 
-def _due_theme_questions(session: Session, today: dt.date) -> list[QuizQuestion]:
-    """テーマ由来の出題対象（ACTIVEな資格試験・読書の目標のみ）。"""
+def _due_theme_questions(session: Session, today: dt.date, goal_id: int) -> list[QuizQuestion]:
+    """テーマ由来の出題対象（指定した資格試験目標がACTIVEな場合のみ）。"""
     return list(
         session.scalars(
             select(QuizQuestion)
@@ -66,6 +68,7 @@ def _due_theme_questions(session: Session, today: dt.date) -> list[QuizQuestion]
             .join(Goal, Goal.id == RecapTheme.goal_id)
             .where(
                 QuizQuestion.next_due_date <= today,
+                Goal.id == goal_id,
                 Goal.status == GoalStatus.ACTIVE,
                 Goal.category.in_(_ELIGIBLE_CATEGORIES),
             )
@@ -73,8 +76,8 @@ def _due_theme_questions(session: Session, today: dt.date) -> list[QuizQuestion]
     )
 
 
-def _due_vocab_questions(session: Session, today: dt.date) -> list[QuizQuestion]:
-    """単語帳由来の出題対象（`use_in_ai=True`の単語帳、ACTIVEな資格試験の目標のみ、B-D13）。"""
+def _due_vocab_questions(session: Session, today: dt.date, goal_id: int) -> list[QuizQuestion]:
+    """単語帳由来の出題対象（指定した資格試験目標の`use_in_ai=True`の単語帳のみ、B-D13）。"""
     return list(
         session.scalars(
             select(QuizQuestion)
@@ -83,6 +86,7 @@ def _due_vocab_questions(session: Session, today: dt.date) -> list[QuizQuestion]
             .join(Goal, Goal.id == VocabDeck.goal_id)
             .where(
                 QuizQuestion.next_due_date <= today,
+                Goal.id == goal_id,
                 *vocab_service.ai_eligible_deck_conditions(),
             )
         ).all()
@@ -96,19 +100,20 @@ def _daily_order_key(today: dt.date, question_id: int) -> str:
     return hashlib.sha256(f"{today.isoformat()}:{question_id}".encode()).hexdigest()
 
 
-def get_due_questions(session: Session, today: dt.date) -> list[QuizQuestion]:
-    """今日出題すべきクイズ（テーマ由来・単語帳由来の両方）を、1日の上限
-    （`quiz.daily_limit`）まで返す。
+def get_due_questions(session: Session, today: dt.date, goal_id: int) -> list[QuizQuestion]:
+    """指定した目標について今日出題すべきクイズ（テーマ由来・単語帳由来の両方）を、
+    1日の上限（`quiz.daily_limit`）まで返す。
 
-    紐づく目標が進行中（ACTIVE）であること、テーマ由来は資格試験・読書
-    （`recap_generation_service.run_all`が参照する`list_active_exam_goals`／
-    `list_active_reading_goals`と同じ絞り込み、CLAUDE.md DRYの原則）、単語帳由来は
-    資格試験かつ`use_in_ai=True`の単語帳のもののみを対象とする（B-U1・B-U4）。
+    今日の復習は資格試験目標に限る（仕様変更2026-12-03。ダッシュボードで選択中の目標の
+    問題だけを出題する）。紐づく目標が進行中（ACTIVE）であること、単語帳由来は
+    `use_in_ai=True`の単語帳のもののみを対象とする（B-U1・B-U4）。
     出所を区別せず、日付とIDから作るハッシュ値の順に並べる（B-U2。同じ日のうちは開き直しても
     並びが変わらず、翌日には変わる）。
     """
     limit = setting_reader.get_int(session, QUIZ_DAILY_LIMIT)
-    due = _due_theme_questions(session, today) + _due_vocab_questions(session, today)
+    due = _due_theme_questions(session, today, goal_id) + _due_vocab_questions(
+        session, today, goal_id
+    )
     due.sort(key=lambda question: _daily_order_key(today, question.id))
     return due[:limit]
 

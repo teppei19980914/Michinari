@@ -1885,6 +1885,7 @@
     "RECAP_PROMPT_TOO_LONG": "報告が多すぎるため、振り返りを作成できませんでした",
     "DAILY_FEEDBACK_PROMPT_TOO_LONG": "本日の入力が上限文字数を超えているため、送信できませんでした。入力を短くしてから、もう一度お試しください",
     "VOCAB_DECK_GOAL_CATEGORY": "単語帳を作成できるのは資格試験の目標のみです",
+    "THEME_QUIZ_GOAL_CATEGORY": "復習クイズを作成できるのは資格試験の目標のみです",
     "VOCAB_IMPORT_TOO_MANY_ROWS": "一括登録できる行数の上限を超えています。行数を減らしてから、もう一度お試しください",
     "VOCAB_DECK_CARD_LIMIT_EXCEEDED": "この単語帳に登録できるカード数の上限を超えています",
     "NOT_FOUND": "対象のデータが見つかりませんでした。画面を再読み込みしてから、もう一度お試しください",

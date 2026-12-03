@@ -88,7 +88,7 @@ export const QUERY_KEYS = {
   analyticsMood: (goalId: number) => ['analytics', 'mood', goalId] as const,
   recapThemes: (goalId: number) => ['recapThemes', goalId] as const,
   recapTheme: (themeId: number) => ['recapTheme', themeId] as const,
-  todayQuiz: () => ['todayQuiz'] as const,
+  todayQuiz: (goalId: number) => ['todayQuiz', goalId] as const,
 
   // --- 単語帳（開発Todo_単語帳_v1.0 要件A。vocabCardsがvocabCardsFilteredの前方一致になる）---
   vocabDecks: (goalId: number) => ['vocab-decks', goalId] as const,

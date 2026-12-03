@@ -34,6 +34,9 @@ class RecapThemeDetailRead(BaseModel):
     entries: list[RecapThemeEntryRead]
     #: 復習クイズの生成済み件数（0＝未生成、開発Todo_復習クイズ_v1.0）。
     quiz_question_count: int
+    #: 今日の復習は資格試験目標に限るため、読書目標ではクイズの作成UIを表示しない
+    #: （仕様変更2026-12-03、`ThemeQuizGoalCategoryError`）。
+    can_generate_quiz: bool
 
 
 class RecapThemeRename(BaseModel):
