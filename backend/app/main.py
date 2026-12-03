@@ -62,6 +62,7 @@ from app.database import SessionLocal, checkpoint_and_dispose, engine
 from app.desktop import runner as desktop_runner
 from app.desktop.logging_setup import preserve_logging_state
 from app.init.seed_data import run_all
+from app.middleware.origin_guard import register_origin_guard_middleware
 from app.middleware.request_context import register_request_context_middleware
 from app.models.setting import AppSetting
 from app.services import (
@@ -237,6 +238,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(title="ミチナリ API", lifespan=lifespan)
     register_exception_handlers(app)
+    register_origin_guard_middleware(app)
     register_request_context_middleware(app)
 
     @app.get("/health")

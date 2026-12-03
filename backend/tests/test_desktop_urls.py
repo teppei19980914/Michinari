@@ -30,7 +30,7 @@ class TestAppUrl:
         assert browser.app_url(8100, "/calendar") == "http://127.0.0.1:8100/calendar"
 
     def test_always_targets_the_loopback_address(self):
-        """サーバは全インタフェースで待ち受けるが、開くのは常に自端末であること。"""
+        """開くURLは常にループバック（自端末）を指すこと（サーバの待ち受けもループバック限定）。"""
         assert LOCAL_HOST in browser.app_url(1234)
         assert "0.0.0.0" not in browser.app_url(1234)
 

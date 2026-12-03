@@ -7,6 +7,9 @@
 | v1.2 | 2026-11-29 | 単位3のソースコード実装を反映。単位1・2への小さな補強（`holidays_json`・`GET /auth/session`）、npm workspaces新設、`publish_viewer/`新規実装を記載。10章7節（単位5）を「実施する」で確定 |
 | v1.3 | 2026-11-29 | 単位4のソースコード実装を反映。D-19（APIトークン保管方式）をDPAPI直接呼び出し（新規依存ゼロ）で確定。セッション中に追加確定した拡張要件「ローカル解答実績のWeb同期」（D-08前提変更、単位1・2・3への補強としてpublish_server・publish_viewerも変更）を反映 |
 | v1.4 | 2026-11-30 | 単位5のソースコード実装を反映。`GET /publish/quiz/answers`をアカウント単位（デッキ単位にできない理由あり）で新設。本文に無かった2点をセッション中に決定：(1) 削除済み・差し替え済みの問題への回答は個別スキップ（全体は失敗させない）、(2) PCとWebで同じ問題に回答した場合の適用順は`answered_at`の時系列順に再計算する（割り込みがある場合は全履歴を再生）。フロントエンドに「Web回答を取り込む」ボタンを追加（本文に無かったがUIが必要なため実装） |
+| v1.5 | 2026-12-01 | 単位6（横断の最終確認・ドキュメント更新・3.0.0リリース準備）を実施。10章項目10（CRITICAL）を解消：`BIND_HOST`をループバック限定化＋Origin検証ミドルウェア新設（利用者指示「脆弱性は根本から解決」に基づく2段対策）。最終セキュリティレビューでCRITICAL1件・HIGH2件を追加発見し修正（`PATCH /settings`経由のSSRF検証バイパス、DNS解決によるSSRFバイパス、Originヘッダ不正形式での500エラー化）。10章項目3（Dockerfile不要で確定）・項目4（ドメイン未確定のままプレースホルダ記載で確定）を解消。影響範囲一覧と実差分の突き合わせ・横展開確認（対象外データの非混入・差分検知の網羅性）はいずれも問題なし。要件定義書・仕様書・設計書（データ構造編・ロジック・プロンプト編）・技術選定書・ヘルプ本文・README.md・OPERATIONS.md関連文書を更新（単位1〜5実装時には一度も更新されていなかったことが判明したため、本単位で遡及反映）。バージョンを3.0.0へ更新、`docs/release-notes/v3.0.0.md`を作成。詳細は7章単位6節参照 |
+| v1.7 | 2026-12-03 | 単位7（公開ビューアの同一オリジン配信化）を追加。実際のRenderデプロイ作業で、単位3の別オリジン構成（独自ドメイン必須）が無料ホスティングのPublic Suffix List登録ドメインでは機能しないことが判明（D-30）。利用者の「ドメイン取得はしない・コストを抑える・セキュリティ最優先」という条件に基づき、publish_server自身が公開ビューアを同一オリジンで配信する構成を既定とした。実機デプロイで判明したSupabase接続（IPv6→Session pooler）・RenderのBuild/Start Command設定の問題も反映 |
+| v1.6 | 2026-12-02 | セッション中断（レート制限）からの再開に伴う後続対応。dry/style/test-coverage/dependency-reviewerの再実行により、テスト品質上の指摘HIGH3件・MEDIUM2件を追加発見し修正：(1)`connect_with_existing_account`のSSRF拒否が未検証だった点、(2)DNS複数レコード時の`any()`判定が単一要素モックでしか検証されていなかった点、(3)IPv6ゾーンID手動split処理が実機検証の結果死んだコードだったため削除し`ipaddress`のネイティブ対応へ一本化、(4)`origin_guard`のPATCHメソッド個別テスト欠落、(5)DNS解決モックの呼び出し引数未検証。テストヘルパー`_mock_public_dns`の重複（dry-reviewer指摘）を`tests/publish_local_helpers.py`へ共通化。デグレ確認で本単位と無関係な既存の不具合（`test_api_schedule_revision.py`の日付リテラル依存、実際のカレンダー日付が進んだことで発覚）を発見したが、Web公開機能とは無関係のため修正せず記録のみ |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -78,6 +81,7 @@
 | D-27 | ~~目標の削除・アーカイブが公開済みデータに連動するかは要確認（既定は非連動＝利用者が明示的に「公開停止」する）~~ → **2026-11-29利用者確認済み：削除（物理削除）・完了（CLOSED_WITH_RESULT）・中断（CLOSED_WITHOUT_RESULT）の3つは連動して公開停止する。アーカイブ（論理削除）は連動しない。** 削除は履歴を残さない（ローカルの元データ自体が消え復元できないため、削除確認ダイアログで明示的に警告する）。完了・中断・手動停止の3経路は軽量な履行ログ（`publish_unpublish_history`）を残す（スナップショット本体は保存せず、再公開時は現在のローカルデータから作り直す） | 7章「未確定事項」参照。具体的な実装は単位4節参照 |
 | D-28 | 単語帳デッキ単体の削除（目標自体は削除しない、`DELETE /vocab-decks/{deck_id}`）でも、そのデッキに紐づくVOCAB公開対象を連動して公開停止する | `publish_target.local_id`（deck_id）にはFK制約を付けていない（GANTT/VOCABで参照先テーブルが異なるため）ため、目標の物理削除時のON DELETE CASCADEには乗らない。単位4実装レビュー時に発覚した設計漏れ（孤立した`publish_target`行が残り続ける不具合）への対応として追加した |
 | D-29 | ローカルの解答実績（単語帳由来の問題のみ、D-03と同じ対象）をpublish_serverへアップロードし、Web側の表示（正誤件数）に反映する機能を追加する（「同期」ボタン） | 2026-11-29利用者確認済み。D-08・10章7節の前提変更に伴う追加。`quiz_answer_record.local_question_id`・`published_quiz_question.local_question_id`は元から単位5のローカル取込用に用意されていたキーで、対称的にローカル→Web方向でも同じキーで実現できた（作り直し不要）。ローカルの`QuizAnswerLog`は選択した選択肢（`chosen_index`）を保存していないため、アップロード時に正解/不正解から再構成する（正解時は`correct_choice_index`、不正解時は`(correct_choice_index + 1) % 4`。Web側は正誤件数の集計表示にしか使わないため実害がない簡略化） |
+| D-30 | 公開ビューアは**既定でpublish_server自身が同一オリジンで配信する**（単位3時点の「別オリジンの静的サイトとして分離デプロイする」構成〈D-14〉は、独自ドメインを持つ利用者向けの代替構成として維持する） | 2026-12-02実際のデプロイ作業で判明・利用者確認済み。D-14の別オリジン構成は、publish_serverのセッションCookieが`SameSite=Strict`（D-18）であるため、両者が同一の登録可能ドメイン（eTLD+1）の別サブドメインである必要があった。しかし無料ホスティング（Render等）の既定ドメイン（`*.onrender.com`等）はPublic Suffix Listに登録されており、同じ親ドメイン配下でも別サイト扱いになるため、**独自ドメインを持たない利用者はログイン後の閲覧・回答が一切できなかった**（ログイン自体は成功するが、後続のCookie送信がSameSite=Strictによりブロックされ401になる）。利用者から「ドメイン取得はしない・コストは極力かけない・セキュリティは最優先」という条件が示されたため、同一オリジン配信（追加コスト・ドメイン不要）を既定の構成として単位7で追加した |
 
 ---
 
@@ -779,22 +783,131 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ### 単位6：横断の最終確認・ドキュメント更新・3.0.0リリース準備
 
-**概要**：横断の最終確認、ドキュメントの更新、3.0.0のリリース準備。
+**状況（2026-12-02 実装完了、main未マージ）**：下記のとおり実施済み。影響範囲一覧と実差分の突き合わせ・横展開確認（対象外データの非混入、差分検知の網羅性）はいずれも問題なし。最終セキュリティレビューで10章項目10（CRITICAL）の対策を実施し、レビュー過程で新たにCRITICAL1件・HIGH2件・MEDIUM1件のセキュリティ上の指摘と、HIGH3件・MEDIUM2件のテスト品質上の指摘を発見・修正した（詳細下記）。`backend`3125件（本単位と無関係な既知の不具合によるテスト1件を除く、下記参照）・`publish_server`165件・`frontend`2160件・`publish_viewer`79件・`packages/schedule-gantt-shared`30件、いずれもカバレッジ100%（例外処理除く）で全テスト合格。`ruff check`／`ruff format --check`／`tsc -b`／`oxlint`／`osv-scanner`（475パッケージ、検出ゼロ）も通過。要件定義書・仕様書・設計書（データ構造編・ロジック・プロンプト編）・技術選定書・ヘルプ本文は、単位1〜5実装時に一度も更新されていなかったことが本単位の確認で判明したため、本単位で遡及反映した。
+
+**影響範囲一覧と実差分の突き合わせ結果**：記載漏れ（Todo側の補記不足。実装自体は問題なし）が数件見つかった：`publish_server/app/constants/security.py`・`validation.py`・`app/middleware/security_headers.py`（単位1・2の変更ファイル一覧に個別記載が無かった）、`backend/app/models/__init__.py`・`frontend/src/App.tsx`（Publishモデル登録・ルート追加に伴う暗黙の変更）。実装漏れは検出されなかった。
+
+**最終セキュリティレビュー（auth/injection/xss/secret/dependency/dry/style/test-coverage-reviewer、2026-12-01〜12-02並列実行）の結果と対応**：
+
+| 指摘元 | 重大度 | 内容 | 対応 |
+| --- | --- | --- | --- |
+| auth-reviewer・injection-reviewer | CRITICAL | 10章項目10（ローカルAPIが`BIND_HOST="0.0.0.0"`かつ認証・CORS/Origin検証が無い） | 修正済み：`BIND_HOST`をループバック限定化＋`app/middleware/origin_guard.py`新設（詳細は10章項目10参照） |
+| injection-reviewer | CRITICAL | `PATCH /settings`経由の`server_url`単独更新がSSRF検証（`_validate_server_url`）を一切通らずバイパスできた | 修正済み：検証を`app/services/publish_url_validation.py`へ切り出し、`settings_service._update_publish_connection`・`publish_local_service.connect_with_new_account`等の両経路から呼ぶよう統合 |
+| injection-reviewer | HIGH | `_validate_server_url`がホスト名をDNS解決せず、`127.0.0.1.nip.io`等の内部アドレスへ解決する公開ドメイン名で検証を迂回できた。末尾ドット付きFQDN（`localhost.`）も迂回できた | 修正済み：`socket.getaddrinfo`で解決した全アドレスを検査するよう変更。ホスト名の正規化（`rstrip(".")`）も追加 |
+| injection-reviewer | MEDIUM | `origin_guard.py`が不正な形式のOriginヘッダ（閉じ括弧の無いIPv6ブラケット表記）で未捕捉の`ValueError`を送出し、意図した403ではなく500エラーになっていた | 修正済み：例外を捕捉し安全側（拒否）に倒すよう修正 |
+| auth-reviewer | HIGH（受容） | BIND_HOST・Origin検証の2段対策は、同一PC上の別Windowsユーザー・Originヘッダを送らない非ブラウザのローカルプロセスからの到達は防げない | **対応せず・記録**：単一利用者・単一端末前提（D-16等）の想定外とする。根本対応は既存の全ローカルAPIに影響するアプリ全体の設計変更のため本単位の範囲外。`docs/OPERATIONS/05_セキュリティインシデント対応.md`5.6に既知の残存リスクとして記録 |
+| xss-reviewer | MEDIUM | 公開ビューア（`publish_viewer/`）自身にCSPヘッダの推奨値がドキュメント化・設定されていなかった（publish_server側のCSPは維持されているが、HTMLを配信する公開ビューア自身には適用されない） | 修正済み：`docs/INFRASTRUCTURE.md`9章に推奨ヘッダ値とRenderダッシュボードでの設定方法（一次ソース確認済み）を追記 |
+| （デグレ確認で発覚、観点別レビューの対象外） | — | 公開ビューアを別サブドメインで配信する構成にすると、`publish_viewer/src/api/client.ts`のAPI接続先が相対パス`/api/v1`固定のため到達できない（単位3時点の実機検証がいずれも開発環境のVite proxy経由だったため表面化しなかった） | 修正済み：ビルド時環境変数`VITE_API_BASE_URL`で切替可能にした（`src/vite-env.d.ts`新設） |
+| （デグレ確認で発覚） | — | npm workspaces環境で`frontend`・`publish_viewer`の一部テストファイルが「Reactの実体が2つ読み込まれる」ことによる`useState`等の例外で失敗することがあった（`schedule-gantt-shared`をパッケージ名でimportする際のVite依存最適化の既知の挙動） | 修正済み：`frontend/vite.config.ts`・`publish_viewer/vite.config.ts`に`resolve.dedupe: ['react', 'react-dom']`を追加 |
+| test-coverage-reviewer | HIGH | `connect_with_existing_account`（`/connection/login`）のSSRF拒否が、サービス層・API層のどちらにも失敗系テストが0件だった | 修正済み：両層にパラメトライズ済みの拒否テストを追加 |
+| test-coverage-reviewer | HIGH | DNS複数レコード時の`any()`判定（1件でも内部アドレスなら拒否）が、常に単一要素を返すモックでしか検証されておらず、`resolved[0]`だけを見る退行を検知できなかった | 修正済み：複数アドレス（内部混在・全件公開の両方）を返すモックのテストを追加 |
+| test-coverage-reviewer | HIGH | `_is_internal_address`のIPv6ゾーンID手動split処理が、実機検証の結果、(1)`ipaddress`がPython 3.9以降ネイティブにゾーンID表記を解釈できるため不要、(2)実際の`socket.getaddrinfo`の戻り値にはゾーンIDが含まれないため到達不能、という二重の理由で死んだコードだった | 修正済み：手動split処理を削除し`ipaddress`のネイティブ対応に一本化。`is_reserved`項が他の判定条件に隠れて単独の決定要因として検証されていなかった点も、実機で確認した専用アドレスでテストを追加 |
+| test-coverage-reviewer | MEDIUM | `origin_guard.py`の`_UNSAFE_METHODS`4種のうちPATCHだけ個別テストが無かった | 修正済み：PATCHの拒否テストを追加 |
+| test-coverage-reviewer | MEDIUM | DNS解決モックが呼び出し引数（ホスト名）を検査しておらず、誤ったホスト名を渡すバグを検知できなかった | 修正済み：呼び出し引数を記録して検証するテストを追加 |
+| dry-reviewer | MEDIUM | `test_publish_local_service.py`・`test_api_publish.py`に完全に同一の`_mock_public_dns`ヘルパーが重複していた | 修正済み：既存の`tests/publish_local_helpers.py`（横断共有ヘルパーの既存の置き場所）へ`mock_public_dns`として切り出し、両ファイルから共用するよう統一 |
+| style-reviewer | LOW | `test_publish_local_service.py`のコメントが削除済みの`_validate_server_url`（旧private関数名）を参照していた | 修正済み：`publish_url_validation.validate_server_url`（移動後の名称）を参照するよう修正 |
+| dependency-reviewer | LOW（対応不要） | 内部ワークスペースパッケージ名`schedule-gantt-shared`が公開npmレジストリに未登録で、将来のdependency confusionの理論上のリスク | **対応せず・記録**：現状`npm ci`運用で実害なし。スコープ付き命名（`@michinari/...`）への変更は本単位の範囲外（新しい機能を追加しない方針、かつnpm workspaces全体の命名変更は影響範囲が広い）として見送る |
+| auth-reviewer（dependency-reviewer経由で再確認） | — | `keyring`のPyInstaller(onefile)互換性問題（D-19でDPAPI直接呼び出しを採用した根拠）が本レビュー時点でも未解決か | 確認済み：GitHub公式Issue（`jaraco/keyring#591`）が2026-12-02時点でも`open`のまま3年近く動きが無く、D-19の判断は継続して妥当 |
+| secret-reviewer / dry-reviewer（上記以外） / style-reviewer（上記以外） | — | 上記以外の指摘 | 問題なし、または軽微（LOW）の改善提案のみ（対応不要と判断） |
+
+**デグレ確認で発見した、本単位と無関係な既存の不具合（修正せず報告のみ）**：`backend/tests/test_api_schedule_revision.py::test_generate_endpoint_returns_null_proposal_when_auto_has_no_delay`が実際のカレンダー日付が2026-12-02になった時点で失敗するようになった（`_TODAY_ISO = "2026-11-25"`というハードコードされた日付リテラルに依存しており、過去に同種の問題が解消された別件〈PR #148〉と同じ病理が別のテストファイルに残っていたもの）。Web公開機能・単位6の変更とは無関係（スケジュール修正案機能側の既存バグ）のため、本単位では修正しない。
 
 **変更ファイル一覧**
-- `README.md`、`docs/OPERATIONS.md`＋`docs/OPERATIONS/`該当節（特に`03_Git_ブランチ運用.md`へ新規ディレクトリの言及、`07_デプロイ/`へpublish_server用デプロイ手順追加）
-- `docs/要件定義書_ミチナリ_v1.1.md`、`docs/仕様書_ミチナリ_v1.1.md`（＋分割フォルダ）、`docs/設計書_データ構造編_ミチナリ_v1.1.md`／`設計書_ロジック・プロンプト編_ミチナリ_v1.1.md`（＋分割フォルダ）
-- `docs/技術選定書_ミチナリ_v1.0.md`、`docs/CODING_RULES.md`
-- `docs/INFRASTRUCTURE.md`（新規、付録Aの内容を反映して最終化）
-- `backend/pyproject.toml`・`frontend/package.json`のバージョンを3.0.0化
+- `backend/app/constants/desktop.py`（`BIND_HOST`をループバック限定へ変更）
+- `backend/app/middleware/origin_guard.py`（新規）、`backend/app/main.py`（登録追加）
+- `backend/app/services/publish_url_validation.py`（新規、SSRF検証の切り出し＋DNS解決対応）、`backend/app/services/publish_local_service.py`・`backend/app/services/settings_service.py`（検証呼び出しの統合）
+- `backend/tests/test_origin_guard.py`・`test_publish_url_validation.py`（新規）、`test_desktop_urls.py`・`test_publish_local_service.py`・`test_settings_service.py`・`test_api_settings.py`・`test_api_publish.py`（既存ファイルへ追加）
+- `backend/pyproject.toml`・`frontend/package.json`のバージョンを3.0.0化（`backend/uv.lock`も追従）
+- `frontend/vite.config.ts`・`publish_viewer/vite.config.ts`（React dedupe設定追加）、`publish_viewer/src/api/client.ts`・`src/vite-env.d.ts`（新規、API接続先の環境変数対応）
+- `.gitignore`（`*.tsbuildinfo`を追加）
+- `README.md`（Web公開機能の説明・プライバシー注記を追加）
+- `docs/INFRASTRUCTURE.md`（v1.0、CSP推奨値・デプロイ手順最終化・11章「運用（アカウント削除・公開停止）」新設）
+- `docs/OPERATIONS/03_Git_ブランチ運用.md`（新規トップレベルディレクトリとブランチ運用の関係を追記）、`05_セキュリティインシデント対応.md`（Web公開APIトークンのローテーション手順・既知の残存リスクを追記）、`07_デプロイ/7.7_Web公開サービスのデプロイ.md`（新規）＋`index.md`
+- `docs/要件定義書_ミチナリ_v1.1.md`（R-209〜R-217新設）
+- `docs/仕様書_ミチナリ_v1.1.md`＋分割フォルダ（SC-23・SC-24新設、機能一覧・画面一覧・バリデーション方針に追記）
+- `docs/設計書_データ構造編_ミチナリ_v1.1.md`＋分割フォルダ（新規テーブル・API一覧・ディレクトリ構成・信頼境界・STRIDE表を更新）
+- `docs/設計書_ロジック・プロンプト編_ミチナリ_v1.1.md`＋分割フォルダ（32章新設：差分検知ロジック、17.15.5：Web回答取込時の間隔再計算）
+- `docs/技術選定書_ミチナリ_v1.0.md`（10章新設：Web公開サービスの技術選定）
+- `frontend/src/locales/ja.json`・`en.json`（ヘルプ本文「Web公開」セクション新設）、`frontend/src/features/help/helpContent.ts`、`backend/app/content/help_content.json`（再生成）
+- `docs/release-notes/v3.0.0.md`（新規）、`docs/release-notes/README.md`（表に追記）
 
 **テスト観点**
-- 全体回帰：`backend`・`frontend`・`publish_server`それぞれの全テスト
-- 配布パッケージビルド（`backend/tests/test_build_package.py`）
+- 全体回帰：`backend`・`publish_server`・`frontend`・`publish_viewer`・`packages/schedule-gantt-shared`それぞれの全テスト（実施済み、上記「状況」参照）
+- 配布パッケージビルド（`backend/tests/test_build_package_package.py`等。既存DB〈2.12.0相当〉から3.0.0への移行マイグレーションテストを含む）
+- 新規セキュリティ修正の専用テスト：Origin検証（ループバック・外部オリジン・不正形式・4メソッド個別）、SSRF検証（DNS解決・内部アドレス・末尾ドット・解決失敗）、`PATCH /settings`経由のバイパス再現防止
 
-**完了条件**：全ドキュメント更新、`release.bat`実行可能な状態
+**完了条件**：全ドキュメント更新（完了）、`release.bat`実行可能な状態（完了。マージ・リリース実行は利用者の依頼があるまで行わない）
 
-**デグレ確認項目**：既存リリースフロー（`release.bat`→`scripts/release.py`）がpublish_server追加後も動作すること
+**デグレ確認項目**：既存リリースフロー（`release.bat`→`scripts/release.py`）がpublish_server追加後も動作すること（コード変更なし、未検証。実際のリリース実行時に確認する）。既存`backend`・`frontend`の全テストが減らずに合格すること（確認済み）
+
+---
+
+### 単位7：公開ビューアの同一オリジン配信化（ドメイン不要化、D-30）
+
+**状況（2026-12-03 実装完了、main未マージ）**：単位6のドキュメントをもとに利用者が実際にRenderへデプロイを進めたところ、D-30の経緯のとおり「独自ドメインが無いとログイン後の閲覧・回答が一切できない」ことが判明した。利用者から「ドメイン取得はしない・コストは極力かけない・セキュリティは最優先」という条件で対応を依頼され、影響範囲の確定→本節の作成→実装、の順で対応した。
+
+**背景・経緯**：
+1. publish_server（Render、`https://michinari.onrender.com`）のデプロイ自体は複数の実機トラブルを経て成功した（下記「実機デプロイで判明した問題」参照）
+2. ヘルスチェック成功後、公開ビューアを別オリジン（単位3の構成）でデプロイしようとした段階で、SameSite=Strictセッションcookieが無料ホスティングの既定ドメイン間では機能しないことが判明（D-30参照）
+3. 独自ドメイン取得という選択肢を提示したが、利用者はドメイン取得を望まず、同一オリジン配信への構成変更を依頼した
+
+**実機デプロイで判明した問題（単位6のドキュメントの誤り・不足、本節で是正済み）**：
+- Render の Build Command と Start Command を取り違えて設定しても気づきにくく、実際に利用者が取り違えて `pip install -r requirements.txt`（既定値）のままデプロイし「Exited with status 1 while building your code」で失敗した。`docs/INFRASTRUCTURE.md`の手順自体は正しかったが、どちらの欄に何を書くべきかをより明示する必要があった（本節で是正）
+- Supabaseの「Direct connection」はIPv6アドレスにしか解決されず、RenderにIPv6到達性が無いため`Network is unreachable`で接続できなかった。IPv4対応の「Session pooler」接続（ユーザー名の形式も異なる：`postgres`→`postgres.<project-ref>`）へ切り替える必要があった（`docs/INFRASTRUCTURE.md`に未記載だった一次情報源：[Supabase公式トラブルシューティング](https://supabase.com/docs/guides/troubleshooting/supabase--your-network-ipv4-and-ipv6-compatibility-cHe3BP)）
+- Renderの既定ドメイン（`*.onrender.com`）がPublic Suffix Listに登録されており、同じ`onrender.com`配下でも別サイト扱いになることが、デプロイ前のドキュメント調査では見落とされていた（D-30の根本原因）
+
+**設計上の決定（本節で確定）**：
+- 公開ビューアの静的ファイル（`publish_viewer/dist/`の内容）を、publish_server自身が`app.mount("/", ...)`で配信する（`backend/app/main.py`の`_SpaStaticFiles`と同じ実装を複製。別デプロイ単位のためimportしない、D-12・D-23）
+- publish_serverのホスティング先（Renderの Python Native Environment）にはNode.js/npmが無い前提のため、ビューアのビルドは開発者の手元で行い、ビルド結果（`publish_server/static_viewer/`）をリポジトリへコミットしてデプロイする（`backend/scripts/build_package.py`がPyInstaller配布物へ`frontend/dist`を事前ビルドして同梱するのと同じ考え方）。新設した`publish_server/scripts/build_viewer.py`がこの手順を自動化する
+- CSPをパス別に分離した（`app/middleware/security_headers.py`）：`/api/*`・`/health`は引き続き`default-src 'none'`の厳格なCSP、それ以外（公開ビューアの静的配信）は`default-src 'self'`系のCSP（自オリジンのスクリプト・スタイル・API通信のみ許可）。公開ビューアは生HTML挿入系APIを使わない設計（xss-reviewerレビュー2026-12-01で確認済み）のため、CSPは将来の依存ライブラリの脆弱性等に備えた多層防御の位置づけ
+- 単位3の別オリジン構成（独自ドメインを持つ利用者向け）は廃止せず、選択肢として維持する。`PUBLISH_CORS_ALLOWED_ORIGINS`が空ならCORSミドルウェア自体を追加しない既存の設計（同一オリジン時は不要）、設定されていれば有効化する既存の設計、どちらも変更していない
+- `publish_viewer/src/api/client.ts`の`VITE_API_BASE_URL`（単位6で追加）は、同一オリジン配信では**設定しない**（既定の相対パス`/api/v1`のままでよい）。別オリジン構成で使う場合のみ引き続き設定する
+
+**観点別レビュー（auth/xss-reviewer、2026-12-03並列実行。注入系の新規入力面が無いためinjection-reviewerは対象外とした）の結果と対応**：
+
+| 指摘元 | 重大度 | 内容 | 対応 |
+| --- | --- | --- | --- |
+| （実装時に自己発見、レビュー前に修正済み） | — | `app/main.py`で`from fastapi.exceptions import HTTPException`を誤ってimportしていた。FastAPIの`HTTPException`はStarletteの`HTTPException`のサブクラスであり別クラスのため、Starlette内部（`staticfiles.py`）が送出する基底クラスの例外を`_SpaStaticFiles.get_response`の`except HTTPException`節が捕捉できず、SPAフォールバックが機能していなかった（`backend/app/main.py`と同じ`from starlette.exceptions import HTTPException`に修正、自動テストで検出） | 修正済み |
+| auth-reviewer | — | セッションCookie（SameSite=Strict）・CSRF検証は同一オリジン配信化により後退しておらず、むしろ「意図した防御が実際に機能する」状態に改善された。静的マウントとAPIルートの優先順位、CORSとの共存にも問題なし | 問題なし |
+| auth-reviewer | LOW（保守性） | `security_headers.py`の`_API_PATH_PREFIXES`/`_API_EXACT_PATHS`が`main.py`のルーター登録と手動同期前提。将来`/api/`・`/health`以外のプレフィックスでJSON APIを追加すると、気付かず緩いCSPが適用されるリスクがある | **対応せず・記録**：現状の全APIルーターは`/api/v1`配下と`/health`のみで実害なし。新規ルーター追加時に見落とさないよう本表に記録する |
+| （auth-reviewerの調査で判明、指摘外の副次的発見） | 情報 | FastAPI既定の`/openapi.json`・`/docs`・`/redoc`（Swagger UI/ReDoc）は`/api/`接頭辞にも`/health`にも一致しないため、`_is_api_path`の判定上は「ビューア」としてCSP`default-src 'self'`系が適用される。Swagger UIは既定でCDN読み込みのJS/CSSに依存するため、このCSPのもとでは正しく表示されない（単位1時点の`default-src 'none'`でも同様に機能しなかったため、今回の変更による後退ではない） | **対応せず・記録**：セキュリティ上の後退ではない（表示が壊れるだけで、情報漏洩等の実害はない）。本番でAPIドキュメントUIを無効化するかどうかは別途の運用判断であり、本単位の範囲外とする |
+| xss-reviewer | — | CSP値（`default-src 'self'`系）は妥当。ビルド済み`static_viewer/`にインラインスクリプト・スタイルは無く`'unsafe-inline'`は不要。公開ビューアの各画面に生HTML挿入系APIの使用なし。MIMEスニッフィング対策（`nosniff`）はパス分岐の外側で全レスポンスに適用されており、同一オリジン混在後も後退していない。`_is_api_path`とビューアのルーティング（`publish_viewer/src/constants/routes.ts`）に衝突なし | 問題なし |
+| xss-reviewer | LOW（テストカバレッジ） | `nosniff`等の共通ヘッダが静的配信レスポンスにも付くことを直接assertする回帰テストが無かった | 修正済み：`test_viewer_response_still_has_common_security_headers`を追加 |
+| dry-reviewer | MEDIUM | `scripts/build_viewer.py`の`_clear_directory_contents`が、`backend/scripts/build_package.py`の`_rmtree_with_retry`/`_rename_with_retry`と同じ目的（OneDrive同期待ちへのリトライ）を別々の実装で持っていた（別venv・別pyproject.tomlのため共通モジュール化はしないが、片手落ち修正のリスクを相互参照コメントで軽減すべき） | 修正済み：両者を相互参照するコメントを追加。あわせて`_clear_directory_contents`内でディレクトリ・ファイルいずれも同じ`_remove_with_retry`経由にし、ファイル削除だけ再試行機構を経由しない非対称な実装（test-coverage-reviewer指摘と同根）も解消 |
+| dry-reviewer | LOW | `_SpaStaticFiles`の複製（`backend/app/main.py`と同一実装）自体はD-12/D-23/D-24の設計方針により許容されるが、将来どちらか一方だけ修正される「片手落ち」リスクへの備えが無い | **対応せず・記録**：両ファイルを変更する際は互いを確認する旨、既存のコメントで既に言及済みと判断。新たな機械的同期の仕組みは本単位の範囲外 |
+| test-coverage-reviewer | MEDIUM | `_is_api_path`の前方一致ブランチ（`/api/`接頭辞）で実際にAPI用CSPが適用されることを直接assertするテストが無かった（`/health`の完全一致ブランチのみ検証済み） | 修正済み：`test_api_v1_prefixed_path_gets_the_strict_api_csp`を追加 |
+| test-coverage-reviewer | MEDIUM〜HIGH | `scripts/build_viewer.py`の`_clear_directory_contents`に単体テストが無かった（`backend/scripts/build_package.py`の同種のリトライ処理は手厚くテストされており、本プロジェクトの実質的な慣習から外れていた）。ディレクトリのみ再試行対象で、ファイルの削除は無防備に例外伝播する非対称な実装だった | 修正済み：`publish_server/tests/test_build_viewer.py`を新設（`pyproject.toml`に`pythonpath = ["scripts"]`を追加し`backend`と同じ方式でimport可能にした）。`_remove_with_retry`へ共通化しファイル・ディレクトリどちらも再試行対象に統一 |
+| test-coverage-reviewer | LOW | `resolve_viewer_dist_dir()`の既定の戻り値（`"static_viewer"`という配置先パス）自体を検証する素のテストが無く、`scripts/build_viewer.py`側の出力先パスと別々にハードコードされていたため、片方だけ変更した際のズレをどのテストも検知できなかった | 修正済み：配置先パスを`app/constants/paths.py`（新規）の`VIEWER_DIST_DIR`へ一元化し、`app/main.py`・`scripts/build_viewer.py`の両方がそこから参照するよう変更。`test_resolve_viewer_dist_dir_returns_the_shared_constant`を追加 |
+| test-coverage-reviewer | LOW（対応不要） | FastAPI既定の`/openapi.json`・`/docs`・`/redoc`はCSP分類上「ビューア」側（`default-src 'self'`系）になり、Swagger UIの既定のCDN読み込みスクリプトはブロックされる | **対応せず・記録**：単位1時点の`default-src 'none'`でも同様に機能しておらず、新規の退行ではない。本番でAPIドキュメントUIを提供するかは別途の運用判断（10章項目10の副次的発見と同様の性質） |
+
+**変更ファイル一覧**
+- `publish_server/app/main.py`（`_SpaStaticFiles`・`resolve_viewer_dist_dir`新設、静的マウント追加）
+- `publish_server/app/middleware/security_headers.py`（CSPのパス別分離）
+- `publish_server/scripts/build_viewer.py`（新規、ビューアのビルド＋配置スクリプト）
+- `publish_server/static_viewer/`（新規、ビルド済み公開ビューアの静的ファイル。通常は`dist/`系ディレクトリはgitignore対象だが、Render側にNode.jsが無いため例外的にコミット対象とする）
+- `publish_server/tests/test_static_viewer.py`・`test_build_viewer.py`（いずれも新規）
+- `publish_server/app/constants/paths.py`（新規、配信先パス`VIEWER_DIST_DIR`を`app/main.py`・`scripts/build_viewer.py`で共有する定数モジュール。レビュー指摘を受けて単位7内で追加）
+- `publish_server/pyproject.toml`（`pythonpath = ["scripts"]`を追加、`backend/pyproject.toml`と同方式で`scripts/build_viewer.py`をテストから`import build_viewer`できるようにする）
+- `docs/INFRASTRUCTURE.md`（同一オリジン配信を既定の構成として書き直し、別オリジン構成〈単位3〉は選択肢として残す。Supabase Session pooler・Render Build/Start Commandの取り違え防止・ドメイン不要の構成を反映）
+- `docs/開発Todo_Web公開_v1.0.md`（本節、D-30）
+- `docs/技術選定書_ミチナリ_v1.0.md` 10章（公開ビューアの配信方式の記載を更新）
+- `README.md`（開発者向け情報の説明文を微修正）
+- `docs/CODING_RULES.md`（置き場所ルールに`static_viewer/`の例外〈ビルド成果物だがコミット対象〉を追記）
+- `docs/OPERATIONS/07_デプロイ/7.7_Web公開サービスのデプロイ.md`（既定構成〈同一オリジン〉を前提にした更新手順へ書き直し。ビューア変更時は`build_viewer.py`の再実行が必要である旨を明記）
+- `publish_viewer/src/types/api.d.ts`（`npm run generate:api-types`の再実行による型の追加反映。単位5で新設した`GET /publish/quiz/answers`の型が未反映のまま残っていたことに気づき解消。本節の変更ではなく過去の反映漏れの是正）
+
+**テスト観点**
+- 静的配信：ルート（`/`）でindex.htmlが返ること、クライアント側ルート（`/goals/1`等）がindex.htmlへフォールバックすること、ハッシュ付きアセットには`no-cache`を付与しないこと
+- 優先順位：`/health`・`/api/v1/*`が静的配信より優先して解決されること
+- CSP：APIパスには`default-src 'none'`、それ以外には`default-src 'self'`系が適用されること（共通ヘッダ`nosniff`等も静的配信側に引き続き付与されること）
+- 未ビルド時（`static_viewer/`不在）はマウント自体をスキップし、APIのみのサービスとして動作すること（単位3の別オリジン構成、またはビルド前の開発環境との互換性）
+- 実機検証：`uv run uvicorn app.main:app`で実際に起動し、ビルド済みの`static_viewer/`を使って`/`・`/health`・`/api/v1/auth/login`・静的アセットの応答とCSPヘッダを直接確認した（2026-12-02実施）
+
+**完了条件**：上記テスト全通過（publish_server 182件、カバレッジ100%）、`ruff check`／`ruff format --check`通過、観点別レビュー完了（auth/xss/dry/style/test-coverage-reviewerすべて確認済み）
+
+**デグレ確認項目**：既存`publish_server`の165件（単位1〜6時点）が全件通過すること（確認済み）。単位3の別オリジン構成（独自ドメインを持つ利用者が今後選ぶ場合）の既存コード（`publish_viewer/`・CORS設定）に影響がないこと（確認済み）。`publish_viewer`79件・`tsc -b`、`frontend`2160件も再確認し通過（確認済み）。`backend`3126件（本単位で修正した`test_api_schedule_revision.py`の日付動的化を含む）・OSVスキャン（475パッケージ、検出ゼロ）も確認済み
+
+**本単位と無関係な既存バグの修正（デグレ確認中に発覚）**：`backend/tests/test_api_schedule_revision.py`の日付リテラル依存（v1.6で「修正せず記録のみ」としていたもの）を、本単位の作業の一環でついでに修正した（`dt.date.today()`基準の動的な日付へ変更、既存の`test_api_dashboard.py`等と同じ慣例に統一）。Web公開機能のロジックには一切変更無し。`backend`全3126件がカバレッジ100%で通過することを確認した。
 
 ---
 
@@ -817,8 +930,8 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 1. ~~**ホスティング先の候補**（PaaS／VPS等。本書では未確定）~~ → **2026-11-28 利用者確認済み：DBはSupabase（マネージドPostgreSQL）、publish_server本体はRender（Dockerfile不要のPython Native Environment、D-15のDocker要確認を回避）**。単位1はローカル開発・テストのみのため直接の実装影響はないが、`DATABASE_URL`形式（Supabase接続文字列）を前提に単位1のDB接続設定を書く
 2. ~~**DBの種類**：PostgreSQL想定で進めてよいか（D-13）~~ → **2026-11-28 利用者確認済み：PostgreSQLで進める**
-3. **Dockerfileの扱い**：publish_server専用に限って置いてよいか（D-15、CLAUDE.md既存ルールの例外扱いとなるため要確認）。単位1の変更ファイル一覧にDockerfileは含まれないため単位1に影響なし。単位4〜6着手前に確認
-4. **ドメイン**：公開サーバの想定ドメイン・サブドメイン構成。単位1に影響なし。単位6着手前に確認
+3. ~~**Dockerfileの扱い**：publish_server専用に限って置いてよいか（D-15）~~ → **2026-12-01利用者確認済み：Dockerfileなしで進める（確定）**。10章1節で確定済みのRenderホスティング（Python Native Environment）によりD-15の懸念自体が解消されており、CLAUDE.md「Dockerは使わない」との矛盾は生じない
+4. **ドメイン**：公開サーバの想定ドメイン・サブドメイン構成。**2026-12-01利用者確認：まだ決めていない。`docs/INFRASTRUCTURE.md`にはプレースホルダ（例: `api.example.com`／`view.example.com`）で記載し、サーバ構築時に実際のドメインへ差し替える運用とする**
 5. **公開用APIトークンの保管方式**（D-19）：`keyring`+`pywin32`（Windows資格情報マネージャー、PyInstaller配布時の`NoKeyringError`等の既知リスクあり・新規依存追加）か、別方式（例：DPAPI直接呼び出し）か。単位4着手前に実機検証が必要。単位1はpublish_server側のトークン**ハッシュ**保存のみで影響なし
 6. ~~**上限値の初期値**（D-20）~~ → **2026-11-28 利用者確認済み：提案初期値のまま進める**
 
@@ -834,7 +947,16 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 7. ~~**単位5（Web回答履歴のローカル取込）を実施するか**~~ → **2026-11-28 利用者確認済み：実施する（確定）**。正答率等の集計はローカルの`VocabAnswerLog`等を正とするため、Web上の回答（`quiz_answer_record`）を取り込んで反映する必要がある。~~ローカル→Web方向の同期（逆方向）は不要（Web側は正答率等の集計値を画面表示しないため）~~ → **2026-11-29利用者確認済み：前提が変わったため撤回。ローカル→Web方向（解答実績のアップロード）は単位4拡張として実装済み（D-08参照）。本項の「単位5」が指すのはあくまでWeb→ローカル方向（回答イベントの取込）のみ**。単位4（ローカル↔publish_server間のHTTPクライアント新設）に依存するため、単位4完了後に着手する。単位3には影響なし（`quiz_answer_record`の`local_question_id`・`answered_at`は単位2で既に取込用キーとして確保済み）
 8. **目標の削除・アーカイブと公開済みデータの連動**（D-27）：既定は非連動（利用者が明示的に「公開停止」）で良いか。単位1に影響なし。単位2着手前に確認
 9. **新規に追加するローカル側テーブル（公開設定等）をバックアップのエクスポート/インポート対象に含めるか**（6.2節。秘密情報であるトークンは対象外とする前提）。単位1に影響なし（単位1はローカル側テーブルを追加しない）。単位4着手前に確認
-10. **【未解決・CRITICAL】ローカルAPI（`backend/`）が`BIND_HOST="0.0.0.0"`（`app/constants/desktop.py`）かつ認証・CORS/Origin検証を一切持たない状態は、Web公開機能の着手前から存在するアプリ全体のアーキテクチャ上の特性だが、単位4で新設した公開系エンドポイント（`POST /publish/connection/account`・`/targets/publish`・`/sync`等）は、悪意あるWebページやLAN上の他端末からの直接呼び出しに対し、利用者のローカル実データを攻撃者が指定した`server_url`へ送信させてしまう（データ外部送信・SSRF）という、既存のどのエンドポイントにも無かった新しい種類のリスクを持つ（auth-reviewer・injection-reviewerレビュー2026-11-29で指摘、CRITICAL／MEDIUM〜HIGH）**。単位4では、この欄に渡せる宛先をループバック・プライベート・リンクローカル等の内部アドレスへ拒否する対策のみ実施した（`publish_local_service._validate_server_url`、`ipaddress`モジュール使用）。`BIND_HOST`をループバックに限定するか、CORS/Origin検証や認証を全API共通で追加するかは、既存の全エンドポイントに影響するアプリ全体の設計判断（LAN経由の複数端末アクセスを意図的に許容している可能性があるため、単位4の範囲で独断で変更せず利用者確認が必要）。単位6着手前に確認**（単位5で新設した`POST /publish/import-answers`も同じ既存の未認証ローカルAPI群に含まれるが、`server_url`を呼び出し元から受け取らず保存済みの接続設定のみを使うため、単位4で指摘されたSSRFの再発にはあたらない。auth-reviewerレビュー2026-11-30で確認済み）
+10. ~~【未解決・CRITICAL】ローカルAPI（`backend/`）が`BIND_HOST="0.0.0.0"`かつ認証・CORS/Origin検証を一切持たない状態~~ → **2026-12-01利用者確認済み：「脆弱性は根本から解決し、セキュリティホールをできる限り作らないように」という方針のもと、単位6で2段対策を実施（確定）**。
+    1. `BIND_HOST`を`127.0.0.1`（ループバック限定）へ変更（`app/constants/desktop.py`）。LAN上の他端末からの直接到達を遮断する
+    2. `app/middleware/origin_guard.py`（新規）：状態変更メソッド（POST/PUT/PATCH/DELETE）について、`Origin`ヘッダが存在しループバックでない場合に403で拒否するミドルウェアを追加。同一PC上の悪意あるWebページがループバック自身へ到達するケース（1だけでは防げない）を防ぐ
+
+    **残存する既知の制約（意図的に未対応、受容済み）**：auth-reviewerレビュー2026-12-01により、この2段対策は「ブラウザ経由」「LAN上の他端末」の到達は防ぐが、「同一PC上の別Windowsユーザー（別ログオンセッション、RDP等）」や「Originヘッダを送らない非ブラウザのローカルプロセス」からの到達は防げないことが判明した（HIGH）。これはD-16等が前提とする単一利用者・単一端末での運用からは意図的に対象外（共有PC・多重ログオン環境は想定外）。根本対応（Windows名前付きパイプ等への変更）は既存の全ローカルAPIに影響するアプリ全体の設計変更となり、本単位の範囲（新しい機能を追加しない）を超えるため、次期バージョンでの検討候補として`docs/OPERATIONS/05_セキュリティインシデント対応.md`5.6に記録した。
+
+    **単位6のレビューで追加発見・修正したSSRF関連の指摘（項目10とは別の脆弱性、`_validate_server_url`＝接続先URL自体の検証に関するもの）**：
+    - **CRITICAL**：`PATCH /settings`経由で`publish_connection.server_url`を単独更新する経路に検証が一切無く、内部アドレスを接続先として設定できた（`settings_service._update_publish_connection`）。両経路から呼べる独立モジュール`app/services/publish_url_validation.py`へ検証を切り出し、両方から呼ぶよう修正
+    - **HIGH**：ホスト名がIPリテラルでない場合、内部アドレス判定が一切行われていなかった（`127.0.0.1.nip.io`等、ループバックへ解決する公開ドメイン名で迂回できた）。DNS解決（`socket.getaddrinfo`）した全アドレスを判定するよう修正。末尾ドット付きFQDN（`localhost.`）表記の迂回も解消
+    - **MEDIUM**：`origin_guard.py`が不正な形式の`Origin`ヘッダ（閉じ括弧の無いIPv6ブラケット表記等）で未捕捉の例外を送出し、意図した403ではなく500エラーになっていた。例外を捕捉し安全側（拒否）に倒すよう修正
 11. **複数端末での同一Web公開アカウント利用時の`local_question_id`衝突**（単位5、auth-reviewerレビュー2026-11-30・MEDIUM）：同一アカウントを複数のローカル端末（複数のローカルDB）で使うと、Web回答履歴のローカル取込の照合キー`local_question_id`（各ローカルDBのオートインクリメントID）が端末間で衝突し、別の端末の別の単語帳問題へ誤って解答履歴が適用される可能性がある。アカウント境界を越える権限昇格ではなく（D-21は維持）、D-16（1人1アカウント）も単一端末での運用を前提とした設計のため、**MVPでは対応せず既知の制約として記録する**。複数端末運用を正式に想定する場合は、端末ごとに一意なIDを払う等の設計変更が必要（単位6着手前、もしくは次期バージョンで要検討）
 
 ---

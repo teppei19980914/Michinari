@@ -144,6 +144,7 @@ DRY違反（重複）とは別に、単一のファイル/関数が肥大化・�
 | Web公開サービス（別プロセス・別デプロイ単位として動く新規サブシステム） | リポジトリ直下に新規トップレベルディレクトリ（例: `publish_server/`）を切り、`backend/`とは別の`pyproject.toml`・別の`.venv`（uv管理）・別のAlembic・別のドメイン例外/エラーコード実装を持つ。`backend/app/*`からimportしない（別デプロイ単位のため依存を作らない）。配布物（PyInstaller、`backend/scripts/build_package.py`）には同梱しない（開発Todo_Web公開_v1.0 D-12・D-23・D-24） |
 | Web公開ビューア（公開物の閲覧・回答専用フロントエンド、単位3） | リポジトリ直下に新規トップレベルディレクトリ`publish_viewer/`を切る。`publish_server`とは別オリジン（別デプロイ単位）として分離し、`frontend/`の画面コードを直接importしない。配布物（PyInstaller）には同梱しない |
 | フロントエンド2プロジェクト間で共有する処理（二重実装の回避、単位3） | npm workspaces（ルート`package.json`の`workspaces`）配下の`packages/<name>/`へ切り出し、両プロジェクトの`package.json`から依存として参照する（`"<name>": "*"`）。元の配置場所には再エクスポートのみのシム（1行）を残し、既存の呼び出し元のimportは変更しない。依存関係のインストールはリポジトリ直下で行う（`OPERATIONS.md`「開発環境セットアップ」参照） |
+| Web公開ビューアのビルド済み静的ファイル（publish_serverが同一オリジンで配信する既定構成、単位7・D-30） | `publish_server/static_viewer/`へ配置する。`frontend/dist/`等の他のビルド成果物とは異なり**例外的にコミット対象**とする（publish_serverのホスティング先〈RenderのPython Native Environment〉にNode.js/npmが無く、デプロイ時に現地ビルドできないため）。`publish_server/scripts/build_viewer.py`で生成・更新する |
 
 詳細なディレクトリ構成は設計書 データ構造編 第8章を参照。
 

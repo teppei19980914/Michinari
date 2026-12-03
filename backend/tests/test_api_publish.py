@@ -18,6 +18,7 @@ from tests.publish_local_helpers import (
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
+    mock_public_dns,
 )
 
 _SERVER_URL = "https://publish.example.test"
@@ -49,6 +50,7 @@ def fake_client(monkeypatch):
 
 @pytest.fixture
 def connected(seeded_session, client, monkeypatch):
+    mock_public_dns(monkeypatch)
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -84,6 +86,18 @@ def test_create_account_rejects_non_http_scheme(client):
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_login_rejects_internal_address(client):
+    """`/connection/account`と対になる拒否系テスト（単位6、test-coverage-reviewer
+    レビュー2026-12-02、HIGH：`/connection/login`経由のSSRF拒否がAPI層で一度も
+    検証されていなかった）。"""
+    response = client.post(
+        "/api/v1/publish/connection/login",
+        json={"server_url": "http://169.254.169.254", "username": "bob", "password": "password123"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_create_account_success_sets_connected_state(client, connected):
     response = client.get("/api/v1/publish/connection")
     assert response.json() == {
@@ -94,6 +108,7 @@ def test_create_account_success_sets_connected_state(client, connected):
 
 
 def test_login_to_existing_account(client, monkeypatch):
+    mock_public_dns(monkeypatch)
     monkeypatch.setattr(
         publish_client_service,
         "login",

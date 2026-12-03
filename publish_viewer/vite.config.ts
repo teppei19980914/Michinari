@@ -10,6 +10,13 @@ export default defineConfig({
   // basicSsl()はdevサーバ（`vite`/`npm run dev`）でのみ要る。vitestはプロセスに
   // `process.env.VITEST`を必ず設定するため、これでdevサーバ以外では無効化する。
   plugins: [react(), tailwindcss(), ...(process.env.VITEST ? [] : [basicSsl()])],
+  resolve: {
+    // `schedule-gantt-shared`（npm workspaces経由）とこのパッケージで異なるReactの実体が
+    // 解決されると、フック呼び出しが「2つ目のReact」のdispatcherを見てnullになり
+    // `useState`等が例外を投げる（単位6のデグレ確認で発覚。frontend/vite.config.tsと
+    // 同じ対策）。
+    dedupe: ['react', 'react-dom'],
+  },
   server: {
     // publish_serverのセッションCookieはSecure属性付き（D-18）のため、ブラウザは
     // HTTPS接続上でのみ受理する。開発サーバをHTTPS化（`basicSsl()`プラグインが自己署名

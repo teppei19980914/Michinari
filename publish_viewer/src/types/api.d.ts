@@ -208,6 +208,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/publish/quiz/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quiz Answers
+         * @description Web回答履歴のローカル取込（単位5）。アカウント単位で全件返す（`publish_service.
+         *     list_account_answer_records`のdocstring参照、デッキ単位にできない理由）。どの行が
+         *     未取込かはローカル側が`client_answer_uuid`で判定する。
+         */
+        get: operations["get_quiz_answers_api_v1_publish_quiz_answers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/view/goals": {
         parameters: {
             query?: never;
@@ -595,6 +617,30 @@ export interface components {
         QuizQuestionUploadRequest: {
             /** Questions */
             questions: components["schemas"]["QuizQuestionIn"][];
+        };
+        /** RemoteAnswerListResult */
+        RemoteAnswerListResult: {
+            /** Entries */
+            entries: components["schemas"]["RemoteAnswerOut"][];
+        };
+        /**
+         * RemoteAnswerOut
+         * @description Web回答履歴のローカル取込（単位5）の1件分。`question_id`が差し替えでSET NULLされても
+         *     `local_question_id`は残るため、照合キーにはこちらを使う
+         *     （`app/models/quiz_answer_record.py`参照）。
+         */
+        RemoteAnswerOut: {
+            /** Local Question Id */
+            local_question_id: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /**
+             * Answered At
+             * Format: date-time
+             */
+            answered_at: string;
+            /** Client Answer Uuid */
+            client_answer_uuid: string;
         };
         /** TodayResponse */
         TodayResponse: {
@@ -1096,6 +1142,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quiz_answers_api_v1_publish_quiz_answers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteAnswerListResult"];
                 };
             };
         };

@@ -36,11 +36,17 @@ AUMID_ICON_URI_VALUE = "IconUri"
 LAUNCH_AT_LOGIN_REGISTRY_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
 LAUNCH_AT_LOGIN_VALUE_NAME = "Michinari"
 
-#: サーバが待ち受けるホスト。
-BIND_HOST = "0.0.0.0"
-#: ブラウザで画面を開くときの宛先ホスト。サーバは全インタフェースで待ち受けるが、
-#: 開くのは常にループバックにする（利用者自身の端末の画面を開くため）。
+#: ブラウザで画面を開くときの宛先ホスト（利用者自身の端末の画面を開くため、常にループバック）。
 LOCAL_HOST = "127.0.0.1"
+#: サーバが待ち受けるホスト。2026-12（開発Todo_Web公開_v1.0.md 10章項目10、単位6）に
+#: `"0.0.0.0"`からループバックへ変更した。以前は全インタフェースで待ち受けており、
+#: ローカルAPI全体に認証・CORS検証が無いことと合わさって、LAN上の他端末がこのアプリの
+#: APIを直接呼び出せる状態だった（Web公開機能の単位4レビューでauth-reviewerが指摘、
+#: CRITICAL）。LAN経由で複数端末からアクセスする用途は元々意図された設計ではなかったため、
+#: ループバックへ限定して経路自体を塞ぐ。同一PC上の悪意あるWebページがループバック経由で
+#: 到達するケース（LANの遮断だけでは防げない）は`app/middleware/origin_guard.py`の
+#: Origin検証で別途防ぐ。
+BIND_HOST = LOCAL_HOST
 
 #: 記録画面（日次報告 SC-06）のパス。フロントエンドの
 #: `frontend/src/constants/routes.ts` の `ROUTES.dailyReport` と対になる値である。

@@ -226,6 +226,20 @@ def test_patch_settings_rejects_invalid_theme(client):
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_patch_settings_rejects_publish_connection_server_url_pointing_to_an_internal_address(
+    client,
+):
+    """`PATCH /settings`単独でのWeb公開サーバーURL更新も、`connect_with_new_account`等と
+    同じSSRF検証を通ること（開発Todo_Web公開_v1.0 単位6、injection-reviewerレビュー
+    2026-12-01、CRITICAL：単位4時点ではこの経路に検証が無く完全にバイパスできた）。"""
+    response = client.patch(
+        "/api/v1/settings",
+        json={"publish_connection": {"server_url": "http://169.254.169.254"}},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_patch_settings_updates_accent_color_and_font_scale(client):
     response = client.patch(
         "/api/v1/settings",

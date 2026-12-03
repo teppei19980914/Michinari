@@ -94,7 +94,7 @@ from app.constants.app_setting_keys import (
 from app.constants.enums import AiPurpose, Granularity, RecordInputMode
 from app.init.seed_data import INITIAL_PROMPT_TEMPLATES
 from app.models.setting import AppSetting, PromptTemplate
-from app.services import notification_service, setting_reader
+from app.services import notification_service, publish_url_validation, setting_reader
 from app.services.exceptions import AppSettingNotFoundError, NotFoundError, ValidationError
 
 #: 表示言語（日英対応、2026-10利用者方針）。画面文言・NewtonXフィードバック・
@@ -726,9 +726,17 @@ def set_publish_connection_state(
 
 def _update_publish_connection(session: Session, **fields: object) -> None:
     """`server_url`のみ更新する（`username`・`connected`は
-    `app/api/publish_settings.py`側のAPIのみが書き込む、スキーマに同名フィールドが無い）。"""
-    if fields.get("server_url") is not None:
-        _set_str(session, PUBLISH_SERVER_URL, fields["server_url"])
+    `app/api/publish_settings.py`側のAPIのみが書き込む、スキーマに同名フィールドが無い）。
+
+    `publish_local_service.connect_with_new_account`等と同じSSRF検証
+    （`publish_url_validation.validate_server_url`）を通す。単位4時点ではこの経路に検証が
+    無く、`PATCH /settings`で`server_url`だけを単独更新すれば検証を完全にバイパスできた
+    （単位6、injection-reviewerレビュー2026-12-01、CRITICAL）。
+    """
+    server_url = fields.get("server_url")
+    if server_url is not None:
+        publish_url_validation.validate_server_url(server_url)
+        _set_str(session, PUBLISH_SERVER_URL, server_url)
 
 
 def update_app_settings(

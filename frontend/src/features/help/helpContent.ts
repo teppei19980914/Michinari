@@ -155,6 +155,19 @@ export const HELP_SECTIONS: HelpSection[] = [
     ],
   },
   {
+    id: 'publish',
+    titleKey: 'help.sections.publish.title',
+    bodyKeys: [
+      'help.sections.publish.p1',
+      'help.sections.publish.p2',
+      'help.sections.publish.p3',
+      'help.sections.publish.p4',
+      'help.sections.publish.p5',
+      'help.sections.publish.p6',
+      'help.sections.publish.p7',
+    ],
+  },
+  {
     id: 'promptVariables',
     titleKey: 'help.sections.promptVariables.title',
     bodyKeys: ['help.sections.promptVariables.p1'],

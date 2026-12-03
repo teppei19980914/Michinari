@@ -61,6 +61,10 @@ frontend/dist/
 frontend/coverage/
 # npm workspaces配下の共有パッケージ（単位3、CODING_RULES.md「置き場所ルール」）も同じ理由。
 packages/*/coverage/
+# tsc -b の増分ビルドキャッシュ。frontend/publish_viewerはnode_modules配下（既に除外済み）に
+# 出力するが、packages/*配下のパッケージはtsconfig.jsonでそれを指定していないためパッケージ
+# ルートに生成される（単位6で発覚）。中身はビルドの都度変わる生成物のため管理しない。
+*.tsbuildinfo
 
 # 配布パッケージのビルド成果物（PyInstaller、OPERATIONS.md 7.4参照。build_package.pyで再生成可能）
 backend/build/

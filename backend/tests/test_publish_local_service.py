@@ -14,6 +14,7 @@ from app.services import (
     publish_client_service,
     publish_local_service,
     publish_token_storage,
+    publish_url_validation,
     settings_service,
 )
 from app.services.exceptions import NotFoundError, ValidationError
@@ -24,6 +25,7 @@ from tests.publish_local_helpers import (
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
+    mock_public_dns,
 )
 
 _SERVER_URL = "https://publish.example.test"
@@ -493,7 +495,8 @@ def test_validate_server_url_rejects_missing_hostname(seeded_session):
 
 def test_validate_server_url_accepts_public_ip_literal(seeded_session, monkeypatch):
     """リテラルの公開IPアドレスは、プライベート/ループバック等のいずれにも該当しないため
-    受理されること（`_validate_server_url`の内部アドレス判定分岐の正常系）。"""
+    受理されること（`publish_url_validation.validate_server_url`の内部アドレス判定分岐の
+    正常系）。"""
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
     monkeypatch.setattr(
         publish_client_service,
@@ -530,7 +533,84 @@ def test_validate_server_url_rejects_internal_addresses(seeded_session, server_u
         )
 
 
+@pytest.mark.parametrize(
+    "server_url",
+    [
+        "http://localhost:8200",
+        "http://127.0.0.1",
+        "http://10.0.0.5",
+        "http://169.254.169.254",
+    ],
+)
+def test_connect_with_existing_account_rejects_internal_addresses(seeded_session, server_url):
+    """`connect_with_new_account`と対になる拒否系テスト（単位6、test-coverage-reviewer
+    レビュー2026-12-02、HIGH：`connect_with_existing_account`の失敗系がゼロ件だった）。"""
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_existing_account(
+            seeded_session, server_url, "alice", "password123"
+        )
+
+
+def test_validate_server_url_rejects_hostname_resolving_to_an_internal_address(
+    seeded_session, monkeypatch
+):
+    """ホスト名がIPリテラルでなくても、DNS解決後のアドレスで内部アドレス判定すること
+    （単位6、injection-reviewerレビュー2026-12-01、HIGH：`127.0.0.1.nip.io`のような、
+    ループバック等へ解決する公開ドメイン名で単位4時点の実装は検証を素通りしていた）。"""
+    monkeypatch.setattr(
+        publish_url_validation.socket,
+        "getaddrinfo",
+        lambda *a, **k: [(2, 1, 6, "", ("127.0.0.1", 0))],
+    )
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_new_account(
+            seeded_session, "http://attacker-controlled.example", "alice", "password123"
+        )
+
+
+def test_validate_server_url_accepts_hostname_resolving_to_a_public_address(
+    seeded_session, monkeypatch
+):
+    mock_public_dns(monkeypatch)
+    monkeypatch.setattr(publish_client_service, "create_account", lambda *a: None)
+    monkeypatch.setattr(
+        publish_client_service,
+        "login",
+        lambda *a: publish_client_service.LoginResult(csrf_token="csrf", session_cookie="cookie"),
+    )
+    monkeypatch.setattr(publish_client_service, "issue_api_token", lambda *a: "issued-token")
+    monkeypatch.setattr(publish_token_storage, "save_token", lambda t: None)
+
+    publish_local_service.connect_with_new_account(
+        seeded_session, _SERVER_URL, "alice", "password123"
+    )
+
+
+def test_validate_server_url_rejects_unresolvable_hostname(seeded_session, monkeypatch):
+    import socket
+
+    def _raise_gaierror(*_args, **_kwargs):
+        raise socket.gaierror("Name or service not known")
+
+    monkeypatch.setattr(publish_url_validation.socket, "getaddrinfo", _raise_gaierror)
+
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_new_account(
+            seeded_session, "http://does-not-resolve.invalid", "alice", "password123"
+        )
+
+
+def test_validate_server_url_rejects_trailing_dot_localhost(seeded_session):
+    """`localhost.`（末尾ドット付きFQDN表記）も`localhost`と同じ扱いで拒否すること
+    （単位6、injection-reviewerレビュー2026-12-01、HIGH。完全一致判定のみでは迂回できた）。"""
+    with pytest.raises(ValidationError):
+        publish_local_service.connect_with_new_account(
+            seeded_session, "http://localhost.", "alice", "password123"
+        )
+
+
 def test_connect_with_new_account_creates_and_logs_in(seeded_session, monkeypatch):
+    mock_public_dns(monkeypatch)
     calls = []
     monkeypatch.setattr(
         publish_client_service, "create_account", lambda *a: calls.append(("create_account", a))
@@ -569,6 +649,7 @@ def test_disconnect_clears_token_and_connection_state(seeded_session, connected,
 
 
 def test_connect_with_existing_account_skips_create_account(seeded_session, monkeypatch):
+    mock_public_dns(monkeypatch)
     create_calls = []
     monkeypatch.setattr(publish_client_service, "create_account", lambda *a: create_calls.append(a))
     monkeypatch.setattr(
