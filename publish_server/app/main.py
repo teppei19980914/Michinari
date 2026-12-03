@@ -18,9 +18,9 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 from starlette.responses import Response
 from starlette.types import Scope
 
@@ -111,9 +111,7 @@ def create_app() -> FastAPI:
     # （backend/app/main.pyの同パターンと同じ理由）。
     viewer_dist_dir = resolve_viewer_dist_dir()
     if viewer_dist_dir.is_dir():
-        app.mount(
-            "/", _SpaStaticFiles(directory=str(viewer_dist_dir), html=True), name="viewer"
-        )
+        app.mount("/", _SpaStaticFiles(directory=str(viewer_dist_dir), html=True), name="viewer")
 
     return app
 

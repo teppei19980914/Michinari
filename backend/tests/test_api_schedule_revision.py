@@ -6,6 +6,8 @@
 実際のAI基盤へは接続せず、`tests.ai_chat_fakes.FakeAi`で差し替える。
 """
 
+import datetime as dt
+
 import pytest
 
 from app.ai import rate_limiter
@@ -81,8 +83,17 @@ def test_generate_endpoint_requires_record_date_for_auto_trigger(client):
 
 
 def test_generate_endpoint_returns_null_proposal_when_auto_has_no_delay(client, monkeypatch):
+    """「遅れなし」はサーバが解決する実際の論理日（`goal_service.resolve_today`）を基準に
+    判定される（`record_date`はあくまで記録用のメタデータで、遅れ判定には使われない、
+    `app/api/schedule_revision.py`参照）。そのため行の予定開始日は、実行時点の実際の日付を
+    基準に未来側へ固定日数ずらして組み立てる必要がある（2026-11-25等の日付リテラルを
+    ハードコードすると、実際のカレンダー日付がそこへ追いついた時点で「遅れあり」に
+    化けて失敗する。過去の同種の不具合〈PR #148〉と同じ原因のため、同じ対策＝実行時の
+    `dt.date.today()`基準の動的な日付に倣う）。"""
+    future_start = dt.date.today() + dt.timedelta(days=365)
+    future_end = future_start + dt.timedelta(days=9)
     goal = _create_goal(client)
-    _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
+    _create_item(client, goal["id"], start=future_start.isoformat(), end=future_end.isoformat())
     fake = FakeAi(monkeypatch, ("総評: 対象なし",))
 
     response = client.post(
