@@ -21,6 +21,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 _PUBLISH_SERVER_DIR = Path(__file__).resolve().parents[1]
@@ -32,6 +33,36 @@ _TARGET_DIR = _PUBLISH_SERVER_DIR / "static_viewer"
 #: Windowsではnpmの実行ファイル名が`npm.cmd`になる（`subprocess`はシェル解決に頼らず
 #: 明示的な実行ファイル名を渡す方が、PATH解決の環境差に左右されず確実なため）。
 _NPM_EXECUTABLE = "npm.cmd" if sys.platform == "win32" else "npm"
+
+#: OneDriveがディレクトリそのものに同期用のハンドルを残し続け、中身のファイルは削除できても
+#: 空になったディレクトリ自体の`rmdir`だけが`PermissionError`で失敗し続けることがある
+#: （本リポジトリの既知の事象、`docs/OPERATIONS/07_デプロイ/7.4_配布パッケージのビルド.md`の
+#: `uv sync`再試行と同根だが、再試行では解消しないことを実機で確認済み）。そのため
+#: ディレクトリ自体は`rmtree`で消さず、**中身だけ**を消してから`copytree(dirs_exist_ok=True)`
+#: で上書きする方式にする。
+_RMDIR_MAX_ATTEMPTS = 5
+_RMDIR_RETRY_WAIT_SECONDS = 3
+
+
+def _clear_directory_contents(path: Path) -> None:
+    """ディレクトリ自体は残し、直下のファイル・サブディレクトリだけを削除する。"""
+    for child in path.iterdir():
+        if child.is_dir():
+            for attempt in range(1, _RMDIR_MAX_ATTEMPTS + 1):
+                try:
+                    shutil.rmtree(child)
+                    break
+                except PermissionError:
+                    if attempt == _RMDIR_MAX_ATTEMPTS:
+                        raise
+                    print(
+                        f"{child} の削除に失敗しました（OneDriveの同期待ちの可能性）。"
+                        f"{_RMDIR_RETRY_WAIT_SECONDS}秒待って再試行します"
+                        f"（{attempt}/{_RMDIR_MAX_ATTEMPTS}）"
+                    )
+                    time.sleep(_RMDIR_RETRY_WAIT_SECONDS)
+        else:
+            child.unlink()
 
 
 def main() -> None:
@@ -59,8 +90,10 @@ def main() -> None:
     )
 
     if _TARGET_DIR.exists():
-        shutil.rmtree(_TARGET_DIR)
-    shutil.copytree(_VIEWER_DIST_DIR, _TARGET_DIR)
+        _clear_directory_contents(_TARGET_DIR)
+        shutil.copytree(_VIEWER_DIST_DIR, _TARGET_DIR, dirs_exist_ok=True)
+    else:
+        shutil.copytree(_VIEWER_DIST_DIR, _TARGET_DIR)
     print(f"wrote {_TARGET_DIR}")
 
 
