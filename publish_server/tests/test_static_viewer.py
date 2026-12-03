@@ -8,6 +8,17 @@
 from fastapi.testclient import TestClient
 
 from app import main as app_main
+from app.constants.paths import VIEWER_DIST_DIR
+
+
+def test_resolve_viewer_dist_dir_returns_the_shared_constant():
+    """配信先は`app.constants.paths.VIEWER_DIST_DIR`（`scripts/build_viewer.py`の
+    ビルド出力先と共通の定数）をそのまま返すこと。他のテストは全てこの関数を
+    monkeypatchで上書きするため、実体の戻り値自体を検証するテストが無かった
+    （単位7、test-coverage-reviewerレビュー2026-12-03：配信先とビルド出力先が別々に
+    ハードコードされていた場合のズレを、どのテストも検知できなかった点の是正）。"""
+    assert app_main.resolve_viewer_dist_dir() == VIEWER_DIST_DIR
+    assert VIEWER_DIST_DIR.name == "static_viewer"
 
 
 def _make_app_with_dist(monkeypatch, dist_dir, *, index_body="<html>michinari viewer</html>"):

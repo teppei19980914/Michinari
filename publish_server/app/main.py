@@ -32,16 +32,12 @@ from app.api.quiz_answer import router as quiz_answer_router
 from app.api.today import router as today_router
 from app.api.view import router as view_router
 from app.config import get_settings
+from app.constants.paths import VIEWER_DIST_DIR
 from app.constants.security import CSRF_HEADER_NAME
 from app.middleware.body_size_limit import compute_max_body_size
 from app.middleware.security_headers import register_security_headers_middleware
 
 API_V1_PREFIX = "/api/v1"
-
-#: 公開ビューアのビルド済み静的ファイルの既定の配置先（`scripts/build_viewer.py`が
-#: `publish_viewer/dist/`の内容をここへコピーする）。backendとは異なりPyInstaller配布
-#: （`sys.frozen`）の概念が無いため、常にこの1箇所を見る。
-_DEFAULT_VIEWER_DIST_DIR = Path(__file__).resolve().parents[1] / "static_viewer"
 
 
 def resolve_viewer_dist_dir() -> Path:
@@ -50,7 +46,7 @@ def resolve_viewer_dist_dir() -> Path:
     存在しなければ`create_app`側でマウントをスキップし、APIのみのサービスとして動作する
     （ビューアを別オリジンで分離デプロイする単位3の構成、またはビルド前の開発環境向け）。
     """
-    return _DEFAULT_VIEWER_DIST_DIR
+    return VIEWER_DIST_DIR
 
 
 class _SpaStaticFiles(StaticFiles):

@@ -873,13 +873,21 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 | （auth-reviewerの調査で判明、指摘外の副次的発見） | 情報 | FastAPI既定の`/openapi.json`・`/docs`・`/redoc`（Swagger UI/ReDoc）は`/api/`接頭辞にも`/health`にも一致しないため、`_is_api_path`の判定上は「ビューア」としてCSP`default-src 'self'`系が適用される。Swagger UIは既定でCDN読み込みのJS/CSSに依存するため、このCSPのもとでは正しく表示されない（単位1時点の`default-src 'none'`でも同様に機能しなかったため、今回の変更による後退ではない） | **対応せず・記録**：セキュリティ上の後退ではない（表示が壊れるだけで、情報漏洩等の実害はない）。本番でAPIドキュメントUIを無効化するかどうかは別途の運用判断であり、本単位の範囲外とする |
 | xss-reviewer | — | CSP値（`default-src 'self'`系）は妥当。ビルド済み`static_viewer/`にインラインスクリプト・スタイルは無く`'unsafe-inline'`は不要。公開ビューアの各画面に生HTML挿入系APIの使用なし。MIMEスニッフィング対策（`nosniff`）はパス分岐の外側で全レスポンスに適用されており、同一オリジン混在後も後退していない。`_is_api_path`とビューアのルーティング（`publish_viewer/src/constants/routes.ts`）に衝突なし | 問題なし |
 | xss-reviewer | LOW（テストカバレッジ） | `nosniff`等の共通ヘッダが静的配信レスポンスにも付くことを直接assertする回帰テストが無かった | 修正済み：`test_viewer_response_still_has_common_security_headers`を追加 |
+| dry-reviewer | MEDIUM | `scripts/build_viewer.py`の`_clear_directory_contents`が、`backend/scripts/build_package.py`の`_rmtree_with_retry`/`_rename_with_retry`と同じ目的（OneDrive同期待ちへのリトライ）を別々の実装で持っていた（別venv・別pyproject.tomlのため共通モジュール化はしないが、片手落ち修正のリスクを相互参照コメントで軽減すべき） | 修正済み：両者を相互参照するコメントを追加。あわせて`_clear_directory_contents`内でディレクトリ・ファイルいずれも同じ`_remove_with_retry`経由にし、ファイル削除だけ再試行機構を経由しない非対称な実装（test-coverage-reviewer指摘と同根）も解消 |
+| dry-reviewer | LOW | `_SpaStaticFiles`の複製（`backend/app/main.py`と同一実装）自体はD-12/D-23/D-24の設計方針により許容されるが、将来どちらか一方だけ修正される「片手落ち」リスクへの備えが無い | **対応せず・記録**：両ファイルを変更する際は互いを確認する旨、既存のコメントで既に言及済みと判断。新たな機械的同期の仕組みは本単位の範囲外 |
+| test-coverage-reviewer | MEDIUM | `_is_api_path`の前方一致ブランチ（`/api/`接頭辞）で実際にAPI用CSPが適用されることを直接assertするテストが無かった（`/health`の完全一致ブランチのみ検証済み） | 修正済み：`test_api_v1_prefixed_path_gets_the_strict_api_csp`を追加 |
+| test-coverage-reviewer | MEDIUM〜HIGH | `scripts/build_viewer.py`の`_clear_directory_contents`に単体テストが無かった（`backend/scripts/build_package.py`の同種のリトライ処理は手厚くテストされており、本プロジェクトの実質的な慣習から外れていた）。ディレクトリのみ再試行対象で、ファイルの削除は無防備に例外伝播する非対称な実装だった | 修正済み：`publish_server/tests/test_build_viewer.py`を新設（`pyproject.toml`に`pythonpath = ["scripts"]`を追加し`backend`と同じ方式でimport可能にした）。`_remove_with_retry`へ共通化しファイル・ディレクトリどちらも再試行対象に統一 |
+| test-coverage-reviewer | LOW | `resolve_viewer_dist_dir()`の既定の戻り値（`"static_viewer"`という配置先パス）自体を検証する素のテストが無く、`scripts/build_viewer.py`側の出力先パスと別々にハードコードされていたため、片方だけ変更した際のズレをどのテストも検知できなかった | 修正済み：配置先パスを`app/constants/paths.py`（新規）の`VIEWER_DIST_DIR`へ一元化し、`app/main.py`・`scripts/build_viewer.py`の両方がそこから参照するよう変更。`test_resolve_viewer_dist_dir_returns_the_shared_constant`を追加 |
+| test-coverage-reviewer | LOW（対応不要） | FastAPI既定の`/openapi.json`・`/docs`・`/redoc`はCSP分類上「ビューア」側（`default-src 'self'`系）になり、Swagger UIの既定のCDN読み込みスクリプトはブロックされる | **対応せず・記録**：単位1時点の`default-src 'none'`でも同様に機能しておらず、新規の退行ではない。本番でAPIドキュメントUIを提供するかは別途の運用判断（10章項目10の副次的発見と同様の性質） |
 
 **変更ファイル一覧**
 - `publish_server/app/main.py`（`_SpaStaticFiles`・`resolve_viewer_dist_dir`新設、静的マウント追加）
 - `publish_server/app/middleware/security_headers.py`（CSPのパス別分離）
 - `publish_server/scripts/build_viewer.py`（新規、ビューアのビルド＋配置スクリプト）
 - `publish_server/static_viewer/`（新規、ビルド済み公開ビューアの静的ファイル。通常は`dist/`系ディレクトリはgitignore対象だが、Render側にNode.jsが無いため例外的にコミット対象とする）
-- `publish_server/tests/test_static_viewer.py`（新規）
+- `publish_server/tests/test_static_viewer.py`・`test_build_viewer.py`（いずれも新規）
+- `publish_server/app/constants/paths.py`（新規、配信先パス`VIEWER_DIST_DIR`を`app/main.py`・`scripts/build_viewer.py`で共有する定数モジュール。レビュー指摘を受けて単位7内で追加）
+- `publish_server/pyproject.toml`（`pythonpath = ["scripts"]`を追加、`backend/pyproject.toml`と同方式で`scripts/build_viewer.py`をテストから`import build_viewer`できるようにする）
 - `docs/INFRASTRUCTURE.md`（同一オリジン配信を既定の構成として書き直し、別オリジン構成〈単位3〉は選択肢として残す。Supabase Session pooler・Render Build/Start Commandの取り違え防止・ドメイン不要の構成を反映）
 - `docs/開発Todo_Web公開_v1.0.md`（本節、D-30）
 - `docs/技術選定書_ミチナリ_v1.0.md` 10章（公開ビューアの配信方式の記載を更新）
@@ -895,9 +903,9 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 - 未ビルド時（`static_viewer/`不在）はマウント自体をスキップし、APIのみのサービスとして動作すること（単位3の別オリジン構成、またはビルド前の開発環境との互換性）
 - 実機検証：`uv run uvicorn app.main:app`で実際に起動し、ビルド済みの`static_viewer/`を使って`/`・`/health`・`/api/v1/auth/login`・静的アセットの応答とCSPヘッダを直接確認した（2026-12-02実施）
 
-**完了条件**：上記テスト全通過（publish_server 175件、カバレッジ100%）、`ruff check`／`ruff format --check`通過、観点別レビュー完了（確認済み）
+**完了条件**：上記テスト全通過（publish_server 182件、カバレッジ100%）、`ruff check`／`ruff format --check`通過、観点別レビュー完了（auth/xss/dry/style/test-coverage-reviewerすべて確認済み）
 
-**デグレ確認項目**：既存`publish_server`の165件（単位1〜6時点）が全件通過すること（確認済み）。単位3の別オリジン構成（独自ドメインを持つ利用者が今後選ぶ場合）の既存コード（`publish_viewer/`・CORS設定）に影響がないこと（確認済み）。`publish_viewer`79件・`tsc -b`も通過（確認済み）
+**デグレ確認項目**：既存`publish_server`の165件（単位1〜6時点）が全件通過すること（確認済み）。単位3の別オリジン構成（独自ドメインを持つ利用者が今後選ぶ場合）の既存コード（`publish_viewer/`・CORS設定）に影響がないこと（確認済み）。`publish_viewer`79件・`tsc -b`、`frontend`2160件も再確認し通過（確認済み）。`backend`3126件（本単位で修正した`test_api_schedule_revision.py`の日付動的化を含む）・OSVスキャン（475パッケージ、検出ゼロ）も確認済み
 
 **本単位と無関係な既存バグの修正（デグレ確認中に発覚）**：`backend/tests/test_api_schedule_revision.py`の日付リテラル依存（v1.6で「修正せず記録のみ」としていたもの）を、本単位の作業の一環でついでに修正した（`dt.date.today()`基準の動的な日付へ変更、既存の`test_api_dashboard.py`等と同じ慣例に統一）。Web公開機能のロジックには一切変更無し。`backend`全3126件がカバレッジ100%で通過することを確認した。
 

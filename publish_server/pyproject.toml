@@ -52,6 +52,9 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.params.Depends", "fastapi.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=app --cov-branch --cov-report=term-missing"
+# `scripts/build_viewer.py`をテストから`import build_viewer`できるようにする
+# （backend/pyproject.tomlの同設定・`backend/tests/test_build_package_*.py`と同じ方式）。
+pythonpath = ["scripts"]
 
 [tool.coverage.report]
 exclude_lines = ["pragma: no cover", "pragma: no branch"]
