@@ -6,6 +6,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.constants.enums import GoalCategory
 from app.database import get_db
 from app.models.goal import Goal
 from app.schemas.recap import (
@@ -21,6 +22,7 @@ router = APIRouter(tags=["recap"])
 
 
 def _detail(session: Session, theme) -> RecapThemeDetailRead:
+    goal = session.get(Goal, theme.goal_id)
     return RecapThemeDetailRead(
         id=theme.id,
         goal_id=theme.goal_id,
@@ -32,6 +34,7 @@ def _detail(session: Session, theme) -> RecapThemeDetailRead:
             for e in recap_service.theme_entries(session, theme)
         ],
         quiz_question_count=quiz_service.count_questions_for_theme(session, theme.id),
+        can_generate_quiz=goal.category == GoalCategory.EXAM,
     )
 
 

@@ -21,13 +21,12 @@ from app.constants.app_setting_keys import (
     RECAP_CLASSIFY_CHUNK_CHARS,
     VOCAB_QUIZ_REFERENCE_MAX_CHARS,
 )
-from app.constants.enums import AiPurpose, ConversationScope
+from app.constants.enums import AiPurpose, ConversationScope, GoalCategory
 from app.models.goal import Goal
 from app.models.quiz import QuizQuestion
 from app.models.recap import RecapTheme
 from app.services import (
     ai_context_exam,
-    ai_context_reading,
     quiz_block_parsing,
     quiz_service,
     recap_service,
@@ -35,6 +34,7 @@ from app.services import (
     theme_ai_dispatch,
     vocab_service,
 )
+from app.services.exceptions import ThemeQuizGoalCategoryError
 
 _logger = logging.getLogger(__name__)
 
@@ -91,8 +91,12 @@ def _send(
 def generate_for_theme(session: Session, goal: Goal, theme: RecapTheme) -> int:
     """テーマについてクイズを生成する（起動時バッチ・利用者操作「作り直す」の共通処理）。
 
+    今日の復習は資格試験目標に限る（仕様変更2026-12-03）ため、他カテゴリの目標では
+    出題先が無く無駄なAI呼び出し・孤立データになる。`ThemeQuizGoalCategoryError`を送出する。
     報告が1件も無い場合は何もしない。戻り値は採用した問題数。
     """
+    if goal.category != GoalCategory.EXAM:
+        raise ThemeQuizGoalCategoryError(goal.id)
     entries = recap_service.theme_entry_rows(session, theme)
     texts = [t for t in recap_service.entry_texts(session, entries) if t.text.strip()]
     if not texts:
@@ -177,15 +181,15 @@ def _themes_without_quiz(session: Session, goal: Goal) -> list[RecapTheme]:
 
 
 def run_all(session: Session) -> int:
-    """資格試験・読書の進行中の目標すべてについて、未生成テーマのクイズを生成する
+    """資格試験の進行中の目標すべてについて、未生成テーマのクイズを生成する
     （起動時バッチ。recap_generation_service.run_allの直後に呼ぶ）。
 
+    今日の復習は資格試験目標に限る（仕様変更2026-12-03）ため、読書目標は対象外とする
+    （対象のままだと出題先の無いクイズを生成するだけになる）。
     1件の失敗が他の目標を止めないよう、目標ごとに取り消して続行する
     （recap_generation_service.run_allと同方式）。戻り値は生成した問題の総件数。
     """
-    goals = ai_context_exam.list_active_exam_goals(
-        session
-    ) + ai_context_reading.list_active_reading_goals(session)
+    goals = ai_context_exam.list_active_exam_goals(session)
     total = 0
     for goal in goals:
         try:

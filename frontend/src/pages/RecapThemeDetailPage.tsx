@@ -117,6 +117,7 @@ function RecapThemeDetailContent({ theme }: { theme: RecapThemeDetail }) {
         onRename={(name) => renameMutation.mutate(name)}
         onMerge={(targetThemeId) => mergeMutation.mutate(targetThemeId)}
         onRebuild={() => rebuildMutation.mutate()}
+        canGenerateQuiz={theme.can_generate_quiz}
         quizQuestionCount={theme.quiz_question_count}
         isGeneratingQuiz={generateQuizMutation.isPending}
         onGenerateQuiz={() => generateQuizMutation.mutate()}

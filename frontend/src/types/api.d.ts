@@ -5337,6 +5337,8 @@ export interface components {
             entries: components["schemas"]["RecapThemeEntryRead"][];
             /** Quiz Question Count */
             quiz_question_count: number;
+            /** Can Generate Quiz */
+            can_generate_quiz: boolean;
         };
         /** RecapThemeEntryRead */
         RecapThemeEntryRead: {

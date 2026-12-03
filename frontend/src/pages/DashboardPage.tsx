@@ -75,6 +75,10 @@ export function DashboardPage() {
   const goalStats = dashboard.goal_stats.filter((stats) => stats.goal_id === targetGoalId)
   const todayQuota = dashboard.today_quota.filter((item) => item.goal_id === targetGoalId)
   const weeklyDigest = dashboard.weekly_digests.find((item) => item.goal_id === targetGoalId) ?? null
+  // 今日の復習は資格試験目標に限るため、読書・仕事目標では該当項目が無く0件扱いになる
+  // （仕様変更2026-12-03、目標の絞り込み）。
+  const todayQuizCount =
+    dashboard.today_quiz_counts.find((item) => item.goal_id === targetGoalId)?.count ?? 0
   const targetGoalCategory = goalsQuery.data?.find((goal) => goal.id === targetGoalId)?.category
   // 「進行中の目標があり、記録が一度も確定されていない」という実データ（ドメインイベント）
   // で判定する。location.stateのような遷移1回限りの状態には依存しない（S-4 4-2）ため、
@@ -123,7 +127,7 @@ export function DashboardPage() {
       ) : (
         <WeeklyDigestSection digest={weeklyDigest} />
       )}
-      <QuizTodaySection count={dashboard.today_quiz_count} />
+      {targetGoalId !== null && <QuizTodaySection goalId={targetGoalId} count={todayQuizCount} />}
       <RecentActivityCalendarSection today={dashboard.logical_date} />
       <OnThisDaySection onThisDay={dashboard.on_this_day} />
     </div>

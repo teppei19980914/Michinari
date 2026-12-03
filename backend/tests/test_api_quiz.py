@@ -234,3 +234,17 @@ def test_generate_theme_quiz_creates_questions(seeded_session, client, monkeypat
 def test_generate_theme_quiz_unknown_theme_returns_404(client):
     response = client.post("/api/v1/themes/999999/quiz/generate")
     assert response.status_code == 404
+
+
+def test_generate_theme_quiz_rejects_reading_goal(seeded_session, client):
+    """今日の復習は資格試験目標に限るため、読書目標のテーマでは生成を拒否する
+    （仕様変更2026-12-03、出題先の無いクイズを作らないため）。"""
+    from tests.reading_helpers import make_reading_goal
+
+    goal = make_reading_goal(seeded_session)
+    theme = seed_theme(seeded_session, goal, "テーマ", "本文", [dt.date(2026, 3, 9)])
+
+    response = client.post(f"/api/v1/themes/{theme.id}/quiz/generate")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "THEME_QUIZ_GOAL_CATEGORY"

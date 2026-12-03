@@ -12,6 +12,9 @@ type RecapThemeEditCardProps = {
   onRename: (name: string) => void
   onMerge: (targetThemeId: number) => void
   onRebuild: () => void
+  //: 今日の復習は資格試験目標に限るため、読書目標ではクイズ作成UIを出さない
+  //: （仕様変更2026-12-03）。
+  canGenerateQuiz: boolean
   quizQuestionCount: number
   isGeneratingQuiz: boolean
   onGenerateQuiz: () => void
@@ -26,6 +29,7 @@ export function RecapThemeEditCard({
   onRename,
   onMerge,
   onRebuild,
+  canGenerateQuiz,
   quizQuestionCount,
   isGeneratingQuiz,
   onGenerateQuiz,
@@ -95,19 +99,24 @@ export function RecapThemeEditCard({
         >
           {t('recapTheme.rebuildButton')}
         </Button>
-        <Button
-          variant="secondary"
-          disabled={isSaving || isGeneratingQuiz}
-          onClick={() => {
-            if (quizQuestionCount === 0 || window.confirm(t('recapTheme.quizRegenerateConfirm'))) {
-              onGenerateQuiz()
-            }
-          }}
-        >
-          {quizQuestionCount === 0
-            ? t('recapTheme.quizGenerateButton')
-            : t('recapTheme.quizRegenerateButton')}
-        </Button>
+        {canGenerateQuiz && (
+          <Button
+            variant="secondary"
+            disabled={isSaving || isGeneratingQuiz}
+            onClick={() => {
+              if (
+                quizQuestionCount === 0 ||
+                window.confirm(t('recapTheme.quizRegenerateConfirm'))
+              ) {
+                onGenerateQuiz()
+              }
+            }}
+          >
+            {quizQuestionCount === 0
+              ? t('recapTheme.quizGenerateButton')
+              : t('recapTheme.quizRegenerateButton')}
+          </Button>
+        )}
       </div>
     </Card>
   )

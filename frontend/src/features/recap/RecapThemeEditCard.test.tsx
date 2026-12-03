@@ -15,6 +15,7 @@ function renderCard(overrides: Partial<Parameters<typeof RecapThemeEditCard>[0]>
       themeName="メール関連"
       mergeCandidates={candidates}
       isSaving={false}
+      canGenerateQuiz={true}
       quizQuestionCount={0}
       isGeneratingQuiz={false}
       {...handlers}
@@ -146,5 +147,11 @@ describe('RecapThemeEditCard', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true)
+  })
+
+  it('今日の復習は資格試験目標に限るため、canGenerateQuizがfalseのときクイズ作成ボタンを出さない（仕様変更2026-12-03）', () => {
+    renderCard({ canGenerateQuiz: false })
+
+    expect(screen.queryByRole('button', { name: t('recapTheme.quizGenerateButton') })).toBeNull()
   })
 })
