@@ -14,13 +14,14 @@ from typing import Protocol
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.constants.enums import RecapSourceKind
+from app.constants.enums import GoalCategory, RecapSourceKind
 from app.constants.recap import RECAP_THEME_NAME_MAX_LENGTH
 from app.models.base import utcnow
 from app.models.book import Book
 from app.models.goal import Goal
 from app.models.recap import RecapEntry, RecapTheme, RecapThemeLink
 from app.models.record import DailyGoalDiary, DailyRecord, ReadingLog, diary_text_expr
+from app.services import exam_chat_text_service
 from app.services.exceptions import NotFoundError, RecapThemeNameConflictError
 
 THEME_NAME_MAX_LENGTH = RECAP_THEME_NAME_MAX_LENGTH
@@ -64,13 +65,71 @@ def _nonempty(column):
     return column.isnot(None) & (column != "")
 
 
+def _synthesize_chat_only_diary_rows(
+    session: Session,
+    goal: Goal,
+    start: dt.date,
+    end: dt.date,
+    known_dates: set[dt.date],
+) -> list[tuple[int, dt.date]]:
+    """日記が空（または未作成）でも、日次報告チャットでの発言がある日は、空の
+    `DailyGoalDiary`を用意してテーマ累積の対象に含める（仕様変更2026-12-03、判断3：
+    新規RecapSourceKindではなく既存のDIARY経路を拡張する方式。理由は`entry_texts`の
+    `_merge_exam_chat_text`docstring参照）。資格試験の目標のみが呼ぶ。
+    """
+    chat_texts = exam_chat_text_service.collect_user_chat_texts(session, goal.id, start, end)
+    candidate_dates = sorted(
+        record_date
+        for record_date, text in chat_texts.items()
+        if text.strip() and record_date not in known_dates
+    )
+    if not candidate_dates:
+        return []
+    existing_by_date = dict(
+        session.execute(
+            select(DailyRecord.record_date, DailyGoalDiary.id)
+            .join(DailyGoalDiary, DailyGoalDiary.daily_record_id == DailyRecord.id)
+            .where(
+                DailyGoalDiary.goal_id == goal.id,
+                DailyRecord.record_date.in_(candidate_dates),
+            )
+        ).all()
+    )
+    missing_dates = [d for d in candidate_dates if d not in existing_by_date]
+    daily_record_ids_by_date: dict[dt.date, int] = {}
+    if missing_dates:
+        daily_record_ids_by_date = dict(
+            session.execute(
+                select(DailyRecord.record_date, DailyRecord.id).where(
+                    DailyRecord.record_date.in_(missing_dates)
+                )
+            ).all()
+        )
+    rows: list[tuple[int, dt.date]] = [
+        (diary_id, record_date) for record_date, diary_id in existing_by_date.items()
+    ]
+    for record_date in missing_dates:
+        daily_record_id = daily_record_ids_by_date.get(record_date)
+        if daily_record_id is None:
+            # チャットがある日は日次報告が必ず存在するはずだが、データ不整合に対する防御。
+            continue
+        diary = DailyGoalDiary(
+            daily_record_id=daily_record_id, goal_id=goal.id, diary_body="", diary_learned=""
+        )
+        session.add(diary)
+        session.flush()
+        rows.append((diary.id, record_date))
+    return rows
+
+
 def collect_pending_entries(
     session: Session, goal: Goal, start: dt.date, end: dt.date
 ) -> list[RecapEntry]:
     """期間内の報告のうち、まだ RecapEntry がないものを登録し、未分類の全件を返す。
 
     資格試験は learned（学んだこと）を優先し、未入力の旧データだけ body（旧仕様の本文）を
-    使う。報告が空のものは対象外（テーマ分類する内容が無い）。
+    使う。報告が空のものは対象外（テーマ分類する内容が無い）。ただし資格試験の目標は、
+    日記が空でも日次報告チャットでの発言があればその日も対象に含める（仕様変更2026-12-03）。
     """
     diary_rows = session.execute(
         select(DailyGoalDiary.id, DailyRecord.record_date)
@@ -85,6 +144,11 @@ def collect_pending_entries(
             ),
         )
     ).all()
+    if goal.category == GoalCategory.EXAM:
+        known_dates = {record_date for _, record_date in diary_rows}
+        diary_rows = diary_rows + _synthesize_chat_only_diary_rows(
+            session, goal, start, end, known_dates
+        )
     reading_rows = session.execute(
         select(ReadingLog.id, DailyRecord.record_date)
         .join(Book, ReadingLog.book_id == Book.id)
@@ -162,8 +226,52 @@ def chunk_by_chars(texts: list[_HasText], budget: int):
         yield chunk
 
 
+def _merge_exam_chat_text(
+    session: Session,
+    diary_entries: list[RecapEntry],
+    texts: dict[tuple[RecapSourceKind, int], str],
+) -> None:
+    """資格試験の目標の日記本文へ、日次報告チャットでの発言を連結する（仕様変更
+    2026-12-03、判断2：新規RecapSourceKindを設けず既存のDIARY本文へ統合する方式を採る）。
+
+    新設のCHAT種別だと、1日分のチャットを指す安定した`source_id`が無い（`daily_record_id`
+    は目標をまたいで共有されるため、`RecapEntry`の`UniqueConstraint("source_kind",
+    "source_id")`と衝突しうる）。DIARY種別はすでに`DailyGoalDiary.id`という
+    goal×日付で一意なIDを持つため、ここへ統合する方が安全で変更も小さい。
+    """
+    goal_ids = {e.goal_id for e in diary_entries}
+    exam_goal_ids = {
+        goal_id
+        for goal_id, category in session.execute(
+            select(Goal.id, Goal.category).where(Goal.id.in_(goal_ids))
+        )
+        if category == GoalCategory.EXAM
+    }
+    if not exam_goal_ids:
+        return
+    entries_by_goal: dict[int, list[RecapEntry]] = defaultdict(list)
+    for entry in diary_entries:
+        if entry.goal_id in exam_goal_ids:
+            entries_by_goal[entry.goal_id].append(entry)
+    for goal_id, goal_entries in entries_by_goal.items():
+        dates = [e.record_date for e in goal_entries]
+        chat_texts = exam_chat_text_service.collect_user_chat_texts(
+            session, goal_id, min(dates), max(dates)
+        )
+        for entry in goal_entries:
+            chat_text = chat_texts.get(entry.record_date, "")
+            if not chat_text:
+                continue
+            key = (RecapSourceKind.DIARY, entry.source_id)
+            diary_text = texts.get(key, "")
+            texts[key] = f"{diary_text}\n{chat_text}" if diary_text else chat_text
+
+
 def entry_texts(session: Session, entries: list[RecapEntry]) -> list[EntryText]:
-    """分類・要約に渡す報告本文を、種類ごとに一括取得して返す（1件ずつ問い合わせない）。"""
+    """分類・要約に渡す報告本文を、種類ごとに一括取得して返す（1件ずつ問い合わせない）。
+
+    資格試験の目標のDIARY種別は、日次報告チャットでの発言も連結する（仕様変更2026-12-03）。
+    """
     diary_ids = [e.source_id for e in entries if e.source_kind is RecapSourceKind.DIARY]
     reading_ids = [e.source_id for e in entries if e.source_kind is RecapSourceKind.READING]
     texts: dict[tuple[RecapSourceKind, int], str] = {}
@@ -175,6 +283,9 @@ def entry_texts(session: Session, entries: list[RecapEntry]) -> list[EntryText]:
     if reading_ids:
         for log in session.scalars(select(ReadingLog).where(ReadingLog.id.in_(reading_ids))):
             texts[(RecapSourceKind.READING, log.id)] = log.recall_body
+    diary_entries = [e for e in entries if e.source_kind is RecapSourceKind.DIARY]
+    if diary_entries:
+        _merge_exam_chat_text(session, diary_entries, texts)
     return [
         EntryText(
             entry_id=e.id,

@@ -4,11 +4,17 @@ import datetime as dt
 
 from sqlalchemy import select
 
-from app.constants.enums import RecapSourceKind
+from app.constants.enums import AiPurpose, ChatRole, RecapSourceKind
 from app.models.recap import RecapEntry, RecapTheme, RecapThemeLink
+from app.models.record import DailyGoalDiary
 from app.services import recap_service, record_service_reading
 from tests import reading_helpers
-from tests.diary_helpers import finalize_diary, make_exam_goal
+from tests.diary_helpers import (
+    add_user_chat,
+    finalize_diary,
+    finalize_without_diary,
+    make_exam_goal,
+)
 
 # --- parse_classification ---
 
@@ -109,6 +115,51 @@ def test_collect_registers_reading_recall_records(seeded_session):
     assert pending[0].source_kind is RecapSourceKind.READING
 
 
+# --- 日次報告チャットの材料化（資格試験の目標のみ、仕様変更2026-12-03） ---
+
+
+def test_collect_includes_chat_only_day_by_synthesizing_an_empty_diary_row(seeded_session):
+    """日記が無い日でも、日次報告チャットでの発言があれば対象に含める（判断3）。"""
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_without_diary(seeded_session, day)
+    add_user_chat(seeded_session, goal, day, "SMTPはメール送信の仕組みです")
+
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    assert [e.record_date for e in pending] == [day]
+    assert pending[0].source_kind is RecapSourceKind.DIARY
+    synthesized = seeded_session.get(DailyGoalDiary, pending[0].source_id)
+    assert synthesized.diary_body == ""
+    assert synthesized.diary_learned == ""
+
+
+def test_collect_chat_only_day_is_idempotent(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_without_diary(seeded_session, day)
+    add_user_chat(seeded_session, goal, day, "SMTPはメール送信の仕組みです")
+
+    first = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+    recap_service.apply_classification(seeded_session, goal, {first[0].id: ["テーマ"]})
+    second = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    assert second == []
+    assert seeded_session.query(RecapEntry).count() == 1
+    assert seeded_session.query(DailyGoalDiary).count() == 1
+
+
+def test_collect_chat_only_day_does_not_apply_to_reading_goal(seeded_session):
+    """判断3の拡張は資格試験の目標のみ対象。読書目標はチャットがあっても対象外。"""
+    goal = reading_helpers.make_reading_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    add_user_chat(seeded_session, goal, day, "チャットの発言")
+
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    assert pending == []
+
+
 # --- entry_texts ---
 
 
@@ -145,6 +196,108 @@ def test_entry_texts_returns_recall_body_for_reading(seeded_session):
 
 def test_entry_texts_is_empty_for_no_entries(seeded_session):
     assert recap_service.entry_texts(seeded_session, []) == []
+
+
+# --- entry_texts：日次報告チャットの材料化（資格試験の目標のみ、仕様変更2026-12-03） ---
+
+
+def test_entry_texts_appends_chat_text_to_diary_text(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_diary(seeded_session, goal, day, diary_learned="SMTPの役割")
+    add_user_chat(seeded_session, goal, day, "SMTPは25番ポートを使う")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "SMTPの役割\nSMTPは25番ポートを使う"
+
+
+def test_entry_texts_uses_chat_text_alone_when_diary_is_empty(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_without_diary(seeded_session, day)
+    add_user_chat(seeded_session, goal, day, "SMTPは25番ポートを使う")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "SMTPは25番ポートを使う"
+
+
+def test_entry_texts_concatenates_multiple_chat_messages_in_sequence_order(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_without_diary(seeded_session, day)
+    add_user_chat(seeded_session, goal, day, "1つ目の発言", sequence=1)
+    add_user_chat(seeded_session, goal, day, "2つ目の発言", sequence=2)
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "1つ目の発言\n2つ目の発言"
+
+
+def test_entry_texts_excludes_assistant_replies(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_diary(seeded_session, goal, day, diary_learned="日記本文")
+    add_user_chat(seeded_session, goal, day, "利用者の発言", sequence=1)
+    add_user_chat(
+        seeded_session, goal, day, "AIの返信", sequence=2, role=ChatRole.ASSISTANT
+    )
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "日記本文\n利用者の発言"
+
+
+def test_entry_texts_excludes_other_purposes_and_null_goal_id(seeded_session):
+    """目標相談チャット等の他用途・旧データ（goal_id=NULL）は材料に含めない。"""
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_diary(seeded_session, goal, day, diary_learned="日記本文")
+    add_user_chat(
+        seeded_session, goal, day, "目標相談チャットの発言", purpose=AiPurpose.GOAL_CONSULTATION
+    )
+    add_user_chat(seeded_session, goal, day, "旧データの発言", goal_id=None)
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "日記本文"
+
+
+def test_entry_texts_excludes_other_goals_chat(seeded_session):
+    goal = make_exam_goal(seeded_session, name="目標A")
+    other_goal = make_exam_goal(seeded_session, name="目標B")
+    day = dt.date(2026, 3, 9)
+    finalize_diary(seeded_session, goal, day, diary_learned="日記本文")
+    add_user_chat(seeded_session, other_goal, day, "別目標の発言")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "日記本文"
+
+
+def test_entry_texts_does_not_merge_chat_for_reading_goal(seeded_session):
+    goal = reading_helpers.make_reading_goal(seeded_session)
+    book = reading_helpers.make_book(seeded_session, goal.id)
+    day = dt.date(2026, 3, 9)
+    record_service_reading.finalize_reading_record(
+        seeded_session,
+        day,
+        [reading_helpers.reading_log_item(book.id, recall_body="想起内容")],
+        day,
+    )
+    add_user_chat(seeded_session, goal, day, "チャットの発言")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "想起内容"
 
 
 # --- apply_classification ---

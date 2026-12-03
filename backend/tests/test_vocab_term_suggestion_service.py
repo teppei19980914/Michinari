@@ -10,7 +10,7 @@ from app.constants.enums import VocabTermSuggestionStatus
 from app.models.ai import AiForbiddenTerm
 from app.services import vocab_term_suggestion_service
 from app.services.exceptions import NotFoundError
-from tests.diary_helpers import finalize_diary, make_exam_goal
+from tests.diary_helpers import add_user_chat, finalize_diary, make_exam_goal
 from tests.quiz_helpers import stub_quiz_ai
 from tests.vocab_helpers import make_card, make_deck, make_reading_goal, set_setting
 
@@ -196,6 +196,98 @@ def test_generate_suggestions_does_not_call_ai_when_diary_contains_forbidden_ter
     seeded_session.add(AiForbiddenTerm(term="きんし語"))
     seeded_session.flush()
     finalize_diary(seeded_session, goal, day, diary_learned="今日はきんし語について学んだ。")
+    calls = stub_quiz_ai(monkeypatch, "きんし語")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert created == []
+    assert calls == []
+
+
+# --- 日次報告チャットの材料化（資格試験の目標のみ、仕様変更2026-12-03） ---
+
+
+def test_generate_suggestions_uses_chat_text_when_diary_is_empty(seeded_session, monkeypatch):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 11, 20)
+    finalize_diary(seeded_session, goal, day, diary_learned="")
+    add_user_chat(seeded_session, goal, day, "今日はTCPの仕組みを学んだ")
+    calls = stub_quiz_ai(monkeypatch, "TCP")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert len(calls) == 1
+    assert {s.term for s in created} == {"TCP"}
+    assert created[0].source_sentence == "今日はTCPの仕組みを学んだ"
+
+
+def test_generate_suggestions_uses_chat_text_when_there_is_no_diary_row(
+    seeded_session, monkeypatch
+):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 11, 20)
+    add_user_chat(seeded_session, goal, day, "今日はTCPの仕組みを学んだ")
+    calls = stub_quiz_ai(monkeypatch, "TCP")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert len(calls) == 1
+    assert {s.term for s in created} == {"TCP"}
+
+
+def test_generate_suggestions_merges_diary_and_chat_text(seeded_session, monkeypatch):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 11, 20)
+    finalize_diary(seeded_session, goal, day, diary_learned="今日はTCPの仕組みを学んだ")
+    add_user_chat(seeded_session, goal, day, "UDPについても質問した")
+    calls = stub_quiz_ai(monkeypatch, "TCP\nUDP")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert len(calls) == 1
+    terms = {s.term for s in created}
+    assert terms == {"TCP", "UDP"}
+    udp = next(s for s in created if s.term == "UDP")
+    assert udp.source_sentence == "UDPについても質問した"
+
+
+def test_generate_suggestions_excludes_assistant_chat_replies(seeded_session, monkeypatch):
+    """AIの返信から出てきた語句は、利用者の発言に実在しないため採用されない。"""
+    from app.constants.enums import ChatRole
+
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 11, 20)
+    add_user_chat(seeded_session, goal, day, "質問です")
+    add_user_chat(seeded_session, goal, day, "TCPはトランスポート層です", role=ChatRole.ASSISTANT)
+    calls = stub_quiz_ai(monkeypatch, "TCP")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert len(calls) == 1
+    assert created == []
+
+
+def test_generate_suggestions_excludes_other_goal_chat(seeded_session, monkeypatch):
+    goal = make_exam_goal(seeded_session, name="目標A")
+    other_goal = make_exam_goal(seeded_session, name="目標B")
+    day = dt.date(2026, 11, 20)
+    add_user_chat(seeded_session, other_goal, day, "今日はTCPの仕組みを学んだ")
+    calls = stub_quiz_ai(monkeypatch, "TCP")
+
+    created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)
+
+    assert created == []
+    assert calls == []
+
+
+def test_generate_suggestions_does_not_call_ai_when_chat_contains_forbidden_term(
+    seeded_session, monkeypatch
+):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 11, 20)
+    seeded_session.add(AiForbiddenTerm(term="きんし語"))
+    seeded_session.flush()
+    add_user_chat(seeded_session, goal, day, "今日はきんし語について学んだ")
     calls = stub_quiz_ai(monkeypatch, "きんし語")
 
     created = vocab_term_suggestion_service.generate_suggestions(seeded_session, goal, day)

@@ -186,17 +186,23 @@ def run_all(session: Session) -> int:
 
     今日の復習は資格試験目標に限る（仕様変更2026-12-03）ため、読書目標は対象外とする
     （対象のままだと出題先の無いクイズを生成するだけになる）。
-    1件の失敗が他の目標を止めないよう、目標ごとに取り消して続行する
-    （recap_generation_service.run_allと同方式）。戻り値は生成した問題の総件数。
+    1件の失敗が他のテーマ・目標を止めないよう、テーマごとに取り消して続行する
+    （recap_generation_service.run_for_goalのチャンク単位コミットと同じ考え方）。
+    目標単位でまとめてコミットすると、1テーマのAI呼び出し失敗（SQLiteの書き込みロック
+    競合等）で同じ目標の他のテーマの生成結果まで失われ、「今日の復習」に反映されるまで
+    次回起動を待つ範囲が不必要に広がる（2026-12-03、実機ログで確認した事象の再発防止）。
+    戻り値は生成した問題の総件数。
     """
     goals = ai_context_exam.list_active_exam_goals(session)
     total = 0
     for goal in goals:
-        try:
-            for theme in _themes_without_quiz(session, goal):
+        for theme in _themes_without_quiz(session, goal):
+            try:
                 total += generate_for_theme(session, goal, theme)
-            session.commit()
-        except Exception:  # noqa: BLE001 - 1件の失敗で起動時処理全体を止めないため意図的に握りつぶす
-            _logger.exception("復習クイズの生成に失敗しました: goal_id=%s", goal.id)
-            session.rollback()
+                session.commit()
+            except Exception:  # noqa: BLE001 - 1件の失敗で起動時処理全体を止めないため意図的に握りつぶす
+                _logger.exception(
+                    "復習クイズの生成に失敗しました: goal_id=%s theme_id=%s", goal.id, theme.id
+                )
+                session.rollback()
     return total

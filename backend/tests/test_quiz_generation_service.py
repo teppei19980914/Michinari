@@ -10,7 +10,7 @@ from app.constants.app_setting_keys import AI_MAX_PROMPT_CHARS
 from app.models.quiz import QuizQuestion
 from app.models.recap import RecapTheme
 from app.models.setting import AppSetting
-from app.services import quiz_generation_service, quiz_service
+from app.services import quiz_generation_service, quiz_service, recap_service
 from app.services.exceptions import RecapPromptTooLongError, ThemeQuizGoalCategoryError
 from tests.diary_helpers import make_exam_goal
 from tests.quiz_helpers import stub_quiz_ai
@@ -249,6 +249,28 @@ def test_prompt_exceeding_limit_is_not_sent(seeded_session, monkeypatch):
     assert calls == []
 
 
+def test_prompt_exceeding_limit_is_not_sent_for_chat_only_material(seeded_session, monkeypatch):
+    """日記が空でもチャットの発言のみで材料量が多い日は、既存の文字数予算チェックが
+    同じように働く（判断5：新規の予算設定は追加せず既存の仕組みに乗る、仕様変更2026-12-03）。
+    """
+    from tests.diary_helpers import add_user_chat, finalize_without_diary
+
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    finalize_without_diary(seeded_session, day)
+    add_user_chat(seeded_session, goal, day, "SMTPについての長い発言")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+    recap_service.apply_classification(seeded_session, goal, {pending[0].id: ["メール関連"]})
+    theme = seeded_session.query(RecapTheme).filter_by(goal_id=goal.id, name="メール関連").one()
+    _set_setting(seeded_session, AI_MAX_PROMPT_CHARS, "10")
+    calls = stub_quiz_ai(monkeypatch, _valid_block())
+
+    with pytest.raises(RecapPromptTooLongError):
+        quiz_generation_service.generate_for_theme(seeded_session, goal, theme)
+
+    assert calls == []
+
+
 def test_generate_for_theme_includes_matching_vocab_glossary_reference(seeded_session, monkeypatch):
     """報告本文に単語帳カードの用語が出てくる場合、参考用語として渡すこと（B-U6）。"""
     goal = make_exam_goal(seeded_session)
@@ -316,3 +338,31 @@ def test_run_all_one_goal_failure_does_not_stop_others(seeded_session, monkeypat
     total = quiz_generation_service.run_all(seeded_session)
 
     assert total == 1
+
+
+def test_run_all_one_theme_failure_does_not_roll_back_sibling_themes_of_the_same_goal(
+    seeded_session, monkeypatch
+):
+    """テーマ単位でコミットするため、同じ目標の他テーマの生成結果まで失われない
+    （仕様変更2026-12-03。従来は目標単位の一括コミットで、1テーマの失敗が同じ目標の
+    他テーマの生成結果まで巻き込んでいた）。
+    """
+    goal = make_exam_goal(seeded_session)
+    theme_ok = seed_theme(seeded_session, goal, "テーマOK", "本文", [dt.date(2026, 3, 9)])
+    theme_fail = seed_theme(seeded_session, goal, "テーマNG", "本文", [dt.date(2026, 3, 10)])
+
+    real_send = quiz_generation_service._send
+
+    def _boom(session, goal, theme, variables, *, scope_key):
+        if theme.id == theme_fail.id:
+            raise RuntimeError("boom")
+        return real_send(session, goal, theme, variables, scope_key=scope_key)
+
+    stub_quiz_ai(monkeypatch, _valid_block())
+    monkeypatch.setattr(quiz_generation_service, "_send", _boom)
+
+    total = quiz_generation_service.run_all(seeded_session)
+
+    assert total == 1
+    assert quiz_service.count_questions_for_theme(seeded_session, theme_ok.id) == 1
+    assert quiz_service.count_questions_for_theme(seeded_session, theme_fail.id) == 0
