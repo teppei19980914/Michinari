@@ -83,7 +83,7 @@ def test_get_due_questions_returns_only_questions_due_today_or_earlier(seeded_se
     due = _make_question(seeded_session, theme, next_due_date=TODAY)
     _make_question(seeded_session, theme, next_due_date=TODAY + dt.timedelta(days=1))
 
-    result = quiz_service.get_due_questions(seeded_session, TODAY)
+    result = quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
 
     assert [q.id for q in result] == [due.id]
 
@@ -93,7 +93,7 @@ def test_get_due_questions_excludes_non_active_goals(seeded_session):
     theme = _make_theme(seeded_session, goal)
     _make_question(seeded_session, theme, next_due_date=TODAY)
 
-    assert quiz_service.get_due_questions(seeded_session, TODAY) == []
+    assert quiz_service.get_due_questions(seeded_session, TODAY, goal.id) == []
 
 
 def test_get_due_questions_excludes_work_goals(seeded_session):
@@ -103,7 +103,34 @@ def test_get_due_questions_excludes_work_goals(seeded_session):
     theme = _make_theme(seeded_session, goal)
     _make_question(seeded_session, theme, next_due_date=TODAY)
 
-    assert quiz_service.get_due_questions(seeded_session, TODAY) == []
+    assert quiz_service.get_due_questions(seeded_session, TODAY, goal.id) == []
+
+
+def test_get_due_questions_excludes_reading_goals(seeded_session):
+    """今日の復習は資格試験目標に限る（仕様変更2026-12-03）。読書目標はテーマ由来の
+    問題があっても出題対象に含めない。
+    """
+    from tests.reading_helpers import make_reading_goal
+
+    goal = make_reading_goal(seeded_session)
+    theme = _make_theme(seeded_session, goal)
+    _make_question(seeded_session, theme, next_due_date=TODAY)
+
+    assert quiz_service.get_due_questions(seeded_session, TODAY, goal.id) == []
+
+
+def test_get_due_questions_excludes_other_goals(seeded_session):
+    """選択中の目標以外の問題は出題対象に含めない（仕様変更2026-12-03、目標の絞り込み）。"""
+    goal = make_exam_goal(seeded_session, name="目標A")
+    other_goal = make_exam_goal(seeded_session, name="目標B")
+    theme = _make_theme(seeded_session, goal)
+    other_theme = _make_theme(seeded_session, other_goal)
+    due = _make_question(seeded_session, theme, next_due_date=TODAY)
+    _make_question(seeded_session, other_theme, next_due_date=TODAY)
+
+    result = quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
+
+    assert [q.id for q in result] == [due.id]
 
 
 def test_get_due_questions_respects_daily_limit(seeded_session):
@@ -113,7 +140,7 @@ def test_get_due_questions_respects_daily_limit(seeded_session):
         _make_question(seeded_session, theme, next_due_date=TODAY)
     _set_setting(seeded_session, QUIZ_DAILY_LIMIT, "2")
 
-    assert len(quiz_service.get_due_questions(seeded_session, TODAY)) == 2
+    assert len(quiz_service.get_due_questions(seeded_session, TODAY, goal.id)) == 2
 
 
 def test_get_due_questions_succeeds_when_candidates_exactly_meet_the_daily_limit(seeded_session):
@@ -125,7 +152,7 @@ def test_get_due_questions_succeeds_when_candidates_exactly_meet_the_daily_limit
     questions = [_make_question(seeded_session, theme, next_due_date=TODAY) for _ in range(2)]
     _set_setting(seeded_session, QUIZ_DAILY_LIMIT, "2")
 
-    result = quiz_service.get_due_questions(seeded_session, TODAY)
+    result = quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
 
     assert {q.id for q in result} == {q.id for q in questions}
 
@@ -137,7 +164,7 @@ def test_get_due_questions_includes_vocab_sourced_questions(seeded_session):
     card = make_card(seeded_session, deck)
     vocab_question = _make_vocab_question(seeded_session, card, next_due_date=TODAY)
 
-    result = quiz_service.get_due_questions(seeded_session, TODAY)
+    result = quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
 
     assert [q.id for q in result] == [vocab_question.id]
 
@@ -151,7 +178,7 @@ def test_get_due_questions_mixes_theme_and_vocab_sources(seeded_session):
     card = make_card(seeded_session, deck)
     vocab_question = _make_vocab_question(seeded_session, card, next_due_date=TODAY)
 
-    result = quiz_service.get_due_questions(seeded_session, TODAY)
+    result = quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
 
     assert {q.id for q in result} == {theme_question.id, vocab_question.id}
 
@@ -162,7 +189,7 @@ def test_get_due_questions_excludes_vocab_question_when_deck_use_in_ai_is_false(
     card = make_card(seeded_session, deck)
     _make_vocab_question(seeded_session, card, next_due_date=TODAY)
 
-    assert quiz_service.get_due_questions(seeded_session, TODAY) == []
+    assert quiz_service.get_due_questions(seeded_session, TODAY, goal.id) == []
 
 
 def test_get_due_questions_excludes_vocab_question_from_non_active_goal(seeded_session):
@@ -171,7 +198,7 @@ def test_get_due_questions_excludes_vocab_question_from_non_active_goal(seeded_s
     card = make_card(seeded_session, deck)
     _make_vocab_question(seeded_session, card, next_due_date=TODAY)
 
-    assert quiz_service.get_due_questions(seeded_session, TODAY) == []
+    assert quiz_service.get_due_questions(seeded_session, TODAY, goal.id) == []
 
 
 def test_get_due_questions_order_is_stable_within_the_same_day_and_changes_the_next_day(
@@ -184,10 +211,17 @@ def test_get_due_questions_order_is_stable_within_the_same_day_and_changes_the_n
         _make_question(seeded_session, theme, next_due_date=TODAY)
     _set_setting(seeded_session, QUIZ_DAILY_LIMIT, "100")
 
-    order_today_first = [q.id for q in quiz_service.get_due_questions(seeded_session, TODAY)]
-    order_today_second = [q.id for q in quiz_service.get_due_questions(seeded_session, TODAY)]
+    order_today_first = [
+        q.id for q in quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
+    ]
+    order_today_second = [
+        q.id for q in quiz_service.get_due_questions(seeded_session, TODAY, goal.id)
+    ]
     order_tomorrow = [
-        q.id for q in quiz_service.get_due_questions(seeded_session, TODAY + dt.timedelta(days=1))
+        q.id
+        for q in quiz_service.get_due_questions(
+            seeded_session, TODAY + dt.timedelta(days=1), goal.id
+        )
     ]
 
     assert order_today_first == order_today_second

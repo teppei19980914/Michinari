@@ -55,11 +55,16 @@ def _question_read(
     )
 
 
-@router.get("/quiz/today", response_model=list[QuizQuestionRead])
-def get_today_quiz(session: Session = Depends(get_db)) -> list[QuizQuestionRead]:
-    """今日出題すべきクイズ（間隔が来たもの、1日の上限まで）を返す。"""
+@router.get("/goals/{goal_id}/quiz/today", response_model=list[QuizQuestionRead])
+def get_today_quiz(goal_id: int, session: Session = Depends(get_db)) -> list[QuizQuestionRead]:
+    """指定した目標について今日出題すべきクイズ（間隔が来たもの、1日の上限まで）を返す。
+
+    今日の復習は資格試験目標に限る（仕様変更2026-12-03）。読書・仕事の目標IDを指定した
+    場合は、出題対象が無いため空配列を返す（`quiz_service._ELIGIBLE_CATEGORIES`）。
+    """
+    goal = goal_service.get_goal(session, goal_id)
     today = goal_service.resolve_today(session)
-    questions = quiz_service.get_due_questions(session, today)
+    questions = quiz_service.get_due_questions(session, today, goal.id)
     theme_ids = {q.theme_id for q in questions if q.theme_id is not None}
     theme_names = {
         theme.id: theme.name

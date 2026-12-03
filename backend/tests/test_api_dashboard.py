@@ -111,7 +111,7 @@ def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_sessi
         "weekly_digests": [],
         "show_reminder_onboarding_prompt": True,
         "show_reminder_autostart_banner": True,
-        "today_quiz_count": 0,
+        "today_quiz_counts": [],
         "on_this_day": None,
     }
 
@@ -543,7 +543,39 @@ def test_dashboard_today_quiz_count_reflects_due_questions(seeded_session, clien
 
     body = client.get("/api/v1/dashboard").json()
 
-    assert body["today_quiz_count"] == 1
+    assert body["today_quiz_counts"] == [{"goal_id": goal.id, "count": 1}]
+
+
+def test_dashboard_today_quiz_counts_excludes_reading_goals(seeded_session, client):
+    """今日の復習は資格試験目標に限る（仕様変更2026-12-03）。読書目標のテーマ由来の
+    クイズが出題対象（間隔到来）であっても、ダッシュボードの件数には含めない。
+    """
+    from app.models.quiz import QuizQuestion
+    from tests.reading_helpers import make_reading_goal
+    from tests.recap_helpers import seed_theme
+
+    goal = make_reading_goal(seeded_session)
+    theme = seed_theme(seeded_session, goal, "テーマ", "本文", [dt.date(2026, 3, 9)])
+    seeded_session.add(
+        QuizQuestion(
+            theme_id=theme.id,
+            question_text="問題文",
+            choice_1="A",
+            choice_2="B",
+            choice_3="C",
+            choice_4="D",
+            correct_choice_index=0,
+            explanation="解説",
+            citation_date=dt.date(2026, 3, 9),
+            interval_index=0,
+            next_due_date=TODAY,
+        )
+    )
+    seeded_session.commit()
+
+    body = client.get("/api/v1/dashboard").json()
+
+    assert body["today_quiz_counts"] == []
 
 
 def test_dashboard_includes_on_this_day_entry_when_a_past_record_matches(seeded_session, client):

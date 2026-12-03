@@ -27,6 +27,7 @@ from app.models.record import WeeklySummary
 from app.schemas.dashboard import (
     DashboardRead,
     GoalCardRead,
+    GoalQuizCountRead,
     GoalStatsRead,
     MaterialSpeedRead,
     OnThisDayRead,
@@ -312,6 +313,16 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
 
     weekly_digests = [_build_weekly_digest(session, goal, today) for goal in active_goals]
 
+    # 今日の復習は資格試験目標に限る（仕様変更2026-12-03）。目標ごとの件数を返し、
+    # ダッシュボードは選択中の目標分のみを表示する（他の目標別項目と同じ設計）。
+    today_quiz_counts = [
+        GoalQuizCountRead(
+            goal_id=goal.id, count=len(quiz_service.get_due_questions(session, today, goal.id))
+        )
+        for goal in active_goals
+        if goal.category == GoalCategory.EXAM
+    ]
+
     today_quota = _build_today_quota(session, today, materials_by_id, effective_speed_by_material)
 
     slots_by_weekday = slot_service.group_slots_by_weekday(slot_service.get_active_slots(session))
@@ -345,6 +356,6 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
         weekly_digests=weekly_digests,
         show_reminder_onboarding_prompt=reminder_onboarding_flags.show_reminder_onboarding_prompt,
         show_reminder_autostart_banner=reminder_onboarding_flags.show_reminder_autostart_banner,
-        today_quiz_count=len(quiz_service.get_due_questions(session, today)),
+        today_quiz_counts=today_quiz_counts,
         on_this_day=on_this_day,
     )
