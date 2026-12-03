@@ -112,8 +112,8 @@ def _synthesize_chat_only_diary_rows(
     new_diaries: list[tuple[DailyGoalDiary, dt.date]] = []
     for record_date in missing_dates:
         daily_record_id = daily_record_ids_by_date.get(record_date)
-        if daily_record_id is None:
-            # チャットがある日は日次報告が必ず存在するはずだが、データ不整合に対する防御。
+        # チャットがある日は日次報告が必ず存在するため到達しない防御的分岐。
+        if daily_record_id is None:  # pragma: no cover
             continue
         diary = DailyGoalDiary(
             daily_record_id=daily_record_id, goal_id=goal.id, diary_body="", diary_learned=""
