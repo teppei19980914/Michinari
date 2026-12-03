@@ -297,6 +297,35 @@ def test_entry_texts_excludes_chat_containing_forbidden_term(seeded_session):
     assert texts[0].text == "日記本文"
 
 
+def test_entry_texts_checks_forbidden_terms_once_per_goal_not_per_entry(
+    seeded_session, monkeypatch
+):
+    """禁止語チェックはエントリ件数分ではなく目標ごとに1回だけ`ai_forbidden_term`を
+    問い合わせる（performance-reviewerレビューで検出したN+1の回帰防止）。"""
+    from app.ai import question_safety
+
+    goal = make_exam_goal(seeded_session)
+    days = [dt.date(2026, 3, d) for d in (9, 10, 11)]
+    for day in days:
+        finalize_diary(seeded_session, goal, day, diary_learned=f"{day}の日記")
+        add_user_chat(seeded_session, goal, day, f"{day}のチャット発言")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, days[0], days[-1])
+    assert len(pending) == 3
+
+    calls = []
+    original = question_safety.list_enabled_forbidden_term_keys
+
+    def counting_wrapper(session):
+        calls.append(1)
+        return original(session)
+
+    monkeypatch.setattr(question_safety, "list_enabled_forbidden_term_keys", counting_wrapper)
+
+    recap_service.entry_texts(seeded_session, pending)
+
+    assert len(calls) == 1
+
+
 def test_entry_texts_merges_chat_per_goal_when_multiple_goals_passed_together(seeded_session):
     """複数目標のエントリを1回のentry_textsへまとめて渡しても、目標ごとに正しく
     チャットが連結される（資格試験以外の目標のエントリはDIARY種別にならないため

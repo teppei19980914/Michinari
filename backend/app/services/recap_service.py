@@ -109,6 +109,7 @@ def _synthesize_chat_only_diary_rows(
     rows: list[tuple[int, dt.date]] = [
         (diary_id, record_date) for record_date, diary_id in existing_by_date.items()
     ]
+    new_diaries: list[tuple[DailyGoalDiary, dt.date]] = []
     for record_date in missing_dates:
         daily_record_id = daily_record_ids_by_date.get(record_date)
         if daily_record_id is None:
@@ -118,8 +119,10 @@ def _synthesize_chat_only_diary_rows(
             daily_record_id=daily_record_id, goal_id=goal.id, diary_body="", diary_learned=""
         )
         session.add(diary)
+        new_diaries.append((diary, record_date))
+    if new_diaries:
         session.flush()
-        rows.append((diary.id, record_date))
+        rows.extend((diary.id, record_date) for diary, record_date in new_diaries)
     return rows
 
 
@@ -242,13 +245,17 @@ def _merge_exam_chat_text(
 
     チャットは即興の自由記述であり、日記本文よりAIへの指示文的な言い回しが混入しやすい
     ため、禁止語（`ai_forbidden_term`）を含む日のチャットは連結せず読み飛ばす
-    （`vocab_term_suggestion_service.generate_suggestions`と同じ考え方）。
+    （`vocab_term_suggestion_service.generate_suggestions`と同じ考え方）。禁止語一覧は
+    エントリのループに入る前に1回だけ取得する（`question_safety.list_enabled_forbidden_term_keys`
+    のdocstring参照、ループ内で都度`contains_forbidden_term`を呼ぶとエントリ件数分の
+    N+1になる、performance-reviewerレビューで検出）。
 
     DIARY種別のRecapEntryは`DailyGoalDiary`からしか作られず、`DailyGoalDiary`は資格試験の
     目標に対してしか作られない（`record_service_exam.py`・本モジュールの
     `_synthesize_chat_only_diary_rows`のみが作成元）ため、ここで目標のカテゴリを
     再確認する必要はない。
     """
+    forbidden_keys = question_safety.list_enabled_forbidden_term_keys(session)
     entries_by_goal: dict[int, list[RecapEntry]] = defaultdict(list)
     for entry in diary_entries:
         entries_by_goal[entry.goal_id].append(entry)
@@ -259,7 +266,9 @@ def _merge_exam_chat_text(
         )
         for entry in goal_entries:
             chat_text = chat_texts.get(entry.record_date, "")
-            if not chat_text or question_safety.contains_forbidden_term(session, chat_text):
+            if not chat_text or question_safety.contains_any_forbidden_term(
+                chat_text, forbidden_keys
+            ):
                 continue
             key = (RecapSourceKind.DIARY, entry.source_id)
             diary_text = texts.get(key, "")
