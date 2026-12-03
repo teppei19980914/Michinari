@@ -14,6 +14,7 @@ from typing import Protocol
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.ai import question_safety
 from app.constants.enums import GoalCategory, RecapSourceKind
 from app.constants.recap import RECAP_THEME_NAME_MAX_LENGTH
 from app.models.base import utcnow
@@ -238,21 +239,19 @@ def _merge_exam_chat_text(
     は目標をまたいで共有されるため、`RecapEntry`の`UniqueConstraint("source_kind",
     "source_id")`と衝突しうる）。DIARY種別はすでに`DailyGoalDiary.id`という
     goal×日付で一意なIDを持つため、ここへ統合する方が安全で変更も小さい。
+
+    チャットは即興の自由記述であり、日記本文よりAIへの指示文的な言い回しが混入しやすい
+    ため、禁止語（`ai_forbidden_term`）を含む日のチャットは連結せず読み飛ばす
+    （`vocab_term_suggestion_service.generate_suggestions`と同じ考え方）。
+
+    DIARY種別のRecapEntryは`DailyGoalDiary`からしか作られず、`DailyGoalDiary`は資格試験の
+    目標に対してしか作られない（`record_service_exam.py`・本モジュールの
+    `_synthesize_chat_only_diary_rows`のみが作成元）ため、ここで目標のカテゴリを
+    再確認する必要はない。
     """
-    goal_ids = {e.goal_id for e in diary_entries}
-    exam_goal_ids = {
-        goal_id
-        for goal_id, category in session.execute(
-            select(Goal.id, Goal.category).where(Goal.id.in_(goal_ids))
-        )
-        if category == GoalCategory.EXAM
-    }
-    if not exam_goal_ids:
-        return
     entries_by_goal: dict[int, list[RecapEntry]] = defaultdict(list)
     for entry in diary_entries:
-        if entry.goal_id in exam_goal_ids:
-            entries_by_goal[entry.goal_id].append(entry)
+        entries_by_goal[entry.goal_id].append(entry)
     for goal_id, goal_entries in entries_by_goal.items():
         dates = [e.record_date for e in goal_entries]
         chat_texts = exam_chat_text_service.collect_user_chat_texts(
@@ -260,7 +259,7 @@ def _merge_exam_chat_text(
         )
         for entry in goal_entries:
             chat_text = chat_texts.get(entry.record_date, "")
-            if not chat_text:
+            if not chat_text or question_safety.contains_forbidden_term(session, chat_text):
                 continue
             key = (RecapSourceKind.DIARY, entry.source_id)
             diary_text = texts.get(key, "")

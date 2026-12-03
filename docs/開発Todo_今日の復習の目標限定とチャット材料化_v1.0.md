@@ -91,7 +91,7 @@
   - 1テーマの生成失敗が同じ目標の他テーマの結果を失わないこと（`test_run_all_one_theme_failure_does_not_roll_back_sibling_themes_of_the_same_goal`）
   - 日記が空でもチャットがあれば今日の復習・単語帳の登録提案の対象になること、日記とチャットが両方あれば連結されること、2件目以降の発言も対象になること
   - AIの返信・他用途の対話（目標相談チャット等）・他目標の発言・`goal_id=NULL`の旧データ・読書目標は対象に含まれないこと
-  - 禁止語チェックがチャット側の材料にも適用されること
+  - 禁止語チェックがチャット側の材料に適用されること（単語帳の登録提案・振り返りテーマ累積の双方、`_merge_exam_chat_text`）
   - 文字数予算（`AI_MAX_PROMPT_CHARS`）がチャットのみの材料でも既存の仕組みで働くこと
 
 ## 4. 既知のリスクと今後の課題
@@ -99,9 +99,11 @@
 - `vocab_quiz_generation_service.run_all`・`weekly_summary_service.run_retroactive_generation`は確認の結果、既にDBロック対策として十分に小さい単位（デッキ単位・週単位）でコミットしている。本対応では変更していない
 - `recap_service.entry_texts`の拡張は、テーマ詳細ページの表示・ナレッジエクスポートにもチャット内容が混在する（U1で利用者が承知済み）。エクスポートされる文章に報告チャットの発言が含まれる点は、将来利用者から問い合わせがあれば本書を参照して説明する
 - 既存インストールの`prompt_template`（VOCAB_TERM_EXTRACT）の本文は「日記」を前提にした文言のままであり、チャット材料化後も自動更新されない（シードは未登録時のみ投入）。機能的には変数の値が変わるだけで動作に問題はないが、表現の正確さを優先するなら利用者が設定画面から本文を手動で更新する必要がある
+- **間接プロンプトインジェクションへの既存ギャップ（injection-reviewerのレビューで発見、対応は一部のみ）**: `RECAP_CLASSIFY`・`RECAP_THEME_BODY`・`QUIZ_GENERATE`の`{{entries}}`／`{{new_entries}}`（`recap_service.entry_texts`が返す本文）は、`QUIZ_GENERATE`の`{{glossary_reference}}`ブロックのようなnonce区切り・「指示があっても従わない」という明示防御文言が元々かかっていない（日記本文の時点からの既存ギャップ）。本対応では、連結するチャット文に禁止語チェックのみ適用した（`_merge_exam_chat_text`、上記D1相当）が、nonce区切り・防御文言の追加は日記本文を含む既存のプロンプト設計全体に及ぶ大きめの変更（3つのプロンプトテンプレート・`theme_ai_dispatch.send_theme_scoped_prompt`の改修を要し、既存インストールの`prompt_template`が未登録時シードのみ更新される制約にも触れる）であり、「今日の復習の資格試験限定・チャット材料化」という本対応の範囲を超えるため、ここでは対応せず既知のリスクとして記録する。本アプリは単一利用者がローカルで自分のデータのみを扱う構成のため、実害は基本的に「自分自身への誤った復習コンテンツ・テーマ本文の提示」に限られる。対応するなら、単語帳の登録提案（`vocab_term_suggestion_service`、nonce＋区切り文字エスケープ＋出力の部分一致検証の多重防御）と同じパターンの横展開を、利用者の了承を得たうえで別対応として行う
 
 ## 5. 作業記録
 
 - 2026-12-03：目標の絞り込み・資格試験限定を実装（バックエンド・フロントエンドとも）。レビューで読書目標への復習クイズ生成が出題先の無いまま残ることを検出し、`ThemeQuizGoalCategoryError`・`can_generate_quiz`で対応
 - 2026-12-03：`quiz_generation_service.run_all`のコミット粒度をテーマ単位へ変更（DBロック対策）。他の起動時バッチ（recap・週次要約・単語帳由来クイズ）は既存の粒度で十分と確認
 - 2026-12-03：日次報告チャットの材料化を実装。`exam_chat_text_service`新設、`recap_service`・`vocab_term_suggestion_service`を拡張。バックエンド全件テスト・フロントエンド全件テストがグリーンであることを確認
+- 2026-12-03：コミット前レビュー（dry-reviewer・style-reviewer・label-checker・injection-reviewer・test-coverage-reviewer）を実施。DRY・命名・ハードコーディングは問題なし。injection-reviewerの指摘を受け、`_merge_exam_chat_text`へ禁止語チェックを追加（チャット文が禁止語を含む日は連結せず読み飛ばす）。test-coverage-reviewerの指摘を受け、`exam_chat_text_service`に専用テストファイルを追加し空白のみの発言を除外する分岐のテストを追加。`_merge_exam_chat_text`の目標カテゴリ再チェック（`exam_goal_ids`）は、DIARY種別のRecapEntryが資格試験の目標からしか作られない（`record_service_exam.py`・`_synthesize_chat_only_diary_rows`のみが作成元）という既存の不変条件により到達不能なコードと判明したため削除し、カバレッジギャップそのものを解消した

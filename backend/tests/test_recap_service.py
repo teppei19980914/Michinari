@@ -5,6 +5,7 @@ import datetime as dt
 from sqlalchemy import select
 
 from app.constants.enums import AiPurpose, ChatRole, RecapSourceKind
+from app.models.ai import AiForbiddenTerm
 from app.models.recap import RecapEntry, RecapTheme, RecapThemeLink
 from app.models.record import DailyGoalDiary
 from app.services import recap_service, record_service_reading
@@ -280,6 +281,48 @@ def test_entry_texts_excludes_other_goals_chat(seeded_session):
     texts = recap_service.entry_texts(seeded_session, pending)
 
     assert texts[0].text == "日記本文"
+
+
+def test_entry_texts_excludes_chat_containing_forbidden_term(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    day = dt.date(2026, 3, 9)
+    seeded_session.add(AiForbiddenTerm(term="きんし語"))
+    seeded_session.flush()
+    finalize_diary(seeded_session, goal, day, diary_learned="日記本文")
+    add_user_chat(seeded_session, goal, day, "今日はきんし語について学んだ")
+    pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
+
+    texts = recap_service.entry_texts(seeded_session, pending)
+
+    assert texts[0].text == "日記本文"
+
+
+def test_entry_texts_merges_chat_per_goal_when_multiple_goals_passed_together(seeded_session):
+    """複数目標のエントリを1回のentry_textsへまとめて渡しても、目標ごとに正しく
+    チャットが連結される（資格試験以外の目標のエントリはDIARY種別にならないため
+    連結対象に混ざらない）。"""
+    exam_goal = make_exam_goal(seeded_session, name="目標A")
+    reading_goal = reading_helpers.make_reading_goal(seeded_session, name="目標B")
+    book = reading_helpers.make_book(seeded_session, reading_goal.id)
+    day = dt.date(2026, 3, 9)
+    finalize_diary(seeded_session, exam_goal, day, diary_learned="資格の日記本文")
+    add_user_chat(seeded_session, exam_goal, day, "資格のチャット発言")
+    record_service_reading.finalize_reading_record(
+        seeded_session,
+        day,
+        [reading_helpers.reading_log_item(book.id, recall_body="読書の想起内容")],
+        day,
+    )
+    exam_pending = recap_service.collect_pending_entries(seeded_session, exam_goal, day, day)
+    reading_pending = recap_service.collect_pending_entries(seeded_session, reading_goal, day, day)
+    entries = exam_pending + reading_pending
+
+    texts = recap_service.entry_texts(seeded_session, entries)
+
+    goal_by_entry_id = {e.id: e.goal_id for e in entries}
+    texts_by_goal = {goal_by_entry_id[t.entry_id]: t.text for t in texts}
+    assert texts_by_goal[exam_goal.id] == "資格の日記本文\n資格のチャット発言"
+    assert texts_by_goal[reading_goal.id] == "読書の想起内容"
 
 
 def test_entry_texts_does_not_merge_chat_for_reading_goal(seeded_session):
