@@ -23,4 +23,7 @@ export const ERROR_CODES = {
 export const ERROR_REASONS = {
   /** 実績（study_log）が残る教材の削除拒否。 */
   MATERIAL_HAS_LOGS: 'MATERIAL_HAS_LOGS',
+  /** 公開サーバ側の件数上限超過（`actual_count`・`max_count`をdetailsに伴う、
+   * app/services/publish_exceptions.py PublishTooManyItemsError）。 */
+  PUBLISH_TOO_MANY_ITEMS: 'PUBLISH_TOO_MANY_ITEMS',
 } as const

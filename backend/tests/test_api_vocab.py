@@ -428,21 +428,6 @@ def test_confirm_vocab_import_unknown_deck_returns_404(client):
     assert response.status_code == 404
 
 
-def test_export_vocab_deck_returns_tab_separated_text(seeded_session, client):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_card(seeded_session, deck, term="用語", meaning="意味")
-
-    response = client.get(f"/api/v1/vocab-decks/{deck.id}/export")
-
-    assert response.status_code == 200
-    assert response.json()["text"] == "用語\t意味\t\t\n"
-
-
-def test_export_vocab_deck_unknown_id_returns_404(client):
-    assert client.get("/api/v1/vocab-decks/999999/export").status_code == 404
-
-
 # ---------------------------------------------------------------------------
 # 出題セッション・解答
 # ---------------------------------------------------------------------------
@@ -1503,29 +1488,3 @@ def test_confirm_vocab_import_situation_creates_situation_cards(seeded_session, 
     assert response.json()["created_count"] == 1
     card = vocab_service.list_cards_for_deck(seeded_session, deck.id)[0]
     assert card.card_type.value == "SITUATION"
-
-
-def test_export_vocab_deck_situation_returns_five_columns(seeded_session, client):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_situation_card(
-        seeded_session, deck, term="見出し", situation_text="状況", meaning="最善の対応"
-    )
-
-    response = client.get(
-        f"/api/v1/vocab-decks/{deck.id}/export", params={"card_type": "SITUATION"}
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["text"] == "見出し\t状況\t\t最善の対応\t\n"
-
-
-def test_export_vocab_deck_default_card_type_is_term(seeded_session, client):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_card(seeded_session, deck, term="用語", meaning="意味")
-
-    response = client.get(f"/api/v1/vocab-decks/{deck.id}/export")
-
-    assert response.status_code == 200, response.text
-    assert response.json()["text"] == "用語\t意味\t\t\n"

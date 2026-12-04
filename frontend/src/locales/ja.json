@@ -1907,7 +1907,8 @@
     "reasons": {
       "MATERIAL_HAS_LOGS": "この教材には実績が記録されているため削除できません。先に実績を削除するか、教材を編集してご利用ください",
       "WORK_MEMBER_HAS_REPORTS": "このメンバーには評価レポートが存在するため削除できません。無効化するか、評価レポートを踏まえたうえでご利用ください",
-      "ATTACHMENT_EXTRACTION_FAILED": "このPDFから文字情報を取り出せなかったため登録できませんでした。スキャン画像のみで構成されたPDF（画像からの文字認識には対応していません）の可能性があります。文字情報を含むPDFをご利用ください"
+      "ATTACHMENT_EXTRACTION_FAILED": "このPDFから文字情報を取り出せなかったため登録できませんでした。スキャン画像のみで構成されたPDF（画像からの文字認識には対応していません）の可能性があります。文字情報を含むPDFをご利用ください",
+      "PUBLISH_TOO_MANY_ITEMS": "公開できる件数の上限（{{max_count}}件）を超えています（現在{{actual_count}}件）。件数を減らしてから、もう一度お試しください"
     }
   },
   "recapTheme": {
@@ -2004,16 +2005,16 @@
         "INCORRECT_COUNT_DESC": "誤答数の多い順",
         "CONSECUTIVE_WRONG_DESC": "連続誤答数の多い順"
       },
-      "bulkImportTitle": "一括登録（貼り付け）",
+      "bulkImportTitle": "一括登録",
+      "bulkImportIntro": "①テンプレートをダウンロード→②Excel等で入力して保存→③ファイルを選んで取り込む、の順で複数の単語をまとめて登録できます。",
       "bulkImportCardTypeLabel": "取り込む種類",
-      "bulkImportPlaceholder": "Excel等からコピーした表を貼り付けてください（タブ区切り。列: 用語・意味・別名〈任意、|区切り〉・補足〈任意〉）",
-      "bulkImportPlaceholderSituation": "Excel等からコピーした表を貼り付けてください（タブ区切り。列: 見出し・状況・問い〈任意〉・最善の対応・解説〈任意〉）",
-      "bulkImportPreviewButton": "プレビュー",
+      "bulkImportTemplateButton": "テンプレートをダウンロード",
+      "bulkImportFileSelectButton": "ファイルを選んで取り込む",
+      "bulkImportTemplateFilenameSuffix": "テンプレート.csv",
+      "bulkImportSelectedFile": "選択したファイル: {{fileName}}",
       "bulkImportSummary": "取り込む件数: {{rowCount}}件 / エラー: {{errorCount}}件 / 重複: {{duplicateCount}}件",
       "bulkImportErrorRow": "{{line}}行目: {{reason}}",
-      "bulkImportConfirmButton": "この内容で登録する",
-      "exportCardTypeLabel": "書き出す種類",
-      "exportButton": "書き出す（タブ区切りテキスト）"
+      "bulkImportConfirmButton": "この内容で登録する"
     },
     "quiz": {
       "modeLabel": "出題形式",

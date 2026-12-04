@@ -2710,23 +2710,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/vocab-decks/{deck_id}/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Export Vocab Deck */
-        get: operations["export_vocab_deck_api_v1_vocab_decks__deck_id__export_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/vocab-decks/{deck_id}/quiz-sessions": {
         parameters: {
             query?: never;
@@ -6391,11 +6374,6 @@ export interface components {
             description?: string | null;
             /** Use In Ai */
             use_in_ai?: boolean | null;
-        };
-        /** VocabExportRead */
-        VocabExportRead: {
-            /** Text */
-            text: string;
         };
         /** VocabImportConfirmRead */
         VocabImportConfirmRead: {
@@ -12328,39 +12306,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VocabImportConfirmRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    export_vocab_deck_api_v1_vocab_decks__deck_id__export_get: {
-        parameters: {
-            query?: {
-                card_type?: components["schemas"]["VocabCardType"];
-            };
-            header?: never;
-            path: {
-                deck_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VocabExportRead"];
                 };
             };
             /** @description Validation Error */

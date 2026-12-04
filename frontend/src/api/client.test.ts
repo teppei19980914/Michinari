@@ -112,6 +112,21 @@ describe('ApiError', () => {
     expect(error.localizedMessage).toBe(t(`errors.${REGISTERED_CODE}`))
   })
 
+  it('interpolates numeric detail fields into the reason message', () => {
+    const error = new ApiError(REGISTERED_CODE, 'サーバ側の文言', [
+      { reason: ERROR_REASONS.PUBLISH_TOO_MANY_ITEMS, actual_count: 553, max_count: 500 },
+    ])
+
+    expect(error.localizedMessage).toBe(
+      t(`errors.reasons.${ERROR_REASONS.PUBLISH_TOO_MANY_ITEMS}`, {
+        actual_count: 553,
+        max_count: 500,
+      }),
+    )
+    expect(error.localizedMessage).toContain('553')
+    expect(error.localizedMessage).toContain('500')
+  })
+
   it('defaults requestId to undefined when not given', () => {
     expect(new ApiError(REGISTERED_CODE, 'message').requestId).toBeUndefined()
   })

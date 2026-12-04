@@ -1035,7 +1035,7 @@ def test_record_answer_persists_mode_and_correctness(seeded_session):
 
 
 # ---------------------------------------------------------------------------
-# 一括登録・エクスポート
+# 一括登録
 # ---------------------------------------------------------------------------
 
 
@@ -1235,25 +1235,8 @@ def test_confirm_bulk_import_rejects_when_exceeding_deck_capacity(seeded_session
         vocab_service.confirm_bulk_import(seeded_session, deck, rows)
 
 
-def test_export_deck_writes_tab_separated_text(seeded_session):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_card(seeded_session, deck, term="用語", meaning="意味", aliases="別名", note="補足")
-
-    text = vocab_service.export_deck(seeded_session, deck)
-
-    assert text == "用語\t意味\t別名\t補足\n"
-
-
-def test_export_deck_empty_deck_returns_empty_string(seeded_session):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-
-    assert vocab_service.export_deck(seeded_session, deck) == ""
-
-
 # ---------------------------------------------------------------------------
-# 一括登録・エクスポート（シチュエーションカード、開発Todo_単語帳_v1.0 要件F F-U8）
+# 一括登録（シチュエーションカード、開発Todo_単語帳_v1.0 要件F F-U8）
 # ---------------------------------------------------------------------------
 
 
@@ -1445,50 +1428,6 @@ def test_confirm_bulk_import_situation_creates_situation_cards(seeded_session):
     assert card.card_type == VocabCardType.SITUATION
     assert card.situation_text == "状況"
     assert card.question_text == "問い"
-
-
-def test_export_deck_situation_writes_five_columns(seeded_session):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_situation_card(
-        seeded_session,
-        deck,
-        term="見出し",
-        situation_text="状況",
-        question_text="問い",
-        meaning="最善の対応",
-        note="解説",
-    )
-
-    text = vocab_service.export_deck(seeded_session, deck, card_type=VocabCardType.SITUATION)
-
-    assert text == "見出し\t状況\t問い\t最善の対応\t解説\n"
-
-
-def test_export_deck_only_exports_cards_of_the_requested_type(seeded_session):
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_card(seeded_session, deck, term="用語")
-    make_situation_card(seeded_session, deck, term="見出し")
-
-    term_text = vocab_service.export_deck(seeded_session, deck, card_type=VocabCardType.TERM)
-    situation_text = vocab_service.export_deck(
-        seeded_session, deck, card_type=VocabCardType.SITUATION
-    )
-
-    assert "用語" in term_text and "見出し" not in term_text
-    assert "見出し" in situation_text and "用語" not in situation_text
-
-
-def test_export_deck_quotes_fields_containing_newlines(seeded_session):
-    """改行を含む項目は引用符で囲んで書き出す（`csv.writer`の既定動作、F-U8・F-D18）。"""
-    goal = make_exam_goal(seeded_session)
-    deck = make_deck(seeded_session, goal)
-    make_situation_card(seeded_session, deck, situation_text="1行目\n2行目")
-
-    text = vocab_service.export_deck(seeded_session, deck, card_type=VocabCardType.SITUATION)
-
-    assert '"1行目\n2行目"' in text
 
 
 # ---------------------------------------------------------------------------

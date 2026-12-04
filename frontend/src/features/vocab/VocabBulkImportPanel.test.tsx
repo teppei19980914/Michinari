@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { t } from '../../locales/t'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import { VocabBulkImportPanel } from './VocabBulkImportPanel'
+
+const previewVocabImport = vi.hoisted(() => vi.fn())
+const confirmVocabImport = vi.hoisted(() => vi.fn())
+vi.mock('../../api/vocab', () => ({ previewVocabImport, confirmVocabImport }))
+
+const downloadBlob = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/downloadBlob', () => ({ downloadBlob }))
+
+const DECK_ID = 1
+
+/** ファイル入力欄は視覚的に隠してあり、role でもラベルでも引けないため要素から直接取る
+ * （`DataManagementPage.test.tsx`と同じ方針）。 */
+const fileInput = (container: HTMLElement) =>
+  container.querySelector('input[type="file"]') as HTMLInputElement
+
+function csvFile(content: string, name = 'template.csv'): File {
+  return new File([content], name, { type: 'text/csv' })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+afterEach(() => {
+  cleanup()
+})
+
+describe('VocabBulkImportPanel のテンプレート', () => {
+  it('downloads a TERM template with the expected header row', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportTemplateButton') }))
+
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledOnce())
+    expect(downloadBlob.mock.calls[0][1]).toBe(
+      `${t('vocab.deckDetail.cardTypeOptions.TERM')}${t('vocab.deckDetail.bulkImportTemplateFilenameSuffix')}`,
+    )
+    const blob = downloadBlob.mock.calls[0][0] as Blob
+    // `Blob.text()`はUTF-8デコード時にBOMを除去するため、本文はBOM無しの文字列と比較し、
+    // BOMが実際に含まれることは生バイト列（UTF-8のBOM: EF BB BF）で別途確認する。
+    expect(await blob.text()).toBe(
+      `"${t('vocab.deckDetail.termLabel')}","${t('vocab.deckDetail.meaningLabel')}","${t(
+        'vocab.deckDetail.aliasesLabel',
+      )}","${t('vocab.deckDetail.noteLabel')}"\r\n`,
+    )
+    const firstBytes = new Uint8Array(await blob.arrayBuffer()).slice(0, 3)
+    expect(Array.from(firstBytes)).toEqual([0xef, 0xbb, 0xbf])
+  })
+
+  it('downloads a SITUATION template after switching the type', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    await user.selectOptions(
+      screen.getByLabelText(t('vocab.deckDetail.bulkImportCardTypeLabel')),
+      t('vocab.deckDetail.cardTypeOptions.SITUATION'),
+    )
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportTemplateButton') }))
+
+    expect(downloadBlob.mock.calls[0][1]).toBe(
+      `${t('vocab.deckDetail.cardTypeOptions.SITUATION')}${t('vocab.deckDetail.bulkImportTemplateFilenameSuffix')}`,
+    )
+  })
+})
+
+describe('VocabBulkImportPanel のファイル取り込み', () => {
+  it('strips the header row and previews the remaining rows', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
+      errors: [],
+      duplicate_count: 0,
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), {
+      target: { files: [csvFile('﻿"用語","意味"\r\n用語,意味\r\n')] },
+    })
+
+    await waitFor(() =>
+      expect(previewVocabImport).toHaveBeenCalledWith(DECK_ID, '用語,意味\r\n', 'TERM'),
+    )
+    expect(await screen.findByText(/取り込む件数: 1件/)).toBeDefined()
+    expect(screen.getByText('template.csv', { exact: false })).toBeDefined()
+  })
+
+  it('shows error rows from the preview', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [{ line_number: 1, reason: 'term is empty' }],
+      duplicate_count: 0,
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n,意味\r\n')] } })
+
+    expect(await screen.findByText(/1行目: term is empty/)).toBeDefined()
+  })
+
+  it('does nothing when the file dialog is dismissed without a file', async () => {
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [] } })
+
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(previewVocabImport).not.toHaveBeenCalled()
+  })
+
+  it('opens the file dialog from the file-select button', async () => {
+    const user = userEvent.setup()
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    const click = vi.spyOn(fileInput(container), 'click')
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportFileSelectButton') }))
+
+    expect(click).toHaveBeenCalledOnce()
+  })
+
+  it('clears the preview and selected file name when switching the card type', async () => {
+    const user = userEvent.setup()
+    previewVocabImport.mockResolvedValue({
+      rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
+      errors: [],
+      duplicate_count: 0,
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
+    await screen.findByText(/取り込む件数: 1件/)
+
+    await user.selectOptions(
+      screen.getByLabelText(t('vocab.deckDetail.bulkImportCardTypeLabel')),
+      t('vocab.deckDetail.cardTypeOptions.SITUATION'),
+    )
+
+    expect(screen.queryByText(/取り込む件数/)).toBeNull()
+    expect(screen.queryByText('template.csv', { exact: false })).toBeNull()
+  })
+
+  it('confirms with the mapped rows and clears state on success', async () => {
+    const user = userEvent.setup()
+    previewVocabImport.mockResolvedValue({
+      rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: '別名', note: '補足' }],
+      errors: [],
+      duplicate_count: 0,
+    })
+    confirmVocabImport.mockResolvedValue({ created_count: 1 })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
+    await screen.findByText(/取り込む件数: 1件/)
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportConfirmButton') }))
+
+    await waitFor(() =>
+      expect(confirmVocabImport).toHaveBeenCalledWith(
+        DECK_ID,
+        [
+          {
+            term: '用語',
+            meaning: '意味',
+            aliases: '別名',
+            note: '補足',
+            situation_text: undefined,
+            question_text: undefined,
+          },
+        ],
+        'TERM',
+      ),
+    )
+    await waitFor(() => expect(screen.queryByText(/取り込む件数/)).toBeNull())
+  })
+})

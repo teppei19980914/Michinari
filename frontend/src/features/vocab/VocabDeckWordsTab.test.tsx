@@ -22,7 +22,6 @@ vi.mock('../../api/vocab', () => ({
   checkVocabCard: vi.fn(),
   previewVocabImport: vi.fn(),
   confirmVocabImport: vi.fn(),
-  exportVocabDeck: vi.fn(),
 }))
 
 const getAiStatus = vi.hoisted(() => vi.fn())

@@ -131,8 +131,10 @@ function SituationCardFields({
 }
 
 /** 追加・編集フォーム（開発Todo_単語帳_v1.0 要件F）。種類は追加時にだけ選べる
- * （既存カードの種類は不変、F-D2。編集フォームは項目構成が種類ごとに異なる）。 */
-function VocabCardForm({
+ * （既存カードの種類は不変、F-D2。編集フォームは項目構成が種類ごとに異なる）。画面最上部の
+ * 手動追加UI（`VocabCardAddCard`）とカード一覧の編集行の両方から使うため export する
+ * （CODING_RULES.md①DRYの原則、開発Todo_単語登録画面UI刷新_v1.0 D-01）。 */
+export function VocabCardForm({
   deckId,
   card,
   onDone,
@@ -323,7 +325,6 @@ export function VocabCardList({ deckId }: { deckId: number }) {
   const [filter, setFilter] = useState<VocabCardFilterKey>('ALL')
   const [cardTypeFilter, setCardTypeFilter] = useState<VocabCardTypeKey>('ALL')
   const [sort, setSort] = useState<(typeof SORTS)[number]>('REGISTERED')
-  const [addOpen, setAddOpen] = useState(false)
 
   const cardsQuery = useQuery({
     queryKey: QUERY_KEYS.vocabCardsFiltered(deckId, filter, sort, cardTypeFilter),
@@ -380,16 +381,6 @@ export function VocabCardList({ deckId }: { deckId: number }) {
       {cardsQuery.data?.map((card: VocabCard) => (
         <VocabCardRow key={card.id} deckId={deckId} card={card} />
       ))}
-
-      {addOpen ? (
-        <Card>
-          <VocabCardForm deckId={deckId} onDone={() => setAddOpen(false)} />
-        </Card>
-      ) : (
-        <Button variant="secondary" onClick={() => setAddOpen(true)}>
-          {t('vocab.deckDetail.addCardTitle')}
-        </Button>
-      )}
     </div>
   )
 }
