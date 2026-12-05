@@ -1,15 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { PublishQuizPage } from './PublishQuizPage'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { quizAnswerResultFixture, quizQuestionPreviewFixture } from '../../test/fixtures'
+import { vocabCardFixture, vocabDeckDetailFixture } from '../../test/fixtures'
 import * as viewApi from '../../api/view'
-import * as quizAnswerApi from '../../api/quizAnswer'
 
 vi.mock('../../api/view')
-vi.mock('../../api/quizAnswer')
+
+const CARD_APPLE = vocabCardFixture({ local_card_id: 1, term: 'apple', meaning: 'りんご' })
+const CARD_BANANA = vocabCardFixture({ local_card_id: 2, term: 'banana', meaning: 'バナナ' })
+
+/** 問題文（term）からその問題の正解（meaning）を引く（出題はシャッフルされるため、
+ * どちらのカードが先に出ても対応できるようにする）。 */
+function correctAnswerFor(promptText: string): string {
+  return promptText === CARD_APPLE.term ? CARD_APPLE.meaning : CARD_BANANA.meaning
+}
 
 function renderQuizPage() {
   return renderWithProviders(
@@ -29,104 +36,119 @@ function renderQuizPageWithoutParam() {
   )
 }
 
+async function startQuiz() {
+  await userEvent.click(await screen.findByRole('button', { name: '出題をはじめる' }))
+}
+
 describe('PublishQuizPage', () => {
   it('URLにdeckIdが無い場合も空文字で取得を試み、戻るリンクを出さない（防御的分岐）', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockRejectedValue(new Error('fail'))
+    vi.mocked(viewApi.getVocabDeck).mockRejectedValue(new Error('fail'))
     renderQuizPageWithoutParam()
     expect(await screen.findByRole('alert')).not.toBe(null)
-    expect(viewApi.listQuizQuestions).toHaveBeenCalledWith('')
+    expect(viewApi.getVocabDeck).toHaveBeenCalledWith('')
     expect(screen.queryByText('単語帳に戻る')).toBe(null)
   })
 
-  it('csrfTokenが無い場合は空文字で回答を送信する（防御的分岐）', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([quizQuestionPreviewFixture()])
-    vi.mocked(quizAnswerApi.answerQuizQuestion).mockResolvedValue(quizAnswerResultFixture())
-    renderWithProviders(
-      <Routes>
-        <Route path="/vocab/:deckId/quiz" element={<PublishQuizPage />} />
-      </Routes>,
-      { initialEntries: ['/vocab/1/quiz'], auth: { csrfToken: null } },
-    )
-
-    await userEvent.click(await screen.findByRole('button', { name: 'りんご' }))
-
-    expect(quizAnswerApi.answerQuizQuestion).toHaveBeenCalledWith(1, 0, expect.any(String), '')
-  })
-
   it('取得失敗時はエラー表示を出し、再試行で再取得する', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockRejectedValue(new Error('fail'))
+    vi.mocked(viewApi.getVocabDeck).mockRejectedValue(new Error('fail'))
     renderQuizPage()
     expect(await screen.findByRole('alert')).not.toBe(null)
-    const callsBefore = vi.mocked(viewApi.listQuizQuestions).mock.calls.length
+    const callsBefore = vi.mocked(viewApi.getVocabDeck).mock.calls.length
     await userEvent.click(screen.getByRole('button', { name: '再試行' }))
-    expect(vi.mocked(viewApi.listQuizQuestions).mock.calls.length).toBeGreaterThan(callsBefore)
+    expect(vi.mocked(viewApi.getVocabDeck).mock.calls.length).toBeGreaterThan(callsBefore)
   })
 
   it('読み込み中はローディングを表示する', () => {
-    vi.mocked(viewApi.listQuizQuestions).mockReturnValue(new Promise(() => {}))
+    vi.mocked(viewApi.getVocabDeck).mockReturnValue(new Promise(() => {}))
     renderQuizPage()
     expect(screen.getByRole('status')).not.toBe(null)
   })
 
-  it('問題が無い場合は案内を表示する', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([])
+  it('出題可能なカードが2枚未満の場合は案内を表示する', async () => {
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE] }),
+    )
     renderQuizPage()
-    expect(await screen.findByText('問題がありません')).not.toBe(null)
+    expect(await screen.findByText('出題できるカードが足りません')).not.toBe(null)
   })
 
-  it('正誤件数の集計（ローカル解答実績のWeb同期）を表示する', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([
-      quizQuestionPreviewFixture({ answered_count: 3, correct_count: 2 }),
-    ])
+  it('意味の無いTERMカード・状況文の無いSITUATIONカードは出題対象から除外する', async () => {
+    const brokenTerm = vocabCardFixture({ local_card_id: 3, card_type: 'TERM', meaning: null })
+    const brokenSituation = vocabCardFixture({
+      local_card_id: 4,
+      card_type: 'SITUATION',
+      situation_text: null,
+    })
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE, brokenTerm, brokenSituation] }),
+    )
     renderQuizPage()
-    expect(await screen.findByText('解答済み 3 回・正解 2 回')).not.toBe(null)
+    expect(await screen.findByText('出題できるカードが足りません')).not.toBe(null)
   })
 
-  it('正解を選ぶと正解表示・解説を表示し、次へ進むと完了表示になる', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([quizQuestionPreviewFixture()])
-    vi.mocked(quizAnswerApi.answerQuizQuestion).mockResolvedValue(
-      quizAnswerResultFixture({ is_correct: true, correct_choice_index: 0 }),
+  it('出題を開始すると問題が表示され、正解を選ぶと正解表示になる', async () => {
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE, CARD_BANANA] }),
     )
     renderQuizPage()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'りんご' }))
+    expect(await screen.findByText('出題数')).not.toBe(null)
+    await startQuiz()
+
+    const prompt = (await screen.findByText(/apple|banana/)).textContent ?? ''
+    await userEvent.click(screen.getByRole('button', { name: correctAnswerFor(prompt) }))
 
     expect(await screen.findByText('正解')).not.toBe(null)
-    expect(screen.getByText('appleはりんごです。')).not.toBe(null)
-    expect(quizAnswerApi.answerQuizQuestion).toHaveBeenCalledWith(
-      1,
-      0,
-      expect.any(String),
-      'test-csrf-token',
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: '次の問題へ' }))
-    expect(await screen.findByText('すべての問題に回答しました')).not.toBe(null)
   })
 
   it('不正解を選ぶと不正解表示になる', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([quizQuestionPreviewFixture()])
-    vi.mocked(quizAnswerApi.answerQuizQuestion).mockResolvedValue(
-      quizAnswerResultFixture({ is_correct: false, correct_choice_index: 0 }),
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE, CARD_BANANA] }),
     )
     renderQuizPage()
+    await startQuiz()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'バナナ' }))
+    const prompt = (await screen.findByText(/apple|banana/)).textContent ?? ''
+    const correct = correctAnswerFor(prompt)
+    const wrongLabel = correct === CARD_APPLE.meaning ? CARD_BANANA.meaning : CARD_APPLE.meaning
+    await userEvent.click(screen.getByRole('button', { name: wrongLabel }))
 
     expect(await screen.findByText('不正解')).not.toBe(null)
   })
 
-  it('回答送信に失敗した場合は再試行できる', async () => {
-    vi.mocked(viewApi.listQuizQuestions).mockResolvedValue([quizQuestionPreviewFixture()])
-    vi.mocked(quizAnswerApi.answerQuizQuestion)
-      .mockRejectedValueOnce(new Error('network'))
-      .mockResolvedValueOnce(quizAnswerResultFixture())
+  it('選んだ後は選択肢が無効化され、同じ問題への再クリックを受け付けない（防御的分岐）', async () => {
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE, CARD_BANANA] }),
+    )
     renderQuizPage()
+    await startQuiz()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'りんご' }))
-    await waitFor(() => expect(screen.getByRole('alert')).not.toBe(null))
-
-    await userEvent.click(screen.getByRole('button', { name: '再試行' }))
+    const prompt = (await screen.findByText(/apple|banana/)).textContent ?? ''
+    const correct = correctAnswerFor(prompt)
+    await userEvent.click(screen.getByRole('button', { name: correct }))
     expect(await screen.findByText('正解')).not.toBe(null)
+
+    const wrongLabel = correct === CARD_APPLE.meaning ? CARD_BANANA.meaning : CARD_APPLE.meaning
+    expect(screen.getByRole('button', { name: wrongLabel })).toBeDisabled()
+  })
+
+  it('全問終了すると正答数と完了表示を出し、もう一度挑戦すると出題設定に戻る', async () => {
+    vi.mocked(viewApi.getVocabDeck).mockResolvedValue(
+      vocabDeckDetailFixture({ cards: [CARD_APPLE, CARD_BANANA] }),
+    )
+    renderQuizPage()
+    await startQuiz()
+
+    for (let i = 0; i < 2; i += 1) {
+      const prompt = (await screen.findByText(/apple|banana/)).textContent ?? ''
+      await userEvent.click(screen.getByRole('button', { name: correctAnswerFor(prompt) }))
+      await userEvent.click(await screen.findByRole('button', { name: '次の問題へ' }))
+    }
+
+    expect(await screen.findByText('すべての問題に回答しました')).not.toBe(null)
+    expect(screen.getByText('2 / 2 正解')).not.toBe(null)
+
+    await userEvent.click(screen.getByRole('button', { name: 'もう一度挑戦する' }))
+    expect(await screen.findByText('出題数')).not.toBe(null)
   })
 })

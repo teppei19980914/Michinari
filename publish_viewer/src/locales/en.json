@@ -39,14 +39,15 @@
   "quiz": {
     "backToDeckLink": "Back to deck",
     "progressLabel": "{{current}} / {{total}}",
-    "submitButton": "Submit",
     "correctLabel": "Correct",
     "incorrectLabel": "Incorrect",
-    "explanationHeading": "Explanation",
     "nextButton": "Next question",
     "completedHeading": "You answered all the questions",
-    "noQuestions": "No questions",
-    "answerStatsLabel": "Answered {{answeredCount}} times, correct {{correctCount}} times"
+    "notEnoughCards": "Not enough cards to start a quiz",
+    "questionCountLabel": "Number of questions",
+    "startButton": "Start quiz",
+    "scoreSummary": "{{correct}} / {{total}} correct",
+    "restartButton": "Try again"
   },
   "common": {
     "loading": "Loading…",

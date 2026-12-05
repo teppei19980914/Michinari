@@ -302,7 +302,7 @@ def test_deleting_goal_unpublishes_without_history(seeded_session, client, conne
     response = client.delete(f"/api/v1/goals/{goal.id}")
 
     assert response.status_code == 204
-    assert ("delete_gantt", (_SERVER_URL, "fake-api-token", goal.id)) in fake_client
+    assert ("delete_gantt", (_SERVER_URL, "fake-api-token", goal.id, 60)) in fake_client
     assert seeded_session.query(PublishTarget).count() == 0
     assert seeded_session.query(PublishUnpublishHistory).count() == 0
 
@@ -385,7 +385,7 @@ def test_deleting_vocab_deck_removes_orphaned_publish_target(
 
     assert response.status_code == 200
     assert seeded_session.query(PublishTarget).count() == 0
-    assert ("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id)) in fake_client
+    assert ("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id, 60)) in fake_client
 
 
 # ---- 履歴 --------------------------------------------------------------------------

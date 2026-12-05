@@ -2,12 +2,10 @@ import type { Account } from '../api/auth'
 import type {
   GanttSnapshotDetail,
   GanttSnapshotListItem,
-  QuizQuestionPreview,
   VocabCard,
   VocabDeckDetail,
   VocabDeckListItem,
 } from '../api/view'
-import type { QuizAnswerResult } from '../api/quizAnswer'
 
 export function accountFixture(overrides: Partial<Account> = {}): Account {
   return { id: 1, username: 'alice', created_at: '2026-01-01T00:00:00Z', ...overrides }
@@ -84,31 +82,6 @@ export function vocabDeckDetailFixture(overrides: Partial<VocabDeckDetail> = {})
     deck_name: '英単語',
     cards: [vocabCardFixture()],
     updated_at: '2026-01-01T00:00:00Z',
-    ...overrides,
-  }
-}
-
-export function quizQuestionPreviewFixture(
-  overrides: Partial<QuizQuestionPreview> = {},
-): QuizQuestionPreview {
-  return {
-    id: 1,
-    question_text: 'appleの意味は？',
-    choice_1: 'りんご',
-    choice_2: 'バナナ',
-    choice_3: 'みかん',
-    choice_4: 'ぶどう',
-    answered_count: 0,
-    correct_count: 0,
-    ...overrides,
-  }
-}
-
-export function quizAnswerResultFixture(overrides: Partial<QuizAnswerResult> = {}): QuizAnswerResult {
-  return {
-    is_correct: true,
-    correct_choice_index: 0,
-    explanation: 'appleはりんごです。',
     ...overrides,
   }
 }
