@@ -84,6 +84,7 @@ from app.constants.app_setting_keys import (
     ON_THIS_DAY_ENABLED,
     ON_THIS_DAY_SHOW_PROBABILITY,
     PUBLISH_CONNECTED,
+    PUBLISH_HTTP_TIMEOUT_SECONDS,
     PUBLISH_SERVER_URL,
     PUBLISH_USERNAME,
     QUICK_RECORD_LAST_MODE_EXAM,
@@ -398,6 +399,7 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
     PUBLISH_SERVER_URL: ("", AppSettingValueType.STRING),
     PUBLISH_USERNAME: ("", AppSettingValueType.STRING),
     PUBLISH_CONNECTED: ("false", AppSettingValueType.BOOLEAN),
+    PUBLISH_HTTP_TIMEOUT_SECONDS: ("60", AppSettingValueType.INTEGER),
 }
 
 INITIAL_PROMPT_TEMPLATES: dict[AiPurpose, str] = {

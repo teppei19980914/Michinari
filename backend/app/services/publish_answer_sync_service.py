@@ -49,7 +49,9 @@ def _reconstruct_chosen_index(is_correct: bool, correct_choice_index: int) -> in
     return (correct_choice_index + 1) % 4
 
 
-def sync_pending_answers(session: Session, server_url: str, api_token: str, deck_id: int) -> int:
+def sync_pending_answers(
+    session: Session, server_url: str, api_token: str, deck_id: int, timeout_seconds: int
+) -> int:
     """未アップロードの解答ログをpublish_serverへ送り、成功分の`uploaded_at`を更新する。
 
     返り値はアップロードした件数。対象が無い場合は何もせず0を返す（接続未確認でも
@@ -86,7 +88,9 @@ def sync_pending_answers(session: Session, server_url: str, api_token: str, deck
                 "client_answer_uuid": log.client_answer_uuid,
             }
         )
-    publish_client_service.upload_quiz_answers(server_url, api_token, deck_id, entries)
+    publish_client_service.upload_quiz_answers(
+        server_url, api_token, deck_id, entries, timeout_seconds
+    )
 
     now = utcnow()
     for log in logs:
