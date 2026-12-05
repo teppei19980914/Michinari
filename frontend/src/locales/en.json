@@ -1994,7 +1994,8 @@
     "reasons": {
       "MATERIAL_HAS_LOGS": "This material can't be deleted because it has recorded results. Delete the results first, or edit the material instead",
       "WORK_MEMBER_HAS_REPORTS": "This member can't be deleted because evaluation reports exist. Deactivate them instead, or proceed after reviewing the evaluation reports",
-      "ATTACHMENT_EXTRACTION_FAILED": "Could not register this PDF because no text could be extracted from it. It may consist only of scanned images (text recognition from images is not supported). Please use a PDF that contains text"
+      "ATTACHMENT_EXTRACTION_FAILED": "Could not register this PDF because no text could be extracted from it. It may consist only of scanned images (text recognition from images is not supported). Please use a PDF that contains text",
+      "PUBLISH_TOO_MANY_ITEMS": "This exceeds the publish limit of {{max_count}} items (currently {{actual_count}}). Reduce the number of items and try again"
     }
   },
   "recapTheme": {
@@ -2100,16 +2101,16 @@
         "INCORRECT_COUNT_DESC": "Most incorrect first",
         "CONSECUTIVE_WRONG_DESC": "Longest wrong streak first"
       },
-      "bulkImportTitle": "Bulk add (paste)",
+      "bulkImportTitle": "Bulk add",
+      "bulkImportIntro": "Download the template, fill it in with Excel etc. and save it, then select the file to import several words at once.",
       "bulkImportCardTypeLabel": "Type to import",
-      "bulkImportPlaceholder": "Paste a table copied from Excel etc. (tab-separated. Columns: term, meaning, aliases (optional, separated by |), note (optional))",
-      "bulkImportPlaceholderSituation": "Paste a table copied from Excel etc. (tab-separated. Columns: heading, situation, question (optional), best response, explanation (optional))",
-      "bulkImportPreviewButton": "Preview",
+      "bulkImportTemplateButton": "Download template",
+      "bulkImportFileSelectButton": "Select a file to import",
+      "bulkImportTemplateFilenameSuffix": "_template.csv",
+      "bulkImportSelectedFile": "Selected file: {{fileName}}",
       "bulkImportSummary": "{{rowCount}} rows to import / {{errorCount}} errors / {{duplicateCount}} duplicates",
       "bulkImportErrorRow": "Line {{line}}: {{reason}}",
-      "bulkImportConfirmButton": "Add these cards",
-      "exportCardTypeLabel": "Type to export",
-      "exportButton": "Export (tab-separated text)"
+      "bulkImportConfirmButton": "Add these cards"
     },
     "quiz": {
       "modeLabel": "Question format",

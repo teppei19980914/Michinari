@@ -143,10 +143,6 @@ class VocabImportConfirmRead(BaseModel):
     created_count: int
 
 
-class VocabExportRead(BaseModel):
-    text: str
-
-
 class VocabQuizSessionRequest(BaseModel):
     #: TERMカードの出題形式。SITUATIONカードは常にFLASH_SITUATION（開発Todo_単語帳_v1.0
     #: 要件F F-D8、「両方」選択時は問題ごとに実際の形式が異なる）。

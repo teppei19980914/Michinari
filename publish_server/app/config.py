@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     #: 値はソースに直接書かず、ここ（publish_server側設定＝環境変数）へ外部化する
     #: （ローカルの`app_setting`は別プロセスのため直接参照できない、D-20根拠）。
     max_snapshot_bytes: int = 2 * 1024 * 1024
-    max_vocab_cards: int = 500
+    max_vocab_cards: int = 600
     max_quiz_questions: int = 1000
     max_field_chars: int = 2000
     #: ローカル解答実績のWeb同期（単位4拡張）での1回のアップロードに含めてよい件数の上限。

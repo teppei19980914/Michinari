@@ -30,7 +30,6 @@ from app.schemas.vocab import (
     VocabDeckRead,
     VocabDeckReorderRequest,
     VocabDeckUpdateRequest,
-    VocabExportRead,
     VocabImportConfirmRead,
     VocabImportConfirmRequest,
     VocabImportErrorRead,
@@ -365,14 +364,6 @@ def confirm_vocab_import(
     )
     session.commit()
     return VocabImportConfirmRead(created_count=created_count)
-
-
-@router.get("/vocab-decks/{deck_id}/export", response_model=VocabExportRead)
-def export_vocab_deck(
-    deck_id: int, card_type: VocabCardType = VocabCardType.TERM, session: Session = Depends(get_db)
-) -> VocabExportRead:
-    deck = vocab_service.get_deck(session, deck_id)
-    return VocabExportRead(text=vocab_service.export_deck(session, deck, card_type=card_type))
 
 
 #: 自己採点（カードをめくる）方式のモード。シチュエーションカードのFLASH_SITUATIONも

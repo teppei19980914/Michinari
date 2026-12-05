@@ -19,7 +19,12 @@ import {
 } from '../../api/vocab'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { CardTypeFilterSelect } from './CardTypeFilterSelect'
-import { VOCAB_CARD_FILTER_KEYS, type VocabCardFilterKey, type VocabCardTypeKey } from './vocabCardFilters'
+import {
+  VOCAB_CARD_FILTER_KEYS,
+  VOCAB_CARD_TYPES_WITHOUT_ALL,
+  type VocabCardFilterKey,
+  type VocabCardTypeKey,
+} from './vocabCardFilters'
 
 const SORTS = ['REGISTERED', 'ACCURACY_ASC', 'INCORRECT_COUNT_DESC', 'CONSECUTIVE_WRONG_DESC'] as const
 
@@ -130,9 +135,49 @@ function SituationCardFields({
   )
 }
 
+/** 「カードの種類」欄。既存カードは種類を変更できないため固定表示にする（F-D2）。
+ * `VocabCardForm`を100行以内に保つための分割（CODING_RULES.md「保守性（複雑度）」）。 */
+function VocabCardTypeField({
+  card,
+  cardType,
+  setCardType,
+}: {
+  card?: VocabCard
+  cardType: VocabCardType
+  setCardType: (value: VocabCardType) => void
+}) {
+  if (card) {
+    return (
+      <p className="text-xs text-text-faint">
+        {t('vocab.deckDetail.cardTypeLabel')}:{' '}
+        {t(`vocab.deckDetail.cardTypeOptions.${card.card_type}`)}（
+        {t('vocab.deckDetail.cardTypeFixedNotice')}）
+      </p>
+    )
+  }
+  return (
+    <label className="flex flex-col gap-1 text-sm text-text-secondary">
+      {t('vocab.deckDetail.cardTypeLabel')}
+      <select
+        className="rounded-md border border-border-strong px-3 py-2 text-sm"
+        value={cardType}
+        onChange={(e) => setCardType(e.target.value as VocabCardType)}
+      >
+        {VOCAB_CARD_TYPES_WITHOUT_ALL.map((key) => (
+          <option key={key} value={key}>
+            {t(`vocab.deckDetail.cardTypeOptions.${key}`)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 /** 追加・編集フォーム（開発Todo_単語帳_v1.0 要件F）。種類は追加時にだけ選べる
- * （既存カードの種類は不変、F-D2。編集フォームは項目構成が種類ごとに異なる）。 */
-function VocabCardForm({
+ * （既存カードの種類は不変、F-D2。編集フォームは項目構成が種類ごとに異なる）。画面最上部の
+ * 手動追加UI（`VocabCardAddPanel`）とカード一覧の編集行の両方から使うため export する
+ * （CODING_RULES.md①DRYの原則、開発Todo_単語登録画面UI刷新_v1.0 D-01）。 */
+export function VocabCardForm({
   deckId,
   card,
   onDone,
@@ -178,25 +223,7 @@ function VocabCardForm({
         mutation.mutate()
       }}
     >
-      {card ? (
-        <p className="text-xs text-text-faint">
-          {t('vocab.deckDetail.cardTypeLabel')}:{' '}
-          {t(`vocab.deckDetail.cardTypeOptions.${card.card_type}`)}（
-          {t('vocab.deckDetail.cardTypeFixedNotice')}）
-        </p>
-      ) : (
-        <label className="flex flex-col gap-1 text-sm text-text-secondary">
-          {t('vocab.deckDetail.cardTypeLabel')}
-          <select
-            className="rounded-md border border-border-strong px-3 py-2 text-sm"
-            value={cardType}
-            onChange={(e) => setCardType(e.target.value as VocabCardType)}
-          >
-            <option value="TERM">{t('vocab.deckDetail.cardTypeOptions.TERM')}</option>
-            <option value="SITUATION">{t('vocab.deckDetail.cardTypeOptions.SITUATION')}</option>
-          </select>
-        </label>
-      )}
+      <VocabCardTypeField card={card} cardType={cardType} setCardType={setCardType} />
 
       {cardType === 'TERM' ? (
         <TermCardFields
@@ -323,7 +350,6 @@ export function VocabCardList({ deckId }: { deckId: number }) {
   const [filter, setFilter] = useState<VocabCardFilterKey>('ALL')
   const [cardTypeFilter, setCardTypeFilter] = useState<VocabCardTypeKey>('ALL')
   const [sort, setSort] = useState<(typeof SORTS)[number]>('REGISTERED')
-  const [addOpen, setAddOpen] = useState(false)
 
   const cardsQuery = useQuery({
     queryKey: QUERY_KEYS.vocabCardsFiltered(deckId, filter, sort, cardTypeFilter),
@@ -380,16 +406,6 @@ export function VocabCardList({ deckId }: { deckId: number }) {
       {cardsQuery.data?.map((card: VocabCard) => (
         <VocabCardRow key={card.id} deckId={deckId} card={card} />
       ))}
-
-      {addOpen ? (
-        <Card>
-          <VocabCardForm deckId={deckId} onDone={() => setAddOpen(false)} />
-        </Card>
-      ) : (
-        <Button variant="secondary" onClick={() => setAddOpen(true)}>
-          {t('vocab.deckDetail.addCardTitle')}
-        </Button>
-      )}
     </div>
   )
 }

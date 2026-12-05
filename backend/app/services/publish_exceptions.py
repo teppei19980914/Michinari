@@ -45,6 +45,26 @@ class PublishValidationError(DomainError):
         super().__init__(message)
 
 
+class PublishTooManyItemsError(DomainError):
+    """publish_server側の件数上限（単語帳カード数・問題数）を超えた場合。
+
+    publish_serverが返す件数（`actual_count`・`max_count`）は整数のみで自由文字列を
+    含まないため、他の例外と異なりそのまま画面へ伝えてよい（CLAUDE.md情報源信頼性ルールの
+    「自由入力文字列を応答に含めない」方針が守るのは自由文字列であり、サーバ側で計算した
+    整数はこれに当たらない）。エラーコード自体は増やさず、原因をdetailsのreasonで伝える
+    （MaterialHasStudyLogsErrorと同じ設計、`app/services/exceptions.py`参照）。
+    """
+
+    reason = "PUBLISH_TOO_MANY_ITEMS"
+
+    def __init__(self, actual_count: int, max_count: int) -> None:
+        self.actual_count = actual_count
+        self.max_count = max_count
+        super().__init__(
+            f"Number of items ({actual_count}) exceeds the publish server limit of {max_count}"
+        )
+
+
 class PublishServerError(DomainError):
     """上記以外のpublish_server側エラー（5xx、応答形式不正等）。"""
 

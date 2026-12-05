@@ -5,15 +5,18 @@ import { getVocabDecks, generateVocabDeckQuiz, updateVocabDeck } from '../../api
 import { useToast } from '../../components/toastContext'
 import { useAiConfigured } from '../../hooks/useAiConfigured'
 import { QUERY_KEYS } from '../../constants/queryKeys'
+import { VocabBulkImportPanel } from './VocabBulkImportPanel'
+import { VocabCardAddPanel } from './VocabCardAddPanel'
 import { VocabCardList } from './VocabCardList'
 import { VocabDeckAiSection } from './VocabDeckAiSection'
-import { VocabImportExportPanel } from './VocabImportExportPanel'
 import { VocabMasteryBreakdownLine } from './VocabMasteryBreakdownLine'
 
-/** 目標詳細「単語帳」タブ（開発Todo_単語帳_出題導線改修_v1.0 U1・U7・U10）。単語帳
- * （デッキ）はユーザーに見せず、1目標につき常に1件存在する前提で、その唯一のデッキに
- * 対する単語のCRUD・AI設定（今日の復習での利用・問題作成）・インポート/エクスポートを
- * まとめる。デッキ自体の作成・名前編集・削除・一覧表示（旧VocabDeckListTab）は廃止した。 */
+/** 目標詳細「単語帳」タブ（開発Todo_単語帳_出題導線改修_v1.0 U1・U7・U10、開発Todo_単語登録
+ * 画面UI刷新_v1.0）。単語帳（デッキ）はユーザーに見せず、1目標につき常に1件存在する前提で、
+ * その唯一のデッキに対する単語のCRUD・AI設定（今日の復習での利用・問題作成）・一括登録を
+ * まとめる。画面最上部に1件ずつの手動登録UIを置き、その下に一括登録（テンプレート方式）・
+ * カード一覧を続ける（D-01）。デッキ自体の作成・名前編集・削除・一覧表示（旧
+ * VocabDeckListTab）は廃止した。 */
 export function VocabDeckWordsTab({ goalId }: { goalId: number }) {
   const queryClient = useQueryClient()
   const { showApiError, showToast } = useToast()
@@ -54,6 +57,8 @@ export function VocabDeckWordsTab({ goalId }: { goalId: number }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <VocabCardAddPanel deckId={deck.id} />
+
       <p className="text-sm text-text-secondary">
         {t('vocab.deckDetail.masteredCount', {
           mastered: deck.mastered_card_count,
@@ -75,7 +80,7 @@ export function VocabDeckWordsTab({ goalId }: { goalId: number }) {
         onGenerateQuiz={() => generateQuizMutation.mutate()}
       />
 
-      <VocabImportExportPanel deckId={deck.id} deckName={deck.name} />
+      <VocabBulkImportPanel deckId={deck.id} />
 
       <VocabCardList deckId={deck.id} />
     </div>

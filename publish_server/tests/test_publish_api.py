@@ -147,7 +147,11 @@ def test_upload_vocab_exceeding_card_count_limit_is_rejected(client, monkeypatch
     response = client.put("/api/v1/publish/vocab/1", json=payload, headers=headers)
 
     assert response.status_code == 400
-    assert response.json()["error"]["code"] == "TOO_MANY_ITEMS"
+    body = response.json()
+    assert body["error"]["code"] == "TOO_MANY_ITEMS"
+    # 件数超過の具体的な値（利用者への案内に使う、
+    # backend/app/services/publish_client_service.py参照）。
+    assert body["error"]["details"] == {"actual_count": 2, "max_count": 1}
 
 
 def test_upload_quiz_exceeding_question_count_limit_is_rejected(client, monkeypatch):

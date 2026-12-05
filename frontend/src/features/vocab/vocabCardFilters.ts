@@ -20,3 +20,8 @@ export type VocabCardFilterKey = (typeof VOCAB_CARD_FILTER_KEYS)[number]
 export const VOCAB_CARD_TYPE_KEYS = ['ALL', 'TERM', 'SITUATION'] as const
 
 export type VocabCardTypeKey = (typeof VOCAB_CARD_TYPE_KEYS)[number]
+
+/** ALLを含まない「カードの種類」（新規追加・一括登録で選べる種類、開発Todo_単語登録画面
+ * UI刷新_v1.0）。`VocabCardList.tsx`の新規追加フォーム・`VocabBulkImportPanel.tsx`の両方で
+ * 使う（CODING_RULES.md①DRYの原則）。 */
+export const VOCAB_CARD_TYPES_WITHOUT_ALL = ['TERM', 'SITUATION'] as const

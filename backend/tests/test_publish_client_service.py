@@ -14,6 +14,7 @@ from app.services.publish_exceptions import (
     PublishServerError,
     PublishServerUnreachableError,
     PublishTokenInvalidError,
+    PublishTooManyItemsError,
     PublishUsernameAlreadyExistsError,
     PublishValidationError,
 )
@@ -253,6 +254,39 @@ def test_unmapped_error_code_raises_generic_server_error(monkeypatch):
     )
     with pytest.raises(PublishServerError):
         client_service.create_account(_BASE_URL, "alice", "password123")
+
+
+def test_upload_vocab_exceeding_card_count_raises_too_many_items_with_counts(monkeypatch):
+    """publish_serverのTOO_MANY_ITEMS＋details（actual_count/max_count）を、利用者へ
+    具体的な件数を案内できる専用例外へ変換する（ログ`michinari.log`で確認した
+    553件/上限500件の公開失敗、2026-12-04の調査対応）。"""
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(
+            400,
+            {
+                "error": {
+                    "code": "TOO_MANY_ITEMS",
+                    "message": "Number of vocab cards (553) exceeds the limit of 500",
+                    "details": {"actual_count": 553, "max_count": 500},
+                }
+            },
+        ),
+    )
+    with pytest.raises(PublishTooManyItemsError) as exc_info:
+        client_service.upload_vocab(_BASE_URL, "api-token-1", 2, {"deck_name": "PMP", "cards": []})
+    assert exc_info.value.actual_count == 553
+    assert exc_info.value.max_count == 500
+
+
+def test_too_many_items_without_usable_details_falls_back_to_validation_error(monkeypatch):
+    """detailsが想定外の形（欠落・非整数）の場合は、既存の汎用エラーへフォールバックする。"""
+    _patch_request(
+        monkeypatch,
+        _FakeResponse(400, {"error": {"code": "TOO_MANY_ITEMS", "message": "too many"}}),
+    )
+    with pytest.raises(PublishValidationError):
+        client_service.upload_vocab(_BASE_URL, "api-token-1", 2, {"deck_name": "PMP", "cards": []})
 
 
 def test_non_json_error_body_is_treated_as_validation_error_for_400(monkeypatch):

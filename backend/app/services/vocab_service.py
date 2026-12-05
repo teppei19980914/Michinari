@@ -903,33 +903,6 @@ def confirm_bulk_import(
     return len(rows)
 
 
-def export_deck(
-    session: Session, deck: VocabDeck, *, card_type: VocabCardType = VocabCardType.TERM
-) -> str:
-    """単語帳を種類ごとにタブ区切りテキストへ書き出す（開発Todo_単語帳_v1.0 要件F F-U8・
-    F-D18）。TERM：用語・意味・別名・補足の4列。SITUATION：見出し・状況・問い・最善の対応・
-    解説の5列。`csv.writer`の既定（QUOTE_MINIMAL）が改行を含む項目を自動的に引用符で囲むため、
-    追加の引用処理は不要。
-    """
-    buffer = io.StringIO()
-    writer = csv.writer(buffer, delimiter="\t", lineterminator="\n")
-    cards = [card for card in list_cards_for_deck(session, deck.id) if card.card_type == card_type]
-    for card in cards:
-        if card_type == VocabCardType.TERM:
-            writer.writerow([card.term, card.meaning, card.aliases or "", card.note or ""])
-        else:
-            writer.writerow(
-                [
-                    card.term,
-                    card.situation_text or "",
-                    card.question_text or "",
-                    card.meaning,
-                    card.note or "",
-                ]
-            )
-    return buffer.getvalue()
-
-
 # ---------------------------------------------------------------------------
 # 出題選択・判定
 # ---------------------------------------------------------------------------

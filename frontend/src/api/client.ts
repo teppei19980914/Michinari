@@ -12,20 +12,32 @@ const BASE_URL = '/api/v1'
  * `REQUEST_ID_HEADER`と対になる、Phase40 診断ログ出力・トレース強化）。 */
 const REQUEST_ID_HEADER = 'X-Request-Id'
 
-/** `details`から`{"reason": "..."}`形式のreasonを1件取り出す（削除不可エラー3種のみが持つ、
- * app/api/errors.py handle_domain_error・app/services/exceptions.pyのreasonクラス属性）。
- * detailsは他の形（バリデーションエラーの`{"loc", "msg"}`等）も許容する汎用構造のため、
- * reasonを持たない要素は無視する。 */
-function findReason(details: unknown[]): string | null {
+/** `details`から`{"reason": "..."}`形式の要素を1件取り出す（削除不可エラー3種・
+ * PublishTooManyItemsErrorが持つ、app/api/errors.py handle_domain_error・
+ * app/services/exceptions.pyのreasonクラス属性）。detailsは他の形（バリデーション
+ * エラーの`{"loc", "msg"}`等）も許容する汎用構造のため、reasonを持たない要素は無視する。 */
+function findReasonDetail(details: unknown[]): Record<string, unknown> | null {
   for (const detail of details) {
     if (typeof detail === 'object' && detail !== null && 'reason' in detail) {
       const reason = (detail as { reason: unknown }).reason
       if (typeof reason === 'string') {
-        return reason
+        return detail as Record<string, unknown>
       }
     }
   }
   return null
+}
+
+/** reason要素のうち`reason`以外の数値・文字列フィールドを、文言の`{{name}}`埋め込み用の
+ * varsへ変換する（PublishTooManyItemsErrorの`actual_count`・`max_count`等）。 */
+function reasonDetailVars(detail: Record<string, unknown>): Record<string, string | number> {
+  const vars: Record<string, string | number> = {}
+  for (const [key, value] of Object.entries(detail)) {
+    if (key !== 'reason' && (typeof value === 'string' || typeof value === 'number')) {
+      vars[key] = value
+    }
+  }
+  return vars
 }
 
 export class ApiError extends Error {
@@ -51,10 +63,10 @@ export class ApiError extends Error {
    * detailsで原因を伝える設計（2026-09-19、非エンジニア向けエラー表示改善）のため、
    * reasonが無い・対応する文言も無い場合は従来どおりコードの文言へフォールバックする。 */
   get localizedMessage(): string {
-    const reason = findReason(this.details)
-    if (reason !== null) {
-      const reasonKey = `errors.reasons.${reason}`
-      const reasonMessage = t(reasonKey)
+    const detail = findReasonDetail(this.details)
+    if (detail !== null) {
+      const reasonKey = `errors.reasons.${detail.reason}`
+      const reasonMessage = t(reasonKey, reasonDetailVars(detail))
       if (reasonMessage !== reasonKey) {
         return reasonMessage
       }

@@ -9,7 +9,6 @@ export type VocabImportPreview = components['schemas']['VocabImportPreviewRead']
 export type VocabImportRowRead = components['schemas']['VocabImportRowRead']
 export type VocabImportConfirmRow = components['schemas']['VocabImportConfirmRow']
 export type VocabImportConfirmResult = components['schemas']['VocabImportConfirmRead']
-export type VocabExport = components['schemas']['VocabExportRead']
 export type VocabQuizSession = components['schemas']['VocabQuizSessionRead']
 export type VocabQuizQuestion = components['schemas']['VocabQuizQuestionRead']
 export type VocabAnswerResult = components['schemas']['VocabAnswerResultRead']
@@ -114,16 +113,6 @@ export function confirmVocabImport(
     rows,
     card_type: cardType,
   })
-}
-
-/** 単語帳を種類ごとにタブ区切りテキストへ書き出す（`cardType`省略時はTERM、F-U8）。 */
-export function exportVocabDeck(
-  deckId: number,
-  cardType: VocabCardType = 'TERM',
-): Promise<VocabExport> {
-  return apiClient.get<VocabExport>(
-    `/vocab-decks/${deckId}/export?${new URLSearchParams({ card_type: cardType }).toString()}`,
-  )
 }
 
 /** 出題セッションを開始する（サーバーにセッション自体は保存されない）。`card_type`省略時は

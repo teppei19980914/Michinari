@@ -203,6 +203,33 @@ def test_unpublish_unknown_target_returns_404(client, connected):
     assert response.status_code == 404
 
 
+def test_publish_vocab_exceeding_server_card_limit_reports_counts(
+    seeded_session, client, connected, monkeypatch
+):
+    """publish_serverのTOO_MANY_ITEMS（単語帳カード数の上限超過）を、利用者が実際の件数と
+    上限を確認できる形でAPI応答へ伝える（`michinari.log`で確認した553件/上限500件の
+    公開失敗、2026-12-04の調査対応）。"""
+    goal = make_goal(seeded_session)
+    deck = make_vocab_deck(seeded_session, goal)
+
+    def _raise(*args):
+        raise publish_client_service.PublishTooManyItemsError(actual_count=553, max_count=500)
+
+    monkeypatch.setattr(publish_client_service, "upload_vocab", _raise)
+
+    response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "VOCAB", "local_id": deck.id}]},
+    )
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"]["code"] == "PUBLISH_VALIDATION_ERROR"
+    assert body["error"]["details"] == [
+        {"reason": "PUBLISH_TOO_MANY_ITEMS", "actual_count": 553, "max_count": 500}
+    ]
+
+
 def test_sync_endpoint_reports_per_target_errors(
     seeded_session, client, connected, fake_client, monkeypatch
 ):

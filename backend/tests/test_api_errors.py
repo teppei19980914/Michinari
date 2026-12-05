@@ -31,6 +31,7 @@ from app.ai import auth as ai_auth
 from app.api.errors import _DATABASE_BUSY, _STATUS_AND_CODE
 from app.main import app
 from app.services import exceptions as exceptions_module
+from app.services import publish_exceptions as publish_exceptions_module
 from app.services.exceptions import (
     DomainError,
     ExamResultsIncompleteError,
@@ -114,15 +115,18 @@ def test_frontend_has_no_stale_error_message():
 
 def _domain_error_reasons() -> set[str]:
     """`DomainError`のサブクラスが持つ`reason`クラス属性を全て集める（削除不可エラー3種、
-    2026-09-19）。コードは増やさずdetailsのreasonで原因を伝える方式（app/api/errors.py
-    handle_domain_error）のため、`_STATUS_AND_CODE`と違って一覧を持つ辞書が存在しない。
-    継承ではなく`vars(cls)`で直接定義された属性のみを見るのは、将来reasonを持つ基底クラスが
-    増えても、サブクラスの`"reason" in vars(cls)`だけを見れば個々の値を拾えるようにするため。
-    """
+    2026-09-19。Web公開機能のPublishTooManyItemsErrorを追加、2026-12-04）。コードは増やさず
+    detailsのreasonで原因を伝える方式（app/api/errors.py handle_domain_error）のため、
+    `_STATUS_AND_CODE`と違って一覧を持つ辞書が存在しない。継承ではなく`vars(cls)`で直接
+    定義された属性のみを見るのは、将来reasonを持つ基底クラスが増えても、サブクラスの
+    `"reason" in vars(cls)`だけを見れば個々の値を拾えるようにするため。publish_exceptions.py
+    はexceptions.pyと別モジュール（D-12、publish_server側コードをimportしない方針と同じ理由
+    でapp/services配下を分けている）のため、両方を走査する。"""
     reasons: set[str] = set()
-    for _, obj in inspect.getmembers(exceptions_module, inspect.isclass):
-        if issubclass(obj, DomainError) and "reason" in vars(obj):
-            reasons.add(obj.reason)
+    for module in (exceptions_module, publish_exceptions_module):
+        for _, obj in inspect.getmembers(module, inspect.isclass):
+            if issubclass(obj, DomainError) and "reason" in vars(obj):
+                reasons.add(obj.reason)
     return reasons
 
 
