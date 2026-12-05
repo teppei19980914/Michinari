@@ -6,8 +6,8 @@ import { LoadingState } from '../../components/LoadingState'
 import { ErrorState } from '../../components/ErrorState'
 import { ROUTES } from '../../constants/routes'
 import { t } from '../../locales/t'
-import { QuizChoiceButton } from './QuizChoiceButton'
 import { InstantQuizSetupForm } from './InstantQuizSetupForm'
+import { InstantQuizQuestionView } from './InstantQuizQuestionView'
 import {
   buildEligibleItems,
   buildInstantQuiz,
@@ -63,8 +63,20 @@ export function PublishQuizPage() {
     setCorrectCount(0)
   }
 
-  function handleRestart() {
-    setQuestions(null)
+  function handleChoiceClick(question: InstantQuizQuestion, choiceIndex: number) {
+    /* v8 ignore next: 回答後は選択肢ボタンがdisabledになり、disabled要素はクリックイベント
+     * 自体を発火しない（ブラウザ・jsdomいずれも同様）ため、UI操作からは到達しない防御的分岐
+     * （`PublishQuizPage.tsx`旧実装・2026-12-03のdocstringと同じ判断）。 */
+    if (selectedIndex !== null) return
+    setSelectedIndex(choiceIndex)
+    if (choiceIndex === question.correctIndex) {
+      setCorrectCount((current) => current + 1)
+    }
+  }
+
+  function handleNext() {
+    setSelectedIndex(null)
+    setIndex((current) => current + 1)
   }
 
   if (eligibleCount < 2) {
@@ -95,7 +107,7 @@ export function PublishQuizPage() {
         </p>
         <button
           type="button"
-          onClick={handleRestart}
+          onClick={() => setQuestions(null)}
           className="self-start rounded bg-accent px-4 py-2 text-sm text-white"
         >
           {t('quiz.restartButton')}
@@ -105,55 +117,18 @@ export function PublishQuizPage() {
   }
 
   const question = questions[index]
-  const isAnswered = selectedIndex !== null
-  const isCorrect = selectedIndex === question.correctIndex
-
-  function handleChoiceClick(choiceIndex: number) {
-    if (isAnswered) return
-    setSelectedIndex(choiceIndex)
-    if (choiceIndex === question.correctIndex) {
-      setCorrectCount((current) => current + 1)
-    }
-  }
-
-  function handleNext() {
-    setSelectedIndex(null)
-    setIndex((current) => current + 1)
-  }
 
   return (
     <div className="flex flex-col gap-4">
       {backLink}
-      <p className="text-xs text-text-muted">
-        {t('quiz.progressLabel', { current: index + 1, total: questions.length })}
-      </p>
-      <p className="text-base text-text-primary">{question.promptText}</p>
-      <div className="flex flex-col gap-2">
-        {question.choices.map((choice, choiceIndex) => (
-          <QuizChoiceButton
-            key={choiceIndex}
-            label={choice}
-            disabled={isAnswered}
-            isSelected={selectedIndex === choiceIndex}
-            isCorrectChoice={isAnswered && question.correctIndex === choiceIndex}
-            onClick={() => handleChoiceClick(choiceIndex)}
-          />
-        ))}
-      </div>
-      {isAnswered && (
-        <div className="flex flex-col gap-2 rounded border border-border p-3">
-          <p className="font-semibold text-text-primary">
-            {isCorrect ? t('quiz.correctLabel') : t('quiz.incorrectLabel')}
-          </p>
-          <button
-            type="button"
-            onClick={handleNext}
-            className="self-start rounded bg-accent px-4 py-2 text-sm text-white"
-          >
-            {t('quiz.nextButton')}
-          </button>
-        </div>
-      )}
+      <InstantQuizQuestionView
+        question={question}
+        current={index + 1}
+        total={questions.length}
+        selectedIndex={selectedIndex}
+        onChoiceClick={(choiceIndex) => handleChoiceClick(question, choiceIndex)}
+        onNext={handleNext}
+      />
     </div>
   )
 }
