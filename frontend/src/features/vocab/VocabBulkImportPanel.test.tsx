@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../locales/t'
+import { apiErrorMessage } from '../../api/client'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { VocabBulkImportPanel } from './VocabBulkImportPanel'
 
@@ -103,6 +104,22 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
     expect(await screen.findByText(/1行目: term is empty/)).toBeDefined()
   })
 
+  it('disables the confirm button when there are no importable rows', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [{ line_number: 1, reason: 'term is empty' }],
+      duplicate_count: 0,
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n,意味\r\n')] } })
+
+    const button = (await screen.findByRole('button', {
+      name: t('vocab.deckDetail.bulkImportConfirmButton'),
+    })) as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+  })
+
   it('does nothing when the file dialog is dismissed without a file', async () => {
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
 
@@ -140,6 +157,34 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
 
     expect(screen.queryByText(/取り込む件数/)).toBeNull()
     expect(screen.queryByText('template.csv', { exact: false })).toBeNull()
+  })
+
+  it('shows a toast when the preview request fails', async () => {
+    const error = new Error('取得失敗')
+    previewVocabImport.mockRejectedValue(error)
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
+
+    expect(await screen.findByText(apiErrorMessage(error))).toBeDefined()
+  })
+
+  it('shows a toast when the confirm request fails', async () => {
+    const user = userEvent.setup()
+    previewVocabImport.mockResolvedValue({
+      rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
+      errors: [],
+      duplicate_count: 0,
+    })
+    const error = new Error('確定失敗')
+    confirmVocabImport.mockRejectedValue(error)
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
+    await screen.findByText(/取り込む件数: 1件/)
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportConfirmButton') }))
+
+    expect(await screen.findByText(apiErrorMessage(error))).toBeDefined()
   })
 
   it('confirms with the mapped rows and clears state on success', async () => {

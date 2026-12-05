@@ -14,9 +14,7 @@ import {
 } from '../../api/vocab'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { buildVocabImportTemplateCsv, stripVocabImportHeaderRow } from './vocabImportTemplate'
-
-//: 一括登録の対象（ALLは無い。開発Todo_単語帳_v1.0 要件F F-U8）。
-const IMPORT_CARD_TYPES: VocabCardType[] = ['TERM', 'SITUATION']
+import { VOCAB_CARD_TYPES_WITHOUT_ALL } from './vocabCardFilters'
 
 /** プレビュー結果（件数・エラー・確定ボタン）の表示。親を100行以内に保つための分割
  * （CODING_RULES.md「保守性（複雑度）」）。 */
@@ -75,7 +73,7 @@ function CardTypeSelect({
         value={value}
         onChange={(e) => onChange(e.target.value as VocabCardType)}
       >
-        {IMPORT_CARD_TYPES.map((key) => (
+        {VOCAB_CARD_TYPES_WITHOUT_ALL.map((key) => (
           <option key={key} value={key}>
             {t(`vocab.deckDetail.cardTypeOptions.${key}`)}
           </option>
@@ -192,7 +190,7 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
   const handleFileSelected = (file: File) => {
     setFileName(file.name)
     setPreview(null)
-    void file.text().then((raw) => previewMutation.mutate(stripVocabImportHeaderRow(raw)))
+    void file.text().then((rawText) => previewMutation.mutate(stripVocabImportHeaderRow(rawText)))
   }
 
   return (

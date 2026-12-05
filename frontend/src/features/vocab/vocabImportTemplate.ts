@@ -34,7 +34,7 @@ export function buildVocabImportTemplateCsv(cardType: VocabCardType): string {
  * 一括登録解析（`csv`モジュール、タブ/カンマ自動判定）はそのまま流用するため、
  * ここでは見出し行の除去だけを行う（開発Todo_単語登録画面UI刷新_v1.0 D-02）。 */
 export function stripVocabImportHeaderRow(fileText: string): string {
-  const withoutBom = fileText.replace(/^﻿/, '')
+  const withoutBom = fileText.startsWith(UTF8_BOM) ? fileText.slice(UTF8_BOM.length) : fileText
   const newlineIndex = withoutBom.indexOf('\n')
   return newlineIndex === -1 ? '' : withoutBom.slice(newlineIndex + 1)
 }

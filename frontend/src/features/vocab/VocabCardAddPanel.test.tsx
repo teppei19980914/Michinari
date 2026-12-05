@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../locales/t'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { VocabCardAddCard } from './VocabCardAddCard'
+import { VocabCardAddPanel } from './VocabCardAddPanel'
 import type { VocabCard } from '../../api/vocab'
 
 const createVocabCard = vi.hoisted(() => vi.fn())
@@ -49,9 +49,9 @@ afterEach(() => {
   cleanup()
 })
 
-describe('VocabCardAddCard', () => {
+describe('VocabCardAddPanel', () => {
   it('shows only the add button until clicked', () => {
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     expect(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') })).toBeDefined()
     expect(screen.queryByLabelText(t('vocab.deckDetail.termLabel'))).toBeNull()
@@ -59,7 +59,7 @@ describe('VocabCardAddCard', () => {
 
   it('creates a card with null aliases/note when left blank', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.type(screen.getByLabelText(t('vocab.deckDetail.termLabel')), '用語B')
@@ -78,7 +78,7 @@ describe('VocabCardAddCard', () => {
 
   it('includes aliases and note when provided', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.type(screen.getByLabelText(t('vocab.deckDetail.termLabel')), '用語B')
@@ -100,7 +100,7 @@ describe('VocabCardAddCard', () => {
 
   it('shows situation fields and hides term/aliases fields after switching the type', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.selectOptions(
@@ -116,7 +116,7 @@ describe('VocabCardAddCard', () => {
 
   it('creates a situation card with the situation fields', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.selectOptions(
@@ -144,7 +144,7 @@ describe('VocabCardAddCard', () => {
 
   it('creates a situation card with null question/explanation when left blank', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.selectOptions(
@@ -170,7 +170,7 @@ describe('VocabCardAddCard', () => {
 
   it('closes the form without creating anything on cancel, and shows the button again', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<VocabCardAddCard deckId={DECK_ID} />)
+    renderWithProviders(<VocabCardAddPanel deckId={DECK_ID} />)
 
     await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.addCardTitle') }))
     await user.click(screen.getByRole('button', { name: t('common.action.cancel') }))

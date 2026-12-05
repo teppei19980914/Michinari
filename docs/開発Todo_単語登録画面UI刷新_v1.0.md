@@ -1,6 +1,6 @@
 # 開発Todo：単語帳カード登録画面のUI刷新（手動登録の前面化・一括登録のテンプレート化・書き出し廃止）
 
-**ステータス: 実装中**
+**ステータス: 完了（2026-12-05、観点別レビュー対応済み）**
 
 ## 0. 背景（2026-12-01 利用者指摘、2026-12-04 全ソースコードのフルスキャンを経て着手）
 
@@ -19,7 +19,7 @@
 `VocabDeckWordsTab.tsx`（目標詳細「単語帳」タブ本体）が以下を束ねる。
 
 - `VocabDeckAiSection.tsx`：AI連携設定（変更なし）
-- `VocabImportExportPanel.tsx`：一括登録（貼り付け）＋書き出し（**本件で全面刷新・ファイル名変更**）
+- `VocabImportExportPanel.tsx`：一括登録（貼り付け）＋書き出し（**本件で全面刷新・`VocabBulkImportPanel.tsx`へ改名**）
 - `VocabCardList.tsx`：カード一覧＋末尾に手動追加フォーム（内部の`VocabCardForm`）（**追加フォームを切り出し**）
 
 バックエンドは `backend/app/api/vocab.py`・`backend/app/services/vocab_service.py`・`backend/app/schemas/vocab.py` の一括登録系3エンドポイント（`import-preview`／`import`／`export`）が対応する。`_read_import_records`（[backend/app/services/vocab_service.py:726-738](../backend/app/services/vocab_service.py#L726-L738)）が貼り付け全文を`csv`モジュールでタブ/カンマ自動判定して解析するため、**入力元をテキスト欄からファイルへ変えてもサーバー側の解析・検証・プレビュー・確定ロジックは無改修で流用できる**ことを確認した。
@@ -40,7 +40,7 @@
 
 | ID | 内容 |
 | --- | --- |
-| D-01 | 画面最上部に、単語を1件ずつ登録できるトグル式フォームを配置する。既存の`VocabCardForm`（`VocabCardList.tsx`内）をexportし、新設の`VocabCardAddCard.tsx`から再利用する（CODING_RULES.md①DRYの原則。フォーム本体は複製しない）。`VocabCardList.tsx`からは末尾の追加ボタン・フォームを削除する |
+| D-01 | 画面最上部に、単語を1件ずつ登録できるトグル式フォームを配置する。既存の`VocabCardForm`（`VocabCardList.tsx`内）をexportし、新設の`VocabCardAddPanel.tsx`から再利用する（CODING_RULES.md①DRYの原則。フォーム本体は複製しない）。`VocabCardList.tsx`からは末尾の追加ボタン・フォームを削除する（命名：当初`VocabCardAddCard.tsx`としたが、style-reviewerレビューで既存の`Card`コンポーネントと紛れる名称と指摘され、同種コンポーネントの`Panel`接尾辞の慣例に合わせ`VocabCardAddPanel.tsx`へ改名、2026-12-05） |
 | D-02 | 一括登録の自由形式テキスト貼り付け欄を廃止し、「テンプレートをダウンロード」→Excel等で記入→「ファイルを選んで取り込む」の3手順に変更する。テンプレートの列見出しは既存の項目ラベル（`vocab.deckDetail.termLabel`等）をそのまま再利用し新規文言を増やさない（DRYの原則）。アップロードされたファイルの1行目は見出し行として常に読み飛ばす。読み込んだ本文はサーバーの既存`previewVocabImport`／`confirmVocabImport`へそのまま渡す（バックエンド無改修） |
 | D-03 | 既存の「書き出す（タブ区切りテキスト）」機能を、フロントエンド導線・バックエンドAPI（`GET /vocab-decks/{deck_id}/export`）・サービス関数（`vocab_service.export_deck`）・スキーマ（`VocabExportRead`）・関連テストとも全廃する（死蔵コードを残さない） |
 | D-04 | テンプレート形式はCSV（UTF-8 BOM付き、Excelでの文字化け対策）を採用する。xlsx化は`openpyxl`等の新規依存追加とPyInstaller配布物のサイズ増を伴うため見送る（利用者確認済み、2026-12-01） |
@@ -50,14 +50,14 @@
 ## 3. 作業手順
 
 - [x] T-01 バックエンド：`export_deck`（service）・`GET /vocab-decks/{deck_id}/export`（api）・`VocabExportRead`（schema）と関連テストを削除
-- [x] T-02 フロントエンド：`VocabCardForm`を`VocabCardList.tsx`からexportし、`VocabCardAddCard.tsx`を新設（D-01）。`VocabCardList.tsx`・`VocabCardList.test.tsx`の追加UI関連部分を移設
+- [x] T-02 フロントエンド：`VocabCardForm`を`VocabCardList.tsx`からexportし、`VocabCardAddPanel.tsx`を新設（D-01）。`VocabCardList.tsx`・`VocabCardList.test.tsx`の追加UI関連部分を移設
 - [x] T-03 フロントエンド：`VocabBulkImportPanel.tsx`を新設（旧`VocabImportExportPanel.tsx`を置き換え）。テンプレート生成・ファイル読み込み・見出し行除去・既存プレビュー/確定フローへの接続（D-02〜D-05）
 - [x] T-04 `VocabDeckWordsTab.tsx`の構成変更（手動登録を画面最上部へ）とテスト更新
 - [x] T-05 ロケール更新（`ja.json`／`en.json`）：旧文言（`bulkImportPlaceholder*`／`bulkImportPreviewButton`／`exportButton`／`exportCardTypeLabel`）の削除、新規文言の追加
 - [x] T-06 `npm run generate:api-types`でOpenAPI型を再生成（手書き禁止、CODING_RULES.md）
 - [x] T-07 ドキュメント更新：要件定義書（R-171/201/206是正、R-218〜220追加）・仕様書6.20.2改訂（D-06）
 - [x] T-08 バックエンド`ruff check`・`pytest`（カバレッジ100%維持）、フロントエンド`tsc -b`・`vitest`（カバレッジ維持）
-- [x] T-09 観点別レビュー（dry-reviewer・style-reviewer・label-checker・test-coverage-reviewer を並列実行）
+- [x] T-09 観点別レビュー（dry-reviewer・style-reviewer・label-checker・test-coverage-reviewer を並列実行、2026-12-05）。検出事項は全件対応済み：命名の一貫性（`VocabCardAddCard`→`VocabCardAddPanel`へ改名、D-01参照）、`CardTypeFilterSelect.tsx`の旧コンポーネント名への言及是正、UTF-8 BOM定数の二重管理是正（`stripVocabImportHeaderRow`が`UTF8_BOM`定数を参照するよう変更）、「取り込む種類」選択の重複配列を`vocabCardFilters.ts`の`VOCAB_CARD_TYPES_WITHOUT_ALL`へ集約（`VocabCardForm`・`VocabBulkImportPanel`の双方で使用）、プレビュー/確定失敗時のトースト表示テストを追加
 
 ## 4. 完了条件
 

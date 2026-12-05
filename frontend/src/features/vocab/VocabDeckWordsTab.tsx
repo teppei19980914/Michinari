@@ -6,7 +6,7 @@ import { useToast } from '../../components/toastContext'
 import { useAiConfigured } from '../../hooks/useAiConfigured'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { VocabBulkImportPanel } from './VocabBulkImportPanel'
-import { VocabCardAddCard } from './VocabCardAddCard'
+import { VocabCardAddPanel } from './VocabCardAddPanel'
 import { VocabCardList } from './VocabCardList'
 import { VocabDeckAiSection } from './VocabDeckAiSection'
 import { VocabMasteryBreakdownLine } from './VocabMasteryBreakdownLine'
@@ -57,7 +57,7 @@ export function VocabDeckWordsTab({ goalId }: { goalId: number }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <VocabCardAddCard deckId={deck.id} />
+      <VocabCardAddPanel deckId={deck.id} />
 
       <p className="text-sm text-text-secondary">
         {t('vocab.deckDetail.masteredCount', {
