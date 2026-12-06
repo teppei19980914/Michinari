@@ -29,6 +29,16 @@ class Settings(BaseSettings):
     #: 直接接続を推奨：https://neon.com/docs/connect/connection-pooling ）。
     database_url_direct: str | None = None
 
+    #: PostgreSQL接続プール設定（単位8・D-32）。Neonのscale to zero（アイドル5分で
+    #: コンピュートが自動停止）と相性の良い値にする。dry-reviewerレビュー2026-12-06：
+    #: 他の閾値（下記max_snapshot_bytes等）と同じくソースに直接書かずここへ外部化する。
+    #: SQLite（開発・テスト）では使わない（`app/database.py`参照）。
+    db_pool_size: int = 2
+    db_pool_max_overflow: int = 3
+    #: 5分（300秒）より短くし、Neonのscale to zeroを妨げないようにする（一次ソース未検証、
+    #: 開発Todo_Web公開_v1.0.md 単位8参照。Defragoの実績値を踏襲）。
+    db_pool_recycle_seconds: int = 280
+
     #: 公開ビューア（単位3）のオリジン。CORSの許可元に使う（D-18）。未設定時は空（CORS無効）。
     cors_allowed_origins: str = ""
 
@@ -63,3 +73,15 @@ class Settings(BaseSettings):
 
 def get_settings() -> Settings:
     return Settings()
+
+
+def resolve_migration_database_url(settings: Settings | None = None) -> str:
+    """Alembicマイグレーション（`alembic/env.py`）が使う接続先を解決する（D-33）。
+
+    直接接続（`database_url_direct`）が設定されていればそれを使い、未設定時はアプリ
+    本体と同じ`database_url`へフォールバックする。`alembic/env.py`はモジュール読み込み時に
+    1回しか実行されずテストで分岐を直接検証しづらいため（test-coverage-reviewerレビュー
+    2026-12-06）、判定ロジックをここへ切り出してテストする。
+    """
+    settings = settings or get_settings()
+    return settings.database_url_direct or settings.database_url

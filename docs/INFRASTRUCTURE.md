@@ -64,6 +64,7 @@ Render・Neonの無料/低コスト枠の条件は変わりやすいため、実
 | --- | --- | --- |
 | `PUBLISH_DATABASE_URL` | アプリ本体の接続先。本番はNeonの**プーリング接続**（ホスト名に`-pooler`付き）の`postgresql+psycopg://...`を設定する（D-33、D-34） | `sqlite:///./publish_server.db` |
 | `PUBLISH_DATABASE_URL_DIRECT` | Alembicマイグレーション専用の接続先。本番はNeonの**直接接続**（`-pooler`無し）を設定する（D-33。[Neon公式](https://neon.com/docs/connect/connection-pooling)がスキーママイグレーションに直接接続を推奨）。未設定時は`PUBLISH_DATABASE_URL`を使う | 未設定（`PUBLISH_DATABASE_URL`を使う） |
+| `PUBLISH_DB_POOL_SIZE` / `PUBLISH_DB_POOL_MAX_OVERFLOW` / `PUBLISH_DB_POOL_RECYCLE_SECONDS` | PostgreSQL接続プール設定（D-32、3.1節）。通常は既定値のままでよい | `2` / `3` / `280` |
 | `PUBLISH_CORS_ALLOWED_ORIGINS` | 公開ビューアのオリジン（カンマ区切り、複数可）。**1.1の既定構成（同一オリジン配信）では設定不要（空のままでよい）**。1.2の別オリジン構成を選ぶ場合のみ、ビューアの本番オリジンを設定する | 空（CORS無効） |
 | `PUBLISH_LOGIN_MAX_ATTEMPTS` | ログイン試行回数制限（D-17） | `5` |
 | `PUBLISH_LOGIN_LOCKOUT_MINUTES` | ロック時間（分） | `15` |

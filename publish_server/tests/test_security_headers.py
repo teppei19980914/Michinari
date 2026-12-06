@@ -19,3 +19,12 @@ def test_api_v1_prefixed_path_gets_the_strict_api_csp(client):
     response = client.post("/api/v1/auth/login", json={})
 
     assert "default-src 'none'" in response.headers["Content-Security-Policy"]
+
+
+def test_healthz_gets_the_strict_api_csp(client):
+    """`_API_EXACT_PATHS`に`/healthz`が入っていることを直接検証する（単位8、
+    test-coverage-reviewerレビュー2026-12-06：`/health`と同様の完全一致ブランチだが、
+    `_API_EXACT_PATHS`から`/healthz`が誤って外れても検知できるテストが無かった）。"""
+    response = client.get("/healthz")
+
+    assert "default-src 'none'" in response.headers["Content-Security-Policy"]
