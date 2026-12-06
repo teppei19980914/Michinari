@@ -151,7 +151,15 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
   （対称鍵のパスフレーズ）。いずれもGitHub Secretsに設定する（2章・11章手順8参照）
 - pg_dumpの実行はPostgreSQL公式の`postgres:17`イメージに同梱のものを使う（Neonのサーバー
   バージョンと一致させ、クライアント/サーバのバージョン不一致を避ける）。接続文字列は
-  `docker run -e`でコンテナの環境変数として渡す（コマンドライン引数に直接書かない）
+  値を付けずに`docker run -e PUBLISH_DATABASE_URL_DIRECT`と書くことで、ワークフロー側の
+  環境変数の値をコンテナへそのまま渡す（コマンドライン引数に直接書かない）。この書き方は
+  Docker公式ドキュメントに明記されている（[Docker公式](https://docs.docker.com/reference/cli/docker/container/run/)
+  ："the Docker CLI client checks the value the variable has in your local environment and
+  passes it to the container"）。`--no-password`（`-w`）オプションは対話的なパスワード
+  入力プロンプトを抑止するのみで、接続文字列（`--dbname`）に含めたパスワードの利用を妨げない
+  （[PostgreSQL公式](https://www.postgresql.org/docs/current/app-pgdump.html)
+  ："If the server requires password authentication and a password is not available by
+  other means such as a `.pgpass` file, the connection attempt will fail."）
 - 暗号化：`gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PUBLISH_BACKUP_PASSPHRASE"`
   で`pg_dump`の出力（`.dump`、custom形式）を`.dump.gpg`へ変換し、元の平文`.dump`は
   同じジョブ内で削除してからartifactへアップロードする
