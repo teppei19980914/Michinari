@@ -148,7 +148,13 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
 
 - 実行：毎週日曜18:00 UTC（`workflow_dispatch`での手動実行も可能）
 - 接続先：`PUBLISH_DATABASE_URL_DIRECT`（直接接続）。暗号化の鍵：`PUBLISH_BACKUP_PASSPHRASE`
-  （対称鍵のパスフレーズ）。いずれもGitHub Secretsに設定する（2章・11章手順8参照）
+  （対称鍵のパスフレーズ）。いずれもGitHub Secretsに設定する（2章・11章手順8参照）。
+  `PUBLISH_BACKUP_PASSPHRASE`は**32文字以上のランダム文字列**を生成して使うこと
+  （例：`openssl rand -base64 32`、またはパスワードマネージャの乱数生成機能。覚えやすい
+  文字列を自作しないこと。AES256の鍵長〈256bit〉はパスフレーズ自体が弱いと無意味になる、
+  secret-reviewerレビュー2026-12-06・MEDIUM指摘）。**このパスフレーズを失うと、既存の
+  暗号化済みバックアップは全て永久に復号不能になる**（他に復元手段は無い）ため、
+  Neonの接続文字列と同様に、紛失しない場所（パスワードマネージャ等）で管理すること
 - pg_dumpの実行はPostgreSQL公式の`postgres:17`イメージに同梱のものを使う（Neonのサーバー
   バージョンと一致させ、クライアント/サーバのバージョン不一致を避ける）。接続文字列は
   値を付けずに`docker run -e PUBLISH_DATABASE_URL_DIRECT`と書くことで、ワークフロー側の
@@ -162,7 +168,10 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
   other means such as a `.pgpass` file, the connection attempt will fail."）
 - 暗号化：`gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PUBLISH_BACKUP_PASSPHRASE"`
   で`pg_dump`の出力（`.dump`、custom形式）を`.dump.gpg`へ変換し、元の平文`.dump`は
-  同じジョブ内で削除してからartifactへアップロードする
+  同じジョブ内で削除してからartifactへアップロードする。`--passphrase`はプロセスの
+  コマンドライン引数として渡るため、同一ホスト上の他プロセスからは理論上`/proc`経由等で
+  見える余地がある（GitHub Hostedランナーはジョブ専有の一時VMのため実害は小さいと判断、
+  secret-reviewerレビュー2026-12-06・LOW指摘。`--passphrase-fd`等への変更は任意）
 - ログ漏洩対策：ワークフロー内で`set -x`を使わない。`PUBLISH_DATABASE_URL_DIRECT`は
   接続文字列全体を1つのGitHub Secretとして登録し、分解・再構成しない（GitHub Actionsは
   ログ中に現れる**登録済みSecret値と完全一致する文字列を自動マスクする**ため
@@ -173,7 +182,10 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
   出力する処理を追加しないこと）
 - 復元時は、ダウンロードしたartifactを`gpg --batch --yes --decrypt --passphrase "$PUBLISH_BACKUP_PASSPHRASE"`
   で復号し、得られた`.dump`ファイル（custom形式）を`pg_restore`で新しいNeonプロジェクト等へ
-  復元する（`pg_restore --dbname=<接続先> <ファイル名>`）
+  復元する（`pg_restore --dbname=<接続先> <ファイル名>`）。**復元完了後、復号によって生じた
+  平文の`.dump`ファイルを削除する**（`rm <ファイル名>`等）。暗号化を追加した目的（パスワード
+  ハッシュ・利用者データを平文のまま残さない）は、作業者のローカルディスクにも同様に適用される
+  （secret-reviewerレビュー2026-12-06・MEDIUM指摘）
 - 制約：artifactの保持期間（14日）を過ぎたものは失われる。より長期の保管が必要になった場合は、
   保持期間の延長かartifact以外の保存先（クラウドストレージ等）への変更を検討すること
 - **状態（2026-12-06）**：`.github/workflows/publish-server-backup.yml`は、自動化ツールの権限
