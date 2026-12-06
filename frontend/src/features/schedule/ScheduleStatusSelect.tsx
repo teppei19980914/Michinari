@@ -24,7 +24,7 @@ export function ScheduleStatusSelect({
       disabled={disabled}
       aria-label={t('schedule.columns.status')}
       onChange={(event) => onChange(event.target.value as ScheduleItemStatus)}
-      className={`rounded-md border px-2 py-1 text-xs ${
+      className={`w-full rounded-md border px-2 py-1 text-xs ${
         hasError ? 'border-danger-text' : 'border-border-strong'
       }`}
     >

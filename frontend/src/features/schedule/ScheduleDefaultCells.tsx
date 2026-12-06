@@ -39,7 +39,7 @@ export function ScheduleDefaultCells({
           disabled={readOnly}
           aria-label={t('schedule.columns.title')}
           onChange={(event) => onFieldChange('title', event.target.value)}
-          className={`text-xs ${errors.title ? 'border-danger-text' : ''}`}
+          className={`w-full text-xs ${errors.title ? 'border-danger-text' : ''}`}
         />
         {errors.title && (
           <p className="text-xs text-danger-text">{t(`schedule.validation.${errors.title}`)}</p>

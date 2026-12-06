@@ -116,6 +116,13 @@ describe('ScheduleDefaultCells', () => {
     expect(onStatusChange).toHaveBeenCalledWith('DONE')
   })
 
+  it('作業項目の入力欄はセル幅いっぱいに広がる（列幅を超えてはみ出さないよう w-full を付与、UI崩れ修正）', () => {
+    renderCells()
+    expect(
+      (screen.getByLabelText(t('schedule.columns.title')) as HTMLInputElement).className,
+    ).toContain('w-full')
+  })
+
   it('readOnlyのとき全セルがdisabledになる', () => {
     render(
       <ScheduleDefaultCells
