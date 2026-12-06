@@ -22,8 +22,25 @@ def test_create_db_engine_postgresql_sets_pool_settings_for_neon_scale_to_zero()
     engine = create_db_engine("postgresql+psycopg://user:pass@localhost/db")
 
     assert engine.pool.size() == 2
+    assert engine.pool._max_overflow == 3
     assert engine.pool._recycle == 280
     assert engine.pool._pre_ping is True
+    engine.dispose()
+
+
+def test_create_db_engine_postgresql_pool_settings_follow_settings_not_hardcoded(monkeypatch):
+    """単位8・D-32：プール設定が`Settings`から動的に読まれること（固定値への配線切れを検知する、
+    test-coverage-reviewerレビュー2026-12-06：既存テストの既定値がハードコード時代の値と
+    偶然一致しており、配線が壊れても検知できなかった）。"""
+    monkeypatch.setenv("PUBLISH_DB_POOL_SIZE", "4")
+    monkeypatch.setenv("PUBLISH_DB_POOL_MAX_OVERFLOW", "7")
+    monkeypatch.setenv("PUBLISH_DB_POOL_RECYCLE_SECONDS", "123")
+
+    engine = create_db_engine("postgresql+psycopg://user:pass@localhost/db")
+
+    assert engine.pool.size() == 4
+    assert engine.pool._max_overflow == 7
+    assert engine.pool._recycle == 123
     engine.dispose()
 
 

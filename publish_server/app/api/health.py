@@ -14,11 +14,12 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
+from app.constants.paths import HEALTH_PATH, HEALTHZ_PATH
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health")
+@router.get(HEALTH_PATH)
 def health(db: Session = Depends(get_db)) -> JSONResponse:
     try:
         db.execute(text("SELECT 1"))
@@ -30,6 +31,6 @@ def health(db: Session = Depends(get_db)) -> JSONResponse:
     return JSONResponse(content={"status": "ok", "database": "ok"})
 
 
-@router.get("/healthz")
+@router.get(HEALTHZ_PATH)
 def healthz() -> JSONResponse:
     return JSONResponse(content={"status": "ok"})

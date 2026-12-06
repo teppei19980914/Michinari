@@ -13,3 +13,9 @@ from pathlib import Path
 #: `publish_viewer/dist/`の内容をここへコピーする）。backendとは異なりPyInstaller配布
 #: （`sys.frozen`）の概念が無いため、常にこの1箇所を見る。
 VIEWER_DIST_DIR = Path(__file__).resolve().parents[2] / "static_viewer"
+
+#: ヘルスチェック用パス（`app/api/health.py`がルート定義に、`app/middleware/
+#: security_headers.py`がCSP判定〈`_API_EXACT_PATHS`〉に、それぞれ使う。単位8・D-31。
+#: 片方だけ変更して他方が追従しない事故を防ぐため定数化、dry-reviewerレビュー2026-12-06）。
+HEALTH_PATH = "/health"
+HEALTHZ_PATH = "/healthz"
