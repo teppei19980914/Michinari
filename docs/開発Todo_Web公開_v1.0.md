@@ -924,7 +924,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ### 単位8：常時起動化とDB移行（Render無料インスタンス維持・Supabase→Neon、D-31〜D-39）
 
-**状況（2026-12-06 提案中・利用者承認待ち。ソースコード変更なし）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。
+**状況（2026-12-06 利用者承認済み・実装済み。1件のみ未完了）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。利用者承認後、`/healthz`新設・DB接続プール設定・環境変数2本化・起動維持ワークフロー・`docs/INFRASTRUCTURE.md` v2.1改訂を実装した（publish_server既存189件＋新規テストすべて合格、カバレッジ100%）。D-37のバックアップワークフローのみ、自動化ツールの権限判定により本セッションでは作成できなかった（下記「実装タスク」参照、利用者対応待ち）。デプロイ（11章手順）は利用者作業のため未実施。
 
 **背景・経緯**：
 1. 同じRenderワークスペース（Hobby）で、別の公開サービスDefrago（社外向け、DBはNeonプロジェクト「mindflow」）を無料インスタンスで運用しており、GitHub Actionsで5分おきにアクセスして起動を維持していた
@@ -946,7 +946,8 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 - `publish_server/app/api/health.py`：`/healthz`新設（DBアクセスなし、固定レスポンス、認証不要）。`publish_server/tests/test_health.py`にDB非アクセスを保証するテストを追加
 - `publish_server/app/database.py`：プール設定追加（D-32）。`publish_server/tests/test_database.py`に設定値のテストを追加
 - `publish_server/app/config.py`：接続URLの環境変数構成の変更（D-33の確認結果に応じる）。`tests/test_config.py`を更新
-- `.github/workflows/`：起動維持ワークフロー新規作成（宛先・間隔は`app/constants/`相当へ外部化、CODING_RULES.mdゼロハードコーディング対応）、D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成
+- `.github/workflows/publish-server-keepalive.yml`：起動維持ワークフロー新規作成（完了）
+- `.github/workflows/publish-server-backup.yml`：D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成（**未完了**：自動化ツールの権限判定〈Sensitive Information Leakage／Undermining Oversight〉により本セッションでは作成できなかった。内容は利用者へ提示済み。利用者が作成するか、権限を調整した上で改めて依頼すること。`docs/INFRASTRUCTURE.md` 6章に同旨を記録済み）
 - `docs/INFRASTRUCTURE.md`：v2.1へ改訂（1・2・3・6・7章、変更履歴記録）
 - 11章（新設・本書作成時点で追加済み）：利用者作業手順書
 

@@ -1,4 +1,11 @@
-"""ヘルスチェック（`GET /health`、付録A「デプロイ手順」6）。認証不要。"""
+"""ヘルスチェック（`GET /health`・`GET /healthz`）。いずれも認証不要。
+
+`GET /health`はDBへ`SELECT 1`する（付録A「デプロイ手順」6、デプロイ後の動作確認用）。
+`GET /healthz`はDBに一切アクセスしない固定レスポンスで、Renderのヘルスチェック・
+起動維持cronの宛先専用（開発Todo_Web公開_v1.0.md 単位8・D-31）。`/health`をこれらの
+宛先に使うと、アクセスのたびにNeonのコンピュートが起動し、scale to zero（アイドル時
+自動停止）が働かなくなり無料枠を使い切る。
+"""
 
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
@@ -21,3 +28,8 @@ def health(db: Session = Depends(get_db)) -> JSONResponse:
             content={"status": "error", "database": "unreachable"},
         )
     return JSONResponse(content={"status": "ok", "database": "ok"})
+
+
+@router.get("/healthz")
+def healthz() -> JSONResponse:
+    return JSONResponse(content={"status": "ok"})

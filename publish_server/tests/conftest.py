@@ -1,6 +1,6 @@
 """テスト用DB設定（backend/tests/conftest.pyと同じ方針。別実装）。
 
-本番はPostgreSQL（Supabase）だが、テストは実行のたびに専用の一意なSQLiteファイルを使う
+本番はPostgreSQL（Neon。D-34で2026-12-06にSupabaseから移行）だが、テストは実行のたびに専用の一意なSQLiteファイルを使う
 （backend/tests/conftest.pyと同じ理由：固定パスの前回実行の残骸ファイルを新しい実行が
 削除しようとして他プロセスのロックに阻まれる事故を構造的に避けるため）。
 `app.database`はモジュールimport時にengineを生成するため、他のapp.*をimportする前に

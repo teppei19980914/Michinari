@@ -89,7 +89,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_database_error(_request: Request, exc: SQLAlchemyError) -> JSONResponse:
         """DB関連の例外は型名のみをログに残す（secret-reviewerレビュー2026-11-28指摘）。
 
-        本番の`PUBLISH_DATABASE_URL`はSupabaseの認証情報を含む接続文字列であり、DBドライバ
+        本番の`PUBLISH_DATABASE_URL`／`PUBLISH_DATABASE_URL_DIRECT`はNeon（D-34で2026-12-06に
+        Supabaseから移行）の認証情報を含む接続文字列であり、DBドライバ
         （psycopg等）の例外メッセージに接続情報が含まれないことを一次ソースで確認できて
         いない。`logger.exception`（`exc_info=True`）はトレースバック内に例外の文字列表現
         （接続情報を含みうる）をそのまま埋め込むため使わず、型名のみを`logger.error`で残す。
