@@ -38,6 +38,14 @@ describe('ScheduleStatusSelect', () => {
     expect(select.disabled).toBe(true)
   })
 
+  it('セル幅いっぱいに広がる（列幅を超えてはみ出さないよう w-full を付与、UI崩れ修正の横展開）', () => {
+    render(<ScheduleStatusSelect value="NOT_STARTED" disabled={false} onChange={onChange} />)
+    const select = screen.getByRole('combobox', {
+      name: t('schedule.columns.status'),
+    }) as HTMLSelectElement
+    expect(select.className).toContain('w-full')
+  })
+
   it('hasErrorのときは赤枠のクラスを付ける', () => {
     render(
       <ScheduleStatusSelect value="NOT_STARTED" disabled={false} hasError={true} onChange={onChange} />,

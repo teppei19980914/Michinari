@@ -27,7 +27,7 @@ export function ScheduleDateCell({
         disabled={disabled}
         aria-label={label}
         onChange={(event) => onChange(event.target.value || null)}
-        className={`text-xs ${hasError ? 'border-danger-text' : ''}`}
+        className={`w-full text-xs ${hasError ? 'border-danger-text' : ''}`}
       />
     </div>
   )

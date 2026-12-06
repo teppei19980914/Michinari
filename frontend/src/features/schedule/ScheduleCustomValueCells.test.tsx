@@ -98,6 +98,19 @@ describe('ScheduleCustomValueCells', () => {
     expect((screen.getByLabelText('メモ') as HTMLInputElement).value).toBe('')
   })
 
+  it('入力欄はセル幅いっぱいに広がる（列幅を超えてはみ出さないよう w-full を付与、UI崩れ修正）', () => {
+    render(
+      <ScheduleCustomValueCells
+        item={item}
+        customColumns={customColumns}
+        readOnly={false}
+        columnLeftOffsetsRem={[null, null, null, null, null, null, null, null]}
+        onCellChange={onCellChange}
+      />,
+    )
+    expect((screen.getByLabelText('メモ') as HTMLInputElement).className).toContain('w-full')
+  })
+
   it('追加列が0件なら何も描画しない', () => {
     const { container } = render(
       <ScheduleCustomValueCells

@@ -32,7 +32,7 @@ export function ScheduleCustomValueCells({
             disabled={readOnly}
             aria-label={column.name}
             onChange={(event) => onCellChange(column.key, event.target.value)}
-            className="text-xs"
+            className="w-full text-xs"
           />
         </div>
       ))}

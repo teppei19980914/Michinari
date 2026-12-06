@@ -48,7 +48,7 @@ export function ScheduleCustomColumnHeaderCell({
         placeholder={t('schedule.customColumn.namePlaceholder')}
         aria-label={t('schedule.customColumn.renameLabel')}
         onChange={(event) => onRename(event.target.value)}
-        className={`text-xs ${hasError ? 'border-danger-text' : ''}`}
+        className={`w-full text-xs ${hasError ? 'border-danger-text' : ''}`}
       />
       <div className="flex gap-0.5">
         <button

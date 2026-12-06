@@ -53,6 +53,14 @@ describe('ScheduleCustomColumnHeaderCell', () => {
     ).toContain('border-danger-text')
   })
 
+  it('入力欄はセル幅いっぱいに広がる（列幅を超えてはみ出さないよう w-full を付与、UI崩れ修正）', () => {
+    renderCell()
+    expect(
+      (screen.getByLabelText(t('schedule.customColumn.renameLabel')) as HTMLInputElement)
+        .className,
+    ).toContain('w-full')
+  })
+
   it('名前を変更するとonRenameが呼ばれる', async () => {
     renderCell()
     const input = screen.getByRole('textbox', { name: t('schedule.customColumn.renameLabel') })

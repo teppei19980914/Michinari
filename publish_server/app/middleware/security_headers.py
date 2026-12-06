@@ -15,6 +15,8 @@ API通信のみを許可するCSPを適用する（公開ビューアは生HTML�
 from fastapi import FastAPI, Request
 from starlette.responses import Response
 
+from app.constants.paths import HEALTH_PATH, HEALTHZ_PATH
+
 #: APIレスポンスへ適用する厳格なCSP（単位1時点から変更なし）。
 _API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 #: 公開ビューア（同一オリジン配信、単位7・D-30）へ適用するCSP。自オリジンのスクリプト・
@@ -36,7 +38,7 @@ _COMMON_HEADERS: dict[str, str] = {
 #: この接頭辞・完全一致パスはAPIとして扱う（厳格なCSPを適用する）。それ以外は公開ビューア
 #: （静的配信）として扱う。`app/main.py`のルーター登録・マウント構成と対応させること。
 _API_PATH_PREFIXES = ("/api/",)
-_API_EXACT_PATHS = frozenset({"/health", "/healthz"})
+_API_EXACT_PATHS = frozenset({HEALTH_PATH, HEALTHZ_PATH})
 
 
 def _is_api_path(path: str) -> bool:

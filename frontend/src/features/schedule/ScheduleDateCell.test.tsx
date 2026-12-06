@@ -95,6 +95,21 @@ describe('ScheduleDateCell', () => {
     )
   })
 
+  it('セル幅いっぱいに広がる（列幅を超えてはみ出さないよう w-full を付与、UI崩れ修正）', () => {
+    render(
+      <ScheduleDateCell
+        label="予定開始日"
+        value="2026-11-01"
+        disabled={false}
+        hasError={false}
+        widthRem={7.5}
+        leftRem={null}
+        onChange={onChange}
+      />,
+    )
+    expect((screen.getByLabelText('予定開始日') as HTMLInputElement).className).toContain('w-full')
+  })
+
   it('disabledを伝える', () => {
     render(
       <ScheduleDateCell
