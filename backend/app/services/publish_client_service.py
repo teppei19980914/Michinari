@@ -35,7 +35,6 @@ from app.services.publish_exceptions import (
 
 _logger = logging.getLogger(__name__)
 
-_TIMEOUT_SECONDS = 10.0
 _CSRF_HEADER = "X-CSRF-Token"
 _SESSION_COOKIE_NAME = "publish_session"
 
@@ -55,9 +54,13 @@ class LoginResult:
     session_cookie: str
 
 
-def _request(method: str, url: str, **kwargs: object) -> httpx.Response:
+def _request(method: str, url: str, *, timeout_seconds: float, **kwargs: object) -> httpx.Response:
+    """`timeout_seconds`は呼び出し元が`app_setting`（`PUBLISH_HTTP_TIMEOUT_SECONDS`）から
+    読んで渡す（CLAUDE.md「ソースコードへの閾値の直接記述」禁止。このモジュールは`session`を
+    持たない純粋なHTTPラッパーのため、ここではハードコードせず引数で受け取る）。
+    """
     try:
-        return httpx.request(method, url, timeout=_TIMEOUT_SECONDS, **kwargs)
+        return httpx.request(method, url, timeout=timeout_seconds, **kwargs)
     except httpx.RequestError as exc:
         _logger.warning("publish_serverへの接続に失敗しました（type=%s）", type(exc).__name__)
         raise PublishServerUnreachableError() from exc
@@ -86,27 +89,29 @@ def _raise_for_error(response: httpx.Response) -> None:
     raise PublishServerError()
 
 
-def check_reachable(base_url: str) -> bool:
+def check_reachable(base_url: str, timeout_seconds: float) -> bool:
     try:
-        response = httpx.get(f"{base_url}/health", timeout=_TIMEOUT_SECONDS)
+        response = httpx.get(f"{base_url}/health", timeout=timeout_seconds)
     except httpx.RequestError:
         return False
     return response.status_code < 400
 
 
-def create_account(base_url: str, username: str, password: str) -> None:
+def create_account(base_url: str, username: str, password: str, timeout_seconds: float) -> None:
     response = _request(
         "POST",
         f"{base_url}/api/v1/auth/account",
+        timeout_seconds=timeout_seconds,
         json={"username": username, "password": password},
     )
     _raise_for_error(response)
 
 
-def login(base_url: str, username: str, password: str) -> LoginResult:
+def login(base_url: str, username: str, password: str, timeout_seconds: float) -> LoginResult:
     response = _request(
         "POST",
         f"{base_url}/api/v1/auth/login",
+        timeout_seconds=timeout_seconds,
         json={"username": username, "password": password},
     )
     _raise_for_error(response)
@@ -116,10 +121,11 @@ def login(base_url: str, username: str, password: str) -> LoginResult:
     return LoginResult(csrf_token=response.json()["csrf_token"], session_cookie=cookie)
 
 
-def issue_api_token(base_url: str, login_result: LoginResult) -> str:
+def issue_api_token(base_url: str, login_result: LoginResult, timeout_seconds: float) -> str:
     response = _request(
         "POST",
         f"{base_url}/api/v1/auth/tokens",
+        timeout_seconds=timeout_seconds,
         cookies={_SESSION_COOKIE_NAME: login_result.session_cookie},
         headers={_CSRF_HEADER: login_result.csrf_token},
     )
@@ -131,77 +137,100 @@ def _bearer_headers(api_token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {api_token}"}
 
 
-def upload_gantt(base_url: str, api_token: str, local_goal_id: int, payload: dict) -> None:
+def upload_gantt(
+    base_url: str, api_token: str, local_goal_id: int, payload: dict, timeout_seconds: float
+) -> None:
     response = _request(
         "PUT",
         f"{base_url}/api/v1/publish/gantt/{local_goal_id}",
+        timeout_seconds=timeout_seconds,
         json=payload,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def delete_gantt(base_url: str, api_token: str, local_goal_id: int) -> None:
+def delete_gantt(
+    base_url: str, api_token: str, local_goal_id: int, timeout_seconds: float
+) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/gantt/{local_goal_id}",
+        timeout_seconds=timeout_seconds,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def upload_vocab(base_url: str, api_token: str, local_deck_id: int, payload: dict) -> None:
+def upload_vocab(
+    base_url: str, api_token: str, local_deck_id: int, payload: dict, timeout_seconds: float
+) -> None:
     response = _request(
         "PUT",
         f"{base_url}/api/v1/publish/vocab/{local_deck_id}",
+        timeout_seconds=timeout_seconds,
         json=payload,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def delete_vocab(base_url: str, api_token: str, local_deck_id: int) -> None:
+def delete_vocab(
+    base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float
+) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/vocab/{local_deck_id}",
+        timeout_seconds=timeout_seconds,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def upload_quiz(base_url: str, api_token: str, local_deck_id: int, payload: dict) -> None:
+def upload_quiz(
+    base_url: str, api_token: str, local_deck_id: int, payload: dict, timeout_seconds: float
+) -> None:
     response = _request(
         "PUT",
         f"{base_url}/api/v1/publish/quiz/{local_deck_id}",
+        timeout_seconds=timeout_seconds,
         json=payload,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def delete_quiz(base_url: str, api_token: str, local_deck_id: int) -> None:
+def delete_quiz(
+    base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float
+) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/quiz/{local_deck_id}",
+        timeout_seconds=timeout_seconds,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
 def upload_quiz_answers(
-    base_url: str, api_token: str, local_deck_id: int, entries: list[dict]
+    base_url: str,
+    api_token: str,
+    local_deck_id: int,
+    entries: list[dict],
+    timeout_seconds: float,
 ) -> None:
     """ローカルの解答実績をアップロードする（ローカル解答実績のWeb同期、単位4拡張）。"""
     response = _request(
         "PUT",
         f"{base_url}/api/v1/publish/quiz/{local_deck_id}/answers",
+        timeout_seconds=timeout_seconds,
         json={"entries": entries},
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)
 
 
-def fetch_quiz_answers(base_url: str, api_token: str) -> list[dict]:
+def fetch_quiz_answers(base_url: str, api_token: str, timeout_seconds: float) -> list[dict]:
     """Web回答履歴を取得する（Webでの回答履歴のローカルへの取込、単位5）。
 
     アカウント単位で全件返る（`publish_server/app/services/publish_service.py`
@@ -212,6 +241,7 @@ def fetch_quiz_answers(base_url: str, api_token: str) -> list[dict]:
     response = _request(
         "GET",
         f"{base_url}/api/v1/publish/quiz/answers",
+        timeout_seconds=timeout_seconds,
         headers=_bearer_headers(api_token),
     )
     _raise_for_error(response)

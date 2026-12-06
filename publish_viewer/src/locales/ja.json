@@ -39,14 +39,15 @@
   "quiz": {
     "backToDeckLink": "単語帳に戻る",
     "progressLabel": "{{current}} / {{total}}",
-    "submitButton": "回答する",
     "correctLabel": "正解",
     "incorrectLabel": "不正解",
-    "explanationHeading": "解説",
     "nextButton": "次の問題へ",
     "completedHeading": "すべての問題に回答しました",
-    "noQuestions": "問題がありません",
-    "answerStatsLabel": "解答済み {{answeredCount}} 回・正解 {{correctCount}} 回"
+    "notEnoughCards": "出題できるカードが足りません",
+    "questionCountLabel": "出題数",
+    "startButton": "出題をはじめる",
+    "scoreSummary": "{{correct}} / {{total}} 正解",
+    "restartButton": "もう一度挑戦する"
   },
   "common": {
     "loading": "読み込み中…",

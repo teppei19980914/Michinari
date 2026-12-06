@@ -199,7 +199,7 @@ def test_unpublish_target_vocab_calls_delete_vocab(seeded_session, connected, fa
 
     publish_local_service.unpublish_target(seeded_session, PublishTargetType.VOCAB, deck.id)
 
-    assert fake_client.calls == [("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id))]
+    assert fake_client.calls == [("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id, 60))]
 
 
 def test_unpublish_target_propagates_remote_failure_and_keeps_state(
@@ -341,7 +341,7 @@ def test_delete_vocab_deck_target_silently_removes_row_and_calls_delete_vocab(
     publish_local_service.delete_vocab_deck_target_silently(seeded_session, deck.id)
 
     assert seeded_session.query(PublishTarget).count() == 0
-    assert fake_client.calls == [("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id))]
+    assert fake_client.calls == [("delete_vocab", (_SERVER_URL, "fake-api-token", deck.id, 60))]
     assert seeded_session.query(PublishUnpublishHistory).count() == 0  # 物理削除は履歴を残さない
 
 
@@ -628,7 +628,7 @@ def test_connect_with_new_account_creates_and_logs_in(seeded_session, monkeypatc
         seeded_session, _SERVER_URL, "alice", "password123"
     )
 
-    assert calls[0] == ("create_account", (_SERVER_URL, "alice", "password123"))
+    assert calls[0] == ("create_account", (_SERVER_URL, "alice", "password123", 60))
     assert saved_tokens == ["issued-token"]
     settings = settings_service.get_app_settings(seeded_session)
     assert settings.publish_connection.connected is True

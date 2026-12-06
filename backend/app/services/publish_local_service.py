@@ -21,7 +21,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.constants.app_setting_keys import PUBLISH_SERVER_URL
+from app.constants.app_setting_keys import PUBLISH_HTTP_TIMEOUT_SECONDS, PUBLISH_SERVER_URL
 from app.constants.enums import GoalCategory, PublishTargetType, PublishUnpublishReason
 from app.models.base import utcnow
 from app.models.goal import Goal
@@ -91,6 +91,14 @@ def _require_connection(session: Session) -> PublishConnection:
     if connection is None:
         raise PublishNotConnectedError()
     return connection
+
+
+def _resolve_timeout_seconds(session: Session) -> int:
+    """publish_serverへのHTTP呼び出し1回あたりのタイムアウト秒数（`app_setting`、
+    `PUBLISH_HTTP_TIMEOUT_SECONDS`のdocstring参照）。呼び出し箇所ごとに都度解決する
+    （CLAUDE.md DRYの原則、`setting_reader.get_int`の呼び出しを集約）。
+    """
+    return setting_reader.get_int(session, PUBLISH_HTTP_TIMEOUT_SECONDS)
 
 
 def build_target_snapshot(session: Session, target_type: PublishTargetType, local_id: int) -> dict:
@@ -206,35 +214,58 @@ def delete_vocab_deck_target_silently(session: Session, deck_id: int) -> None:
     if connection is None:
         return
     _try_delete_target_remote(
-        connection, PublishTargetType.VOCAB, deck_id, context="削除された単語帳デッキの公開データ"
+        connection,
+        PublishTargetType.VOCAB,
+        deck_id,
+        timeout_seconds=_resolve_timeout_seconds(session),
+        context="削除された単語帳デッキの公開データ",
     )
 
 
 def _upload_target(
-    connection: PublishConnection, target_type: PublishTargetType, local_id: int, payload: dict
+    connection: PublishConnection,
+    target_type: PublishTargetType,
+    local_id: int,
+    payload: dict,
+    timeout_seconds: int,
 ) -> None:
     if target_type == PublishTargetType.GANTT:
         publish_client_service.upload_gantt(
-            connection.server_url, connection.api_token, local_id, payload
+            connection.server_url, connection.api_token, local_id, payload, timeout_seconds
         )
     else:
         publish_client_service.upload_vocab(
-            connection.server_url, connection.api_token, local_id, payload["vocab"]
+            connection.server_url,
+            connection.api_token,
+            local_id,
+            payload["vocab"],
+            timeout_seconds,
         )
         publish_client_service.upload_quiz(
-            connection.server_url, connection.api_token, local_id, payload["quiz"]
+            connection.server_url,
+            connection.api_token,
+            local_id,
+            payload["quiz"],
+            timeout_seconds,
         )
 
 
 def _delete_target_remote(
-    connection: PublishConnection, target_type: PublishTargetType, local_id: int
+    connection: PublishConnection,
+    target_type: PublishTargetType,
+    local_id: int,
+    timeout_seconds: int,
 ) -> None:
     if target_type == PublishTargetType.GANTT:
-        publish_client_service.delete_gantt(connection.server_url, connection.api_token, local_id)
+        publish_client_service.delete_gantt(
+            connection.server_url, connection.api_token, local_id, timeout_seconds
+        )
     else:
         # VOCABの削除はpublish_server側でそのデッキ由来の問題もCASCADEで削除する
         # （単位2、`publish_server/app/api/publish.py`のDELETE /publish/vocab）。
-        publish_client_service.delete_vocab(connection.server_url, connection.api_token, local_id)
+        publish_client_service.delete_vocab(
+            connection.server_url, connection.api_token, local_id, timeout_seconds
+        )
 
 
 def _try_delete_target_remote(
@@ -242,13 +273,14 @@ def _try_delete_target_remote(
     target_type: PublishTargetType,
     local_id: int,
     *,
+    timeout_seconds: int,
     context: str,
 ) -> None:
     """リモート削除をbest-effortで試みる（1件の失敗で呼び出し元の操作自体を止めないため、
     例外を握りつぶしてログするだけに留める。モジュールdocstring参照）。
     """
     try:
-        _delete_target_remote(connection, target_type, local_id)
+        _delete_target_remote(connection, target_type, local_id, timeout_seconds)
     except Exception:  # noqa: BLE001 - 呼び出し元の操作自体を止めないため意図的に握りつぶす
         _logger.exception(
             "%sのリモート削除に失敗しました: target_type=%s local_id=%s",
@@ -266,9 +298,10 @@ def publish_targets(
     upsertのためやり直しても害はない）。
     """
     connection = _require_connection(session)
+    timeout_seconds = _resolve_timeout_seconds(session)
     for target_type, local_id in selections:
         payload = build_target_snapshot(session, target_type, local_id)
-        _upload_target(connection, target_type, local_id, payload)
+        _upload_target(connection, target_type, local_id, payload, timeout_seconds)
         if target_type == PublishTargetType.GANTT:
             goal_id = local_id
         else:
@@ -325,7 +358,7 @@ def unpublish_target(session: Session, target_type: PublishTargetType, local_id:
     if row is None or not row.enabled:
         raise NotFoundError("PublishTarget", f"{target_type}:{local_id}")
     connection = _require_connection(session)
-    _delete_target_remote(connection, target_type, local_id)
+    _delete_target_remote(connection, target_type, local_id, _resolve_timeout_seconds(session))
     _record_history(session, row, PublishUnpublishReason.MANUAL_UNPUBLISH)
     _clear_target(row)
     session.flush()
@@ -341,6 +374,7 @@ def unpublish_goal_targets_best_effort(
     if not targets:
         return
     connection = _load_connection(session)
+    timeout_seconds = _resolve_timeout_seconds(session)
     for target in targets:
         _record_history(session, target, reason)
         if connection is not None:
@@ -348,6 +382,7 @@ def unpublish_goal_targets_best_effort(
                 connection,
                 target.target_type,
                 target.local_id,
+                timeout_seconds=timeout_seconds,
                 context=f"公開停止（reason={reason}）",
             )
         _clear_target(target)
@@ -374,9 +409,14 @@ def delete_remote_targets_silently(
     connection = _load_connection(session)
     if connection is None:
         return
+    timeout_seconds = _resolve_timeout_seconds(session)
     for target_type, local_id in targets:
         _try_delete_target_remote(
-            connection, target_type, local_id, context="削除された目標の公開データ"
+            connection,
+            target_type,
+            local_id,
+            timeout_seconds=timeout_seconds,
+            context="削除された目標の公開データ",
         )
 
 
@@ -388,7 +428,7 @@ def import_remote_answers(session: Session) -> ImportResult:
     """
     connection = _require_connection(session)
     return publish_answer_import_service.import_remote_answers(
-        session, connection.server_url, connection.api_token
+        session, connection.server_url, connection.api_token, _resolve_timeout_seconds(session)
     )
 
 
@@ -414,7 +454,9 @@ def connect_with_new_account(
 ) -> None:
     """新規アカウントを作成して接続する（D-16：Web公開アカウントは1人1つ）。"""
     publish_url_validation.validate_server_url(server_url)
-    publish_client_service.create_account(server_url, username, password)
+    publish_client_service.create_account(
+        server_url, username, password, _resolve_timeout_seconds(session)
+    )
     _login_and_store(session, server_url, username, password)
 
 
@@ -427,8 +469,9 @@ def connect_with_existing_account(
 
 
 def _login_and_store(session: Session, server_url: str, username: str, password: str) -> None:
-    login_result = publish_client_service.login(server_url, username, password)
-    api_token = publish_client_service.issue_api_token(server_url, login_result)
+    timeout_seconds = _resolve_timeout_seconds(session)
+    login_result = publish_client_service.login(server_url, username, password, timeout_seconds)
+    api_token = publish_client_service.issue_api_token(server_url, login_result, timeout_seconds)
     publish_token_storage.save_token(api_token)
     settings_service.set_publish_connection_state(
         session, server_url=server_url, username=username, connected=True
@@ -457,15 +500,20 @@ def _sync_one_target(
     """1対象分の同期：内容が`STALE`なら再アップロードし、VOCABなら未アップロードの
     解答実績も送る（ローカル解答実績のWeb同期、単位4拡張）。
     """
+    timeout_seconds = _resolve_timeout_seconds(session)
     payload = build_target_snapshot(session, target.target_type, target.local_id)
     current_json = publish_snapshot_builder.canonical_json(payload)
     if current_json != target.last_published_snapshot_json:
-        _upload_target(connection, target.target_type, target.local_id, payload)
+        _upload_target(connection, target.target_type, target.local_id, payload, timeout_seconds)
         target.last_published_at = utcnow()
         target.last_published_snapshot_json = current_json
     if target.target_type == PublishTargetType.VOCAB:
         publish_answer_sync_service.sync_pending_answers(
-            session, connection.server_url, connection.api_token, target.local_id
+            session,
+            connection.server_url,
+            connection.api_token,
+            target.local_id,
+            timeout_seconds,
         )
 
 

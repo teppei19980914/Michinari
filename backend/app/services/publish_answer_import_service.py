@@ -60,14 +60,16 @@ def _vocab_sourced_questions_by_id(session: Session) -> dict[int, QuizQuestion]:
     }
 
 
-def import_remote_answers(session: Session, server_url: str, api_token: str) -> ImportResult:
+def import_remote_answers(
+    session: Session, server_url: str, api_token: str, timeout_seconds: int
+) -> ImportResult:
     """未取込のWeb回答を取得し、対応するローカルの問題へ反映する。
 
     取得（1回のHTTP GET）が失敗した場合は例外がそのまま伝播し、ローカルへは何も
     反映されない（取得後にまとめて反映するため、通信が途中で失敗しても部分的には
     反映されない）。
     """
-    records = publish_client_service.fetch_quiz_answers(server_url, api_token)
+    records = publish_client_service.fetch_quiz_answers(server_url, api_token, timeout_seconds)
     if not records:
         return ImportResult(imported_count=0, skipped_count=0)
 

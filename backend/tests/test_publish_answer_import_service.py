@@ -22,6 +22,7 @@ from tests.publish_local_helpers import (
 
 _SERVER_URL = "https://publish.example.test"
 _TOKEN = "fake-api-token"
+_TIMEOUT_SECONDS = 5
 
 
 def _remote_record(
@@ -54,7 +55,7 @@ def test_import_remote_answers_creates_log_for_new_record(seeded_session, fake_f
     fake_fetch.append(_remote_record(question.id))
 
     result = publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
 
     assert result.imported_count == 1
@@ -79,7 +80,7 @@ def test_import_remote_answers_skips_uuid_already_present_locally(seeded_session
     fake_fetch.append(_remote_record(question.id, client_answer_uuid=existing.client_answer_uuid))
 
     result = publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
 
     assert result == publish_answer_import_service.ImportResult(imported_count=0, skipped_count=1)
@@ -94,7 +95,7 @@ def test_import_remote_answers_skips_record_for_deleted_question(seeded_session,
     fake_fetch.append(_remote_record(999999))
 
     result = publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
 
     assert result == publish_answer_import_service.ImportResult(imported_count=0, skipped_count=1)
@@ -103,7 +104,7 @@ def test_import_remote_answers_skips_record_for_deleted_question(seeded_session,
 
 def test_import_remote_answers_returns_zero_when_no_records(seeded_session, fake_fetch):
     result = publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
 
     assert result == publish_answer_import_service.ImportResult(imported_count=0, skipped_count=0)
@@ -124,7 +125,9 @@ def test_import_remote_answers_applies_nothing_when_fetch_fails(seeded_session, 
     monkeypatch.setattr(publish_client_service, "fetch_quiz_answers", _raise)
 
     with pytest.raises(publish_client_service.PublishServerUnreachableError):
-        publish_answer_import_service.import_remote_answers(seeded_session, _SERVER_URL, _TOKEN)
+        publish_answer_import_service.import_remote_answers(
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
+    )
 
     assert seeded_session.scalars(select(QuizAnswerLog)).all() == []
 
@@ -148,7 +151,7 @@ def test_import_remote_answers_applies_multiple_records_for_the_same_question_to
     )
 
     result = publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
 
     assert result.imported_count == 2
@@ -167,6 +170,8 @@ def test_import_remote_answers_never_includes_vocab_answer_log(seeded_session, f
     question = make_quiz_question(seeded_session, card)
     fake_fetch.append(_remote_record(question.id))
 
-    publish_answer_import_service.import_remote_answers(seeded_session, _SERVER_URL, _TOKEN)
+    publish_answer_import_service.import_remote_answers(
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
+    )
 
     assert seeded_session.scalars(select(VocabAnswerLog)).all() == []

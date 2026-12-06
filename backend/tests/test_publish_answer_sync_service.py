@@ -22,6 +22,7 @@ from tests.publish_local_helpers import (
 
 _SERVER_URL = "https://publish.example.test"
 _TOKEN = "fake-api-token"
+_TIMEOUT_SECONDS = 5
 
 
 @pytest.fixture
@@ -43,14 +44,15 @@ def test_sync_pending_answers_uploads_unsynced_logs(seeded_session, fake_upload)
     log = make_answer_log(seeded_session, question, is_correct=True)
 
     count = publish_answer_sync_service.sync_pending_answers(
-        seeded_session, _SERVER_URL, _TOKEN, deck.id
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
     )
 
     assert count == 1
-    (base_url, token, deck_id, entries) = fake_upload[0]
+    (base_url, token, deck_id, entries, timeout_seconds) = fake_upload[0]
     assert base_url == _SERVER_URL
     assert token == _TOKEN
     assert deck_id == deck.id
+    assert timeout_seconds == _TIMEOUT_SECONDS
     assert entries == [
         {
             "local_question_id": question.id,
@@ -72,7 +74,9 @@ def test_sync_pending_answers_reconstructs_wrong_choice_index(seeded_session, fa
     question = make_quiz_question(seeded_session, card, correct_choice_index=0)
     make_answer_log(seeded_session, question, is_correct=False)
 
-    publish_answer_sync_service.sync_pending_answers(seeded_session, _SERVER_URL, _TOKEN, deck.id)
+    publish_answer_sync_service.sync_pending_answers(
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
+    )
 
     entries = fake_upload[0][3]
     assert entries[0]["chosen_index"] == 1  # (0 + 1) % 4
@@ -90,7 +94,9 @@ def test_sync_pending_answers_reconstructs_wrong_choice_index_wraps_around_at_th
     question = make_quiz_question(seeded_session, card, correct_choice_index=3)
     make_answer_log(seeded_session, question, is_correct=False)
 
-    publish_answer_sync_service.sync_pending_answers(seeded_session, _SERVER_URL, _TOKEN, deck.id)
+    publish_answer_sync_service.sync_pending_answers(
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
+    )
 
     entries = fake_upload[0][3]
     assert entries[0]["chosen_index"] == 0  # (3 + 1) % 4
@@ -104,7 +110,7 @@ def test_sync_pending_answers_skips_already_uploaded_logs(seeded_session, fake_u
     make_answer_log(seeded_session, question, uploaded=True)
 
     count = publish_answer_sync_service.sync_pending_answers(
-        seeded_session, _SERVER_URL, _TOKEN, deck.id
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
     )
 
     assert count == 0
@@ -132,7 +138,9 @@ def test_sync_pending_answers_reuses_existing_uuid_on_retry(seeded_session, monk
     calls = []
     monkeypatch.setattr(publish_client_service, "upload_quiz_answers", lambda *a: calls.append(a))
 
-    publish_answer_sync_service.sync_pending_answers(seeded_session, _SERVER_URL, _TOKEN, deck.id)
+    publish_answer_sync_service.sync_pending_answers(
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
+    )
 
     assert calls[0][3][0]["client_answer_uuid"] == "already-assigned-uuid"
 
@@ -141,7 +149,7 @@ def test_sync_pending_answers_returns_zero_when_deck_has_no_cards(seeded_session
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     count = publish_answer_sync_service.sync_pending_answers(
-        seeded_session, _SERVER_URL, _TOKEN, deck.id
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
     )
     assert count == 0
     assert fake_upload == []
@@ -154,7 +162,7 @@ def test_sync_pending_answers_returns_zero_when_cards_have_no_questions(
     deck = make_vocab_deck(seeded_session, goal)
     make_vocab_card(seeded_session, deck)  # 問題（QuizQuestion）を作らない
     count = publish_answer_sync_service.sync_pending_answers(
-        seeded_session, _SERVER_URL, _TOKEN, deck.id
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
     )
     assert count == 0
     assert fake_upload == []
@@ -177,7 +185,9 @@ def test_sync_pending_answers_never_includes_vocab_answer_log(seeded_session, fa
     )
     seeded_session.flush()
 
-    publish_answer_sync_service.sync_pending_answers(seeded_session, _SERVER_URL, _TOKEN, deck.id)
+    publish_answer_sync_service.sync_pending_answers(
+        seeded_session, _SERVER_URL, _TOKEN, deck.id, _TIMEOUT_SECONDS
+    )
 
     entries = fake_upload[0][3]
     assert len(entries) == 1  # VocabAnswerLogの1件は含まれない

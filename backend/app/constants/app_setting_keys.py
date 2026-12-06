@@ -287,3 +287,8 @@ PUBLISH_USERNAME = "publish.username"
 #: トークンがローカルに保存され、接続済みとみなせるか（`publish_settings.py`側のAPIのみが
 #: 書き込む。整合性を保つため`PATCH /settings`からの直接書き込みは許可しない）。
 PUBLISH_CONNECTED = "publish.connected"
+#: publish_serverへのHTTP呼び出し1回あたりのタイムアウト秒数（`publish_client_service.py`）。
+#: Renderの無料プランはスリープ後の初回アクセスで起動に数十秒かかることがあり、既定の
+#: 短い固定値だと起動待ち中に`ReadTimeout`となり、サーバ側は処理を完了しているのに
+#: ローカル側だけ失敗表示になる不整合が起きるため、ここで調整可能にする（2026-12-05実機調査）。
+PUBLISH_HTTP_TIMEOUT_SECONDS = "publish.http_timeout_seconds"
