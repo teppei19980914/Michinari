@@ -17,6 +17,24 @@ def test_create_db_engine_postgresql_branch_does_not_set_sqlite_connect_args():
     engine.dispose()
 
 
+def test_create_db_engine_postgresql_sets_pool_settings_for_neon_scale_to_zero():
+    """単位8・D-32：Neonのscale to zero（5分アイドルで自動停止）と相性の良いプール設定。"""
+    engine = create_db_engine("postgresql+psycopg://user:pass@localhost/db")
+
+    assert engine.pool.size() == 2
+    assert engine.pool._recycle == 280
+    assert engine.pool._pre_ping is True
+    engine.dispose()
+
+
+def test_create_db_engine_sqlite_does_not_set_postgres_pool_kwargs():
+    """SQLite（開発・テスト用）にはPostgres向けのプール設定を渡さない。"""
+    engine = create_db_engine("sqlite:///:memory:")
+
+    assert getattr(engine.pool, "_recycle", -1) != 280
+    engine.dispose()
+
+
 def test_session_scope_commits_on_success(db_session):
     from app.database import session_scope as scope
 

@@ -1,0 +1,41 @@
+# publish_server 常時起動の維持（開発Todo_Web公開_v1.0.md 単位8・D-31・D-35）
+#
+# Render無料Web Service（publish_server）は15分アクセスが無いとスピンダウンする
+# （https://render.com/docs/free "Render spins down a Free web service that goes
+# 15 minutes without receiving any inbound traffic."）。5分おきにDBへアクセスしない
+# /healthz を叩き、常時起動を維持する。/health（DBへSELECT 1する）は宛先にしないこと
+# （NeonのScale to zeroが働かなくなる、D-31参照）。
+#
+# 本リポジトリはPublicのため、GitHub Actionsのscheduleは60日間リポジトリへの動きが
+# 無いと自動的に無効化される
+# （https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule
+# "In a public repository, scheduled workflows are automatically disabled when no
+# repository activity has occurred in 60 days."）。外部cronサービス（cron-job.org等）を
+# 併用すること（開発Todo_Web公開_v1.0.md 11章手順7）。
+#
+# 利用前に、リポジトリの Settings → Secrets and variables → Actions → Variables で
+# PUBLISH_SERVER_BASE_URL（例: https://michinari.onrender.com、末尾スラッシュ無し）を
+# 設定すること。
+
+name: publish_server keepalive
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping /healthz
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /healthz（DBにはアクセスしない、D-31）
+        run: |
+          if [ -z "${{ vars.PUBLISH_SERVER_BASE_URL }}" ]; then
+            echo "::error::リポジトリ変数 PUBLISH_SERVER_BASE_URL が未設定です（開発Todo_Web公開_v1.0.md 11章手順7参照）"
+            exit 1
+          fi
+          curl -fsS --max-time 20 "${{ vars.PUBLISH_SERVER_BASE_URL }}/healthz"

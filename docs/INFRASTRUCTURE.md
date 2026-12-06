@@ -8,6 +8,7 @@
 | v0.4 | 2026-11-29 | 単位4拡張（ローカル解答実績のWeb同期）の環境変数1件を追記 |
 | v1.0 | 2026-12-01 | 単位6（最終化）。公開ビューアのセキュリティヘッダ・CSP推奨値を追記（9章、xss-reviewerレビュー2026-12-01のMEDIUM対応）。公開ビューアのAPI接続先をビルド時環境変数`VITE_API_BASE_URL`で切替可能にした変更を反映（9章、別サブドメイン配信時に相対パス`/api/v1`では到達できなかった実装上のギャップの修正）。サーバ運用（アカウント削除・公開停止）の節を新設（11章）。デプロイ手順を最終化（7章） |
 | v2.0 | 2026-12-03 | 単位7。**公開ビューアの配信方式を全面的に書き直し**：publish_server自身が同一オリジンで配信する構成（独自ドメイン不要、D-30）を既定とし、単位3の別オリジン構成（独自ドメイン必須）は選択肢として残した（1章・7章・9章・10章）。実際のデプロイ作業で判明した問題（Supabase接続のIPv6/Session pooler切替、RenderのBuild/Start Commandの取り違えやすさ）を反映 |
+| v2.1 | 2026-12-06 | 単位8（常時起動化とDB移行）。**DBをSupabaseからNeon（Freeプラン）へ移行**（D-34）。Render無料Web Serviceは、同じワークスペースの別サービスと750時間/月の枠を共有すること・15分アクセスが無いとスピンダウンすることを明記し、GitHub Actions＋外部cronによる起動維持を追加（1.3節新設、D-35）。既存`GET /health`（DBへSELECT 1）とは別に、DBに一切アクセスしない`GET /healthz`を新設し、Renderのヘルスチェック・起動維持cronの宛先をそちらに変更（D-31）。DB接続をプーリング接続・直接接続の2環境変数に分離（D-33）、Neonのscale to zeroと相性の良い接続プール設定を追加（D-32）。バックアップ方針を具体化（6章、週次pg_dump、D-37）。1・2・3・6・7章を更新 |
 
 本ドキュメントは`publish_server/`（Web公開サービス、開発Todo_Web公開_v1.0 D-12）のサーバー構築者向け
 情報を記載する。既存のデスクトップアプリ（`backend/`）はローカル完結のため対象外（配布は
@@ -19,29 +20,50 @@
 
 | 役割 | サービス | 選定理由 |
 | --- | --- | --- |
-| DB | Supabase（マネージドPostgreSQL） | D-13・D-23で確定したPostgreSQLを、自前運用せずマネージドで利用する |
-| アプリ本体 + 公開ビューア | Render（Web Service、Python Native Environment）1サービスのみ | publish_server自身が公開ビューアの静的ファイルも同一オリジンで配信する（`publish_server/app/main.py`、単位7）。独自ドメイン・追加のホスティング費用が不要。Dockerfile不要でFastAPI常駐プロセスを動かせる（CLAUDE.md「Dockerは使わない」の例外化〈D-15〉を迫られない） |
+| DB | Neon（PostgreSQL、Freeプラン） | D-13・D-23で確定したPostgreSQLを、自前運用せずマネージドで利用する。2026-12-06にSupabaseから移行（D-34、理由は1.3節） |
+| アプリ本体 + 公開ビューア | Render（Web Service、Python Native Environment、**Freeプラン**）1サービスのみ | publish_server自身が公開ビューアの静的ファイルも同一オリジンで配信する（`publish_server/app/main.py`、単位7）。独自ドメイン・追加のホスティング費用が不要。Dockerfile不要でFastAPI常駐プロセスを動かせる（CLAUDE.md「Dockerは使わない」の例外化〈D-15〉を迫られない） |
 
 **これが既定の推奨構成**：独自ドメインを持たない、またはコストを抑えたい利用者はこちらを選ぶ。無料ホスティングの既定ドメイン（`*.onrender.com`等）はPublic Suffix Listに登録されており、別オリジン構成（1.2）ではセッションCookie（SameSite=Strict）が機能しないため、同一オリジン配信が実質的に必須になる（D-30の経緯参照）。
+
+### 1.3 常時起動の維持とDB選定（Freeプランの制約、単位8・2026-12-06）
+
+**Renderの無料Web Serviceの制約**（[Render公式](https://render.com/docs/free)）：
+- 15分間アクセス（inbound traffic）が無いとスピンダウンする。復帰には約1分かかる（"This process takes about one minute."）
+- 無料インスタンス時間は**ワークスペース全体で月750時間の共有枠**（"Render grants 750 Free instance hours to each workspace per calendar month."）。同じワークスペースで他の無料Web Serviceを常時起動させている場合、合算すると枠を超える（本番運用では、他の無料サービスは有料プランへ切り替えるか、インスタンス時間を分け合う前提で設計すること）
+- ファイルシステムは一時的（ephemeral）で、いつでも再起動されうる。本番用途は非推奨と明記されている（"Do not use them for production applications."）。本サービスは社内・少人数利用のため、この制約を受容してFreeプランを選んでいる
+
+**常時起動の維持**：上記のスピンダウンを避けるため、5分おきに`GET /healthz`へアクセスする仕組みを2つ用意する（いずれか一方だけでは不十分、下記参照）。
+1. GitHub Actions（`.github/workflows/publish-server-keepalive.yml`、`schedule: */5 * * * *`）
+2. 外部cronサービス（cron-job.org等）
+
+本リポジトリはPublicであり、GitHub Actionsのscheduleは**60日間リポジトリへの動きが無いと自動的に無効化される**（[GitHub公式](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)）。これが1本だけでは不十分な理由であり、外部cronサービスを保険として併用する（D-35、11章手順7）。
+
+**ヘルスチェック・起動維持の宛先は`/healthz`（`GET /healthz`、DBに一切アクセスしない）を使うこと**。既存の`GET /health`（DBへ`SELECT 1`する）を宛先にすると、アクセスのたびにNeonのコンピュートが起動してしまい、下記のscale to zeroが働かなくなる（D-31）。`/health`はデプロイ後の動作確認用として残す。
+
+**DBをSupabaseからNeonへ移行した理由**（D-34）：Supabase Freeは**約1週間アクセスが少ないとプロジェクトが一時停止し、手動での再開が必要**（[Supabase公式](https://supabase.com/docs/guides/platform/free-project-pausing)）。常時起動させるpublish_serverと組み合わせると運用上扱いにくい。Neon Freeは**アイドル5分でコンピュートが自動停止（scale to zero）するが、アクセスがあれば自動的に再起動する**（[Neon公式](https://neon.com/docs/introduction/scale-to-zero)、手動操作不要）ため、起動維持の仕組みと相性が良い。
+
+**Neon Freeの上限**（[Neon公式](https://neon.com/docs/introduction/plans)、[Neon公式FAQ](https://neon.com/faqs/free-plan-limits-and-quotas)）：コンピュート100 CU時間/プロジェクト/月、ストレージ1GB/プロジェクト（アカウント全体20GB）、データ転送5GB/プロジェクト/月。上限に達すると**翌月の請求期間まで接続不可**（データは削除されない）。`/healthz`で常時起動を維持する構成でも、Neon側は実際のDBアクセスが無い限りコンピュートを停止するため、通常利用ではこの上限内に収まる想定（11章手順9で実績を確認すること）。
 
 ### 1.2 代替構成：別オリジン配信（独自ドメインを持つ利用者向け、単位3の構成）
 
 | 役割 | サービス | 選定理由 |
 | --- | --- | --- |
-| DB | Supabase（マネージドPostgreSQL） | 1.1と同じ |
+| DB | Neon（PostgreSQL、Freeプラン） | 1.1と同じ（D-34） |
 | アプリ本体（publish_server） | Render（Web Service） | 1.1と同じ |
 | 公開ビューア（publish_viewer） | 別の静的サイト（Render Static Site等）。publish_serverとは**同一の登録可能ドメイン（eTLD+1）配下の別サブドメイン**で運用する（独自ドメインが必須、10章参照） | publish_serverとビューアを独立にスケール・更新したい場合や、ビューアをCDN配信したい場合に選ぶ |
 
 独自ドメインをお持ちで、publish_serverとビューアを分離運用したい場合のみこちらを選ぶ。手順は7.2参照。
 
-Render・Supabaseの無料/低コスト枠の条件は変わりやすいため、実際の契約前に各公式ドキュメントで
-最新の仕様を確認すること（CLAUDE.md情報源信頼性ルール。本書作成時点では一次ソース未検証）。
+Render・Neonの無料/低コスト枠の条件は変わりやすいため、実際の契約前に各公式ドキュメントで
+最新の仕様を確認すること（CLAUDE.md情報源信頼性ルール。1.3節に本書作成時点で確認済みの
+一次ソースを記載）。
 
 ## 2. 環境変数（`publish_server/app/config.py` `Settings`、`PUBLISH_`プレフィックス）
 
 | 変数名 | 用途 | 既定値（開発用） |
 | --- | --- | --- |
-| `PUBLISH_DATABASE_URL` | DB接続文字列。本番はSupabaseの`postgresql+psycopg://...`を設定する | `sqlite:///./publish_server.db` |
+| `PUBLISH_DATABASE_URL` | アプリ本体の接続先。本番はNeonの**プーリング接続**（ホスト名に`-pooler`付き）の`postgresql+psycopg://...`を設定する（D-33、D-34） | `sqlite:///./publish_server.db` |
+| `PUBLISH_DATABASE_URL_DIRECT` | Alembicマイグレーション専用の接続先。本番はNeonの**直接接続**（`-pooler`無し）を設定する（D-33。[Neon公式](https://neon.com/docs/connect/connection-pooling)がスキーママイグレーションに直接接続を推奨）。未設定時は`PUBLISH_DATABASE_URL`を使う | 未設定（`PUBLISH_DATABASE_URL`を使う） |
 | `PUBLISH_CORS_ALLOWED_ORIGINS` | 公開ビューアのオリジン（カンマ区切り、複数可）。**1.1の既定構成（同一オリジン配信）では設定不要（空のままでよい）**。1.2の別オリジン構成を選ぶ場合のみ、ビューアの本番オリジンを設定する | 空（CORS無効） |
 | `PUBLISH_LOGIN_MAX_ATTEMPTS` | ログイン試行回数制限（D-17） | `5` |
 | `PUBLISH_LOGIN_LOCKOUT_MINUTES` | ロック時間（分） | `15` |
@@ -67,12 +89,36 @@ Render・Supabaseの無料/低コスト枠の条件は変わりやすいため�
 
 ## 3. DB
 
-PostgreSQL（Supabase）。Alembicでマイグレーション管理する（`publish_server/alembic/`）。
+PostgreSQL（Neon、Freeプラン。2026-12-06にSupabaseから移行、D-34）。Alembicでマイグレーション
+管理する（`publish_server/alembic/`）。
 接続ドライバ`psycopg`／`psycopg-binary`はLGPL-3.0-onlyライセンス（dist-info METADATAで確認済み、
 dependency-reviewerレビュー2026-11-28）。publish_serverは自社運用のSaaSとして動かす前提（第三者への
 ソース・バイナリ配布は行わない）であればLGPLv3の頒布条項には該当しない。将来、配布形態を変える
 場合（セルフホスト向け配布等）は要再確認。
 開発・テストはSQLite（既定値）で動作する（`publish_server/app/database.py`、`tests/conftest.py`）。
+
+### 3.1 接続方式（プーリング・直接接続、D-33）
+
+- アプリ本体（`publish_server/app/database.py`）は**プーリング接続**（`PUBLISH_DATABASE_URL`、Neonの
+  `-pooler`付きホスト名、PgBouncer transaction mode）を使う（[Neon公式](https://neon.com/docs/connect/connection-pooling)
+  "Use a pooled connection by default."）
+- Alembicマイグレーション（`publish_server/alembic/env.py`）は**直接接続**（`PUBLISH_DATABASE_URL_DIRECT`、
+  `-pooler`無し）を使う（同上、スキーママイグレーション・pg_dump/pg_restoreに直接接続を推奨）
+- 接続プールの設定（`create_db_engine`、`pool_size=2`・`max_overflow=3`・`pool_pre_ping=True`・
+  `pool_recycle=280`）は、Neonのscale to zero（3.2節）がアイドル5分で発生することを踏まえ、
+  5分より短い280秒でプール内の接続を定期的に切り直す。この挙動（アイドル接続保持がscale to zeroを
+  妨げるか）はNeon公式ドキュメントに直接の明記が無く、姉妹プロジェクト（Defrago、Neonプロジェクト
+  「mindflow」）での実績値（5日間で0.18 CU時間）に基づく経験的対策である（一次ソース未検証）
+
+### 3.2 Neon Freeプランの上限（scale to zero含む）
+
+- コンピュート：100 CU時間/プロジェクト/月。ストレージ：1GB/プロジェクト（アカウント全体20GB）。
+  データ転送：5GB/プロジェクト/月（[Neon公式](https://neon.com/docs/introduction/plans)）
+- **Scale to zero**：アイドル5分でコンピュートが自動停止する。Freeプランではこの挙動を無効化できない
+  （[Neon公式](https://neon.com/docs/introduction/scale-to-zero)）。アクセスがあれば自動的に再起動する
+  （手動操作不要）
+- 上限到達時は**翌月の請求期間まで接続不可**になる（データは削除されない、[Neon公式FAQ](https://neon.com/faqs/free-plan-limits-and-quotas)）
+- 履行保持（history window、point-in-time restoreの範囲）はFreeプランで**6時間**（[Neon公式](https://neon.com/docs/introduction/plans)）。6章のバックアップで補う
 
 ## 4. TLS
 
@@ -86,15 +132,33 @@ publish_server自体はTLSを終端しない。Renderが前段でTLS終端を行
 
 ## 6. バックアップ
 
-Supabase側の定期バックアップ機能を利用する想定（保持期間等の詳細は未確定、
-開発Todo_Web公開_v1.0.md 10章9節）。
+Neon Freeプランの履行保持は6時間のみで、独自のPITR（Point-in-Time Recovery）機能は無い
+（3.2節）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは
+一方向取込のみ）はサーバ側が失われると復元不能なため、GitHub Actions
+（`.github/workflows/publish-server-backup.yml`）で**週次の`pg_dump`**を取得し、Actionsの
+artifact（保持14日）として保存する（D-37、利用者数名〜数十名規模のため、この簡易な方法で
+足りると判断）。
+
+- 実行：毎週日曜18:00 UTC（`workflow_dispatch`での手動実行も可能）
+- 接続先：`PUBLISH_DATABASE_URL_DIRECT`（直接接続、GitHub Secretsに設定。2章・11章手順4・7参照）
+- pg_dumpの実行はPostgreSQL公式の`postgres:17`イメージに同梱のものを使う（Neonのサーバー
+  バージョンと一致させ、クライアント/サーバのバージョン不一致を避ける）
+- 復元時は、取得した`.dump`ファイル（custom形式）を`pg_restore`で新しいNeonプロジェクト等へ
+  復元する（`pg_restore --dbname=<接続先> <ファイル名>`）
+- 制約：artifactの保持期間（14日）を過ぎたものは失われる。より長期の保管が必要になった場合は、
+  保持期間の延長かartifact以外の保存先（クラウドストレージ等）への変更を検討すること
+- **状態（2026-12-06）**：`.github/workflows/publish-server-backup.yml`は、自動化ツールの権限
+  判定により本セッションでは作成できなかった（内容は利用者へ提示済み）。利用者自身が作成するか、
+  権限を調整した上で改めて依頼すること。作成までは本バックアップは機能しない
 
 ## 7. デプロイ手順
 
 ### 7.1 既定の構成（同一オリジン配信、独自ドメイン不要）
 
-1. Supabaseでプロジェクトを作成する。**「Connect」画面で「Session pooler」の接続文字列を選ぶこと**（「Direct connection」はIPv6専用アドレスにしか解決されず、Render等IPv6非対応のホストからは`Network is unreachable`で接続できない。一次ソース：[Supabase公式トラブルシューティング](https://supabase.com/docs/guides/troubleshooting/supabase--your-network-ipv4-and-ipv6-compatibility-cHe3BP)）。Session poolerの接続文字列はユーザー名が`postgres.<project-ref>`形式になる（Direct connectionの`postgres`とは異なる、[公式ドキュメント](https://supabase.com/docs/reference/postgres/connection-strings)）
-2. Supabaseが示す接続文字列は`postgresql://...`形式だが、publish_serverはpsycopg（v3）を使うため、スキームを`postgresql+psycopg://...`へ書き換えた値を`PUBLISH_DATABASE_URL`に設定する（`publish_server/pyproject.toml`のコメント、SQLAlchemy公式ドキュメント参照）
+1. [Neon Console](https://console.neon.tech)でミチナリ専用の新規プロジェクトを作成する（リージョンはRenderのサービスに近い地域、PostgreSQL 17。既存のNeonプロジェクト「mindflow」〈姉妹プロジェクトDefrago用〉とは別にする、D-34。手順は11章手順3）
+2. Neonの「Connection Details」から**2種類**の接続文字列を取得する（11章手順4）。いずれも`postgresql://...`形式だが、publish_serverはpsycopg（v3）を使うため、スキームを`postgresql+psycopg://...`へ書き換えた値を設定する（`publish_server/pyproject.toml`のコメント、SQLAlchemy公式ドキュメント参照）：
+   - **Pooled connection**（ホスト名に`-pooler`付き）→ `PUBLISH_DATABASE_URL`（アプリ本体用、D-33）
+   - **Direct connection**（`-pooler`無し）→ `PUBLISH_DATABASE_URL_DIRECT`（Alembicマイグレーション用、D-33）
 3. 手元の開発環境で公開ビューアをビルドし、publish_server内に組み込む：
    ```
    cd publish_server
@@ -115,13 +179,18 @@ Supabase側の定期バックアップ機能を利用する想定（保持期間
 5. 環境変数を設定する（2章）。`PUBLISH_CORS_ALLOWED_ORIGINS`は**設定不要**（同一オリジンのためCORS自体が不要）
 6. **Alembicマイグレーションの実行場所について**：Renderの「Pre-Deploy Command」機能（ビルド後・デプロイ反映前に実行、DBマイグレーション用途として案内されている）は**有料プランのみ対応**（一次ソース：Render公式ブログ・コミュニティ記載。無料プランはビルドコマンドに含める運用が必要）。どちらのプランでも動く構成として、本書は上記4のビルドコマンドにマイグレーションを含める方式を採る（`alembic upgrade head`は未適用のリビジョンが無ければ何もしないため、デプロイごとに実行しても安全）。有料プランでPre-Deploy Commandを使う場合はビルドコマンドから`&& uv run alembic upgrade head`を外し、Pre-Deploy Commandへ`uv run alembic upgrade head`を設定する
 7. デプロイを実行し、ヘルスチェック確認（`GET /health`が`{"status":"ok","database":"ok"}`を返すこと）。`GET /`（ブラウザで開く）で公開ビューアの画面が表示されることを確認する
-8. 以降、ドメイン・DNS設定・別ホスティングは一切不要。Renderが割り当てたURL（`https://<サービス名>.onrender.com`）をそのままローカルアプリの接続先・スマホからのアクセス先として使う
+8. Renderのサービス設定（Settings→Health Checks）で、ヘルスチェックのパスを**`/healthz`**に変更する（1.3節・D-31。`/health`のままだとアクセスのたびにNeonのコンピュートが起動し、scale to zeroが働かなくなる）
+9. 常時起動を維持する（1.3節・D-35）：
+   - リポジトリの Settings→Secrets and variables→Actions→Variables で `PUBLISH_SERVER_BASE_URL`（例: `https://<サービス名>.onrender.com`、末尾スラッシュ無し）を設定し、`.github/workflows/publish-server-keepalive.yml`が有効（Actionsタブで`Enabled`）であることを確認する
+   - 外部cronサービス（cron-job.org等）に、5分間隔で`<サービスURL>/healthz`へGETリクエストを送るジョブを登録する（GitHub Actionsの60日無効化ルールへの保険）
+10. バックアップを設定する（6章・D-37）：リポジトリの Settings→Secrets and variables→Actions→Secrets で `PUBLISH_DATABASE_URL_DIRECT`（手順2で取得したDirect connectionの値）を設定し、`.github/workflows/publish-server-backup.yml`が有効であることを確認する
+11. 以降、ドメイン・DNS設定・別ホスティングは一切不要。Renderが割り当てたURL（`https://<サービス名>.onrender.com`）をそのままローカルアプリの接続先・スマホからのアクセス先として使う
 
 ### 7.2 代替構成（別オリジン配信、独自ドメインを持つ利用者向け）
 
 独自ドメインをお持ちで、publish_serverとビューアを分離運用したい場合のみ、以下の手順に従う。
 
-1. 上記7.1の1〜2（Supabase）と同じ
+1. 上記7.1の1〜2（Neon）と同じ
 2. 上記7.1の4〜6（publish_serverのRenderデプロイ）と同じ。ただし`publish_server/static_viewer/`は不要（手順3で作らない）
 3. 公開ビューア（`publish_viewer/`）をビルドする：リポジトリ直下で`npm install`→`cd publish_viewer && npm run generate:api-types`（publish_serverの最新OpenAPIスキーマから型を再生成）→`VITE_API_BASE_URL=https://<publish_serverの本番オリジン> npm run build`（9章）
 4. `publish_viewer/dist/`を別の静的ホスティング（Render Static Site等）へデプロイし、9章の推奨セキュリティヘッダをホスティング側で設定する

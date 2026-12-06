@@ -36,7 +36,7 @@ _COMMON_HEADERS: dict[str, str] = {
 #: この接頭辞・完全一致パスはAPIとして扱う（厳格なCSPを適用する）。それ以外は公開ビューア
 #: （静的配信）として扱う。`app/main.py`のルーター登録・マウント構成と対応させること。
 _API_PATH_PREFIXES = ("/api/",)
-_API_EXACT_PATHS = frozenset({"/health"})
+_API_EXACT_PATHS = frozenset({"/health", "/healthz"})
 
 
 def _is_api_path(path: str) -> bool:

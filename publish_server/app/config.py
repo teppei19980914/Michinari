@@ -4,8 +4,9 @@ CLAUDE.md「接続先・秘密情報・上限値は環境変数または設定�
 に従う。付録A（docs/開発Todo_Web公開_v1.0.md／docs/INFRASTRUCTURE.md）で定義した環境変数名と
 一致させること（二重管理しない、CODING_RULES.md DRYの原則）。
 
-本番ではD-13・10章#2で確定したとおりSupabase（マネージドPostgreSQL）の接続文字列を
-`PUBLISH_DATABASE_URL`へ設定する。開発・テストでは既定値のSQLiteで動作する
+本番ではD-13・10章#2で確定したとおりNeon（マネージドPostgreSQL、D-34で2026-12-06に
+Supabaseから移行）の接続文字列を`PUBLISH_DATABASE_URL`（プーリング接続）・
+`PUBLISH_DATABASE_URL_DIRECT`（直接接続、D-33）へ設定する。開発・テストでは既定値のSQLiteで動作する
 （backend/app/config.pyと同じ、ローカルでPostgreSQLサーバーを用意せずに開発できるようにする
 ための既定値であり、本番相当の検証はpublish_server/tests/test_migrations.pyで
 `alembic upgrade head`が通ることを確認する）。
@@ -17,7 +18,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PUBLISH_", env_file=".env")
 
+    #: アプリ本体（publish_server起動時）の接続先。本番ではNeonのプーリング接続
+    #: （`-pooler`付きホスト名、D-34）を設定する（[Neon公式](https://neon.com/docs/connect/connection-pooling)
+    #: "Use a pooled connection by default."）。
     database_url: str = "sqlite:///./publish_server.db"
+
+    #: Alembicマイグレーション専用の直接接続先（D-33）。未設定時は`database_url`を使う
+    #: （SQLite開発環境・移行期間中で2変数構成へ切り替えていない場合の後方互換）。本番では
+    #: Neonの直接接続（`-pooler`なし）を設定する（Neon公式がスキーママイグレーションに
+    #: 直接接続を推奨：https://neon.com/docs/connect/connection-pooling ）。
+    database_url_direct: str | None = None
 
     #: 公開ビューア（単位3）のオリジン。CORSの許可元に使う（D-18）。未設定時は空（CORS無効）。
     cors_allowed_origins: str = ""
