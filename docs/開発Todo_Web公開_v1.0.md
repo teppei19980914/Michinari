@@ -11,6 +11,7 @@
 | v1.7 | 2026-12-03 | 単位7（公開ビューアの同一オリジン配信化）を追加。実際のRenderデプロイ作業で、単位3の別オリジン構成（独自ドメイン必須）が無料ホスティングのPublic Suffix List登録ドメインでは機能しないことが判明（D-30）。利用者の「ドメイン取得はしない・コストを抑える・セキュリティ最優先」という条件に基づき、publish_server自身が公開ビューアを同一オリジンで配信する構成を既定とした。実機デプロイで判明したSupabase接続（IPv6→Session pooler）・RenderのBuild/Start Command設定の問題も反映 |
 | v1.6 | 2026-12-02 | セッション中断（レート制限）からの再開に伴う後続対応。dry/style/test-coverage/dependency-reviewerの再実行により、テスト品質上の指摘HIGH3件・MEDIUM2件を追加発見し修正：(1)`connect_with_existing_account`のSSRF拒否が未検証だった点、(2)DNS複数レコード時の`any()`判定が単一要素モックでしか検証されていなかった点、(3)IPv6ゾーンID手動split処理が実機検証の結果死んだコードだったため削除し`ipaddress`のネイティブ対応へ一本化、(4)`origin_guard`のPATCHメソッド個別テスト欠落、(5)DNS解決モックの呼び出し引数未検証。テストヘルパー`_mock_public_dns`の重複（dry-reviewer指摘）を`tests/publish_local_helpers.py`へ共通化。デグレ確認で本単位と無関係な既存の不具合（`test_api_schedule_revision.py`の日付リテラル依存、実際のカレンダー日付が進んだことで発覚）を発見したが、Web公開機能とは無関係のため修正せず記録のみ |
 | v1.8 | 2026-12-05 | 実デプロイで判明した2事象への対応。(1) `publish_client_service.py`の全HTTP呼び出しが固定10秒タイムアウトだったため、Render無料プランのスリープ起動待ち（数十秒）と衝突し、サーバ側は処理を完了しているのにローカル側だけ`PUBLISH_SERVER_UNREACHABLE`（502・ReadTimeout）として失敗表示される不整合が発生（553語のPMP試験単語帳で実際に発生、`michinari.log`で確認）。タイムアウト秒数を`app_setting`（`publish.http_timeout_seconds`、既定60秒）へ外部化し、十分な値に変更。既存の公開処理はupsert前提のため、この修正後に利用者が再度「公開」操作をやり直すだけでローカルの公開状態（`enabled`・`last_published_at`）も実態に追いつく（新規の整合性回復コードは追加していない）。(2) Web公開ビューアの「復習クイズに挑戦する」ボタンが、事前にローカルでAI生成・アップロード済みの問題（`published_quiz_question`）にのみ依存しており、利用者の想定（ローカルの単語帳タブ「出題をはじめる」と同様、公開済み単語から即座に出題する）と異なっていたため、`publish_viewer`側のみの変更で、公開済み単語データ（`GET /view/vocab/{deckId}`）からその場で選択式クイズを生成する方式へ置き換えた（バックエンドAPI変更なし。回答はビューアのローカル状態のみで完結し、サーバへは送信しない）。既存のAI復習クイズ生成・アップロード・回答同期（`PUT /publish/quiz/*`・`GET /publish/quiz/answers`・「Web回答を取り込む」ボタン）はバックエンド側はそのまま残しており、ビューア側が呼ばなくなったことで未使用になった点は別途要判断として記録する |
+| v1.9 | 2026-12-06 | 「単位8：常時起動化とDB移行」をTodoとして追加（D-31〜D-39、本文7章）。実運用で判明した3つの課題への対応：(1) 同じRenderワークスペースの別サービス（Defrago）と無料インスタンス時間（750時間/月・ワークスペース共有）を分け合うと枠を超える、(2) Supabase Freeは約1週間アクセスが無いとプロジェクトが一時停止し手動再開が必要、(3) 既存の`GET /health`はDBへ`SELECT 1`する実装のままcron・Renderヘルスチェックの宛先にすると、Neon Free移行後にコンピュートが自動停止できず月100 CU時間の無料枠を使い切る。現時点ではソースコード変更なし（公式ドキュメント確認・影響範囲調査・Todo作成のみ。利用者承認後に本書7章単位8に沿って実装する） |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -83,6 +84,15 @@
 | D-28 | 単語帳デッキ単体の削除（目標自体は削除しない、`DELETE /vocab-decks/{deck_id}`）でも、そのデッキに紐づくVOCAB公開対象を連動して公開停止する | `publish_target.local_id`（deck_id）にはFK制約を付けていない（GANTT/VOCABで参照先テーブルが異なるため）ため、目標の物理削除時のON DELETE CASCADEには乗らない。単位4実装レビュー時に発覚した設計漏れ（孤立した`publish_target`行が残り続ける不具合）への対応として追加した |
 | D-29 | ローカルの解答実績（単語帳由来の問題のみ、D-03と同じ対象）をpublish_serverへアップロードし、Web側の表示（正誤件数）に反映する機能を追加する（「同期」ボタン） | 2026-11-29利用者確認済み。D-08・10章7節の前提変更に伴う追加。`quiz_answer_record.local_question_id`・`published_quiz_question.local_question_id`は元から単位5のローカル取込用に用意されていたキーで、対称的にローカル→Web方向でも同じキーで実現できた（作り直し不要）。ローカルの`QuizAnswerLog`は選択した選択肢（`chosen_index`）を保存していないため、アップロード時に正解/不正解から再構成する（正解時は`correct_choice_index`、不正解時は`(correct_choice_index + 1) % 4`。Web側は正誤件数の集計表示にしか使わないため実害がない簡略化） |
 | D-30 | 公開ビューアは**既定でpublish_server自身が同一オリジンで配信する**（単位3時点の「別オリジンの静的サイトとして分離デプロイする」構成〈D-14〉は、独自ドメインを持つ利用者向けの代替構成として維持する） | 2026-12-02実際のデプロイ作業で判明・利用者確認済み。D-14の別オリジン構成は、publish_serverのセッションCookieが`SameSite=Strict`（D-18）であるため、両者が同一の登録可能ドメイン（eTLD+1）の別サブドメインである必要があった。しかし無料ホスティング（Render等）の既定ドメイン（`*.onrender.com`等）はPublic Suffix Listに登録されており、同じ親ドメイン配下でも別サイト扱いになるため、**独自ドメインを持たない利用者はログイン後の閲覧・回答が一切できなかった**（ログイン自体は成功するが、後続のCookie送信がSameSite=Strictによりブロックされ401になる）。利用者から「ドメイン取得はしない・コストは極力かけない・セキュリティは最優先」という条件が示されたため、同一オリジン配信（追加コスト・ドメイン不要）を既定の構成として単位7で追加した |
+| D-31 | 既存`GET /health`（DBへ`SELECT 1`する実装、`publish_server/app/api/health.py:14-23`）はデプロイ後確認用としてそのまま残す。別に、DBへアクセスしない軽量な起動維持・死活監視専用の`GET /healthz`を新設する。Renderのヘルスチェックパス・起動維持cronの宛先はいずれも`/healthz`に変更する | 2026-12-06 利用者方針。根拠：既存`/health`を宛先にすると、cron・ヘルスチェックのアクセスのたびにNeonのコンピュートが起動し、scale to zeroが働かなくなる（[Neon公式](https://neon.com/docs/introduction/scale-to-zero)で5分アイドル後に停止する挙動を確認済み）。`/healthz`も認証不要とするが、内部情報（DB状態・バージョン等）を返さない固定レスポンスとする |
+| D-32 | `publish_server/app/database.py`のSQLAlchemyエンジン作成（19-32行目、現状プール設定なし＝デフォルトQueuePool）に、`pool_size=2`・`max_overflow=3`・`pool_pre_ping=True`・`pool_recycle=280`を追加する | Defrago（`src/study_python/gtd/web/database.py`）でNeon Free運用済みの設定を踏襲。Neonのscale to zeroは既定5分アイドルで発生し（[Neon公式](https://neon.com/docs/introduction/scale-to-zero)）、アプリ側がアイドル接続を保持し続けると停止を妨げる懸念があるため、5分より短い280秒で接続を切り直す。この相関について現時点でNeon公式ドキュメントに直接の明記は無い（要確認、Defragoの実績値に基づく経験的対策である旨を10章に記録） |
+| D-33 | アプリ本体（publish_server起動時の接続）はNeonのプーリング接続（`-pooler`付きホスト名）を使う。Alembicマイグレーション（`alembic/env.py`、既存`NullPool`）は直接接続を使う。環境変数を1本（現状の`PUBLISH_DATABASE_URL`）のままにするか、プーリング用・直接接続用の2本に分けるかは**要確認**（10章） | [Neon公式](https://neon.com/docs/connect/connection-pooling)："Use a pooled connection by default."、スキーママイグレーションとpg_dump/pg_restoreは直接接続を推奨。Alembic個別の言及はドキュメントに無く、一般のマイグレーション指針を適用した（一次ソース未検証の部分は10章に明記） |
+| D-34 | DBをSupabaseからNeon（Freeプラン）へ移行する。既存のNeonプロジェクト「mindflow」（Defrago用）とは別に、ミチナリ専用の新規プロジェクトを作る | 利用者決定事項。理由：Supabase Freeは約1週間アクセスが無いと一時停止し手動再開が必要（[Supabase公式](https://supabase.com/docs/guides/platform/free-project-pausing)）だが、Neon Freeはアイドル時に自動停止（scale to zero）してもアクセスがあれば自動で再起動し、手動操作が不要 |
+| D-35 | 常時起動の維持は、GitHub Actionsのscheduleトリガー（`*/5 * * * *`、宛先は`/healthz`、D-31）を第一候補とする。パブリックリポジトリは60日間動きが無いと自動的に無効化されるため（[GitHub公式](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)）、外部cronサービス（cron-job.org等）を併用するか、無効化を検知する仕組みを設けるかは**要確認**（10章） | GitHub公式ドキュメントでは、schedule実行は高負荷時に遅延・ドロップされ得ると明記されているが具体的な分数の記載はなかった（Defragoのワークフローコメントにある「最大15分程度」は一次ソース未検証、経験則）。プライベートリポジトリにも60日ルールが適用されるかは読んだ範囲では未確認（10章に記録） |
+| D-36 | 既存データ（Supabase上の実データ）の移行要否は**利用者確認事項**（10章）。実データが少なければ、移行せず新規Neonプロジェクトへ作り直し、各利用者が再度「公開」操作をやり直す案も比較対象とする | 利用者決定事項待ち |
+| D-37 | Neonの履行保持（history window）はFreeプランで6時間（[Neon公式](https://neon.com/docs/introduction/plans)）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは一方向取込のみ、`fetch_quiz_answers`）のバックアップ方針（要否・方法・頻度）は**要確認**（10章） | 利用者決定事項待ち |
+| D-38 | 問題発生時にSupabaseへ戻す手順（環境変数のロールバック含む）を整備し、11章手順書に明記する | 利用者決定事項に基づく安全策 |
+| D-39 | 新環境（Neon・`/healthz`・起動維持cron）の安定稼働を利用者が確認した後に、元のSupabaseプロジェクトを削除する。削除のタイミング・判断基準は**要確認**（10章） | 利用者決定事項待ち |
 
 ---
 
@@ -912,6 +922,42 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ---
 
+### 単位8：常時起動化とDB移行（Render無料インスタンス維持・Supabase→Neon、D-31〜D-39）
+
+**状況（2026-12-06 提案中・利用者承認待ち。ソースコード変更なし）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。
+
+**背景・経緯**：
+1. 同じRenderワークスペース（Hobby）で、別の公開サービスDefrago（社外向け、DBはNeonプロジェクト「mindflow」）を無料インスタンスで運用しており、GitHub Actionsで5分おきにアクセスして起動を維持していた
+2. Render無料Webサービスは15分アクセスが無いとスピンダウンし、復帰に約1分かかる（[Render公式](https://render.com/docs/free)："Render spins down a Free web service that goes 15 minutes without receiving any inbound traffic."）。無料インスタンス時間はワークスペース全体で月750時間の共有枠（同上："Render grants 750 Free instance hours to each workspace per calendar month."）であり、ミチナリとDefragoの両方を無料インスタンスで常時起動させると枠を超える
+3. Supabase Freeプランは約1週間アクセスが少ないとプロジェクトが一時停止し、手動再開が必要（[Supabase公式](https://supabase.com/docs/guides/platform/free-project-pausing)）
+4. 既存の`GET /health`（`publish_server/app/api/health.py:14-23`）はDBへ`SELECT 1`する実装であり、これをcron・ヘルスチェックの宛先に使うと、Neonへ移行した場合にコンピュートが自動停止（scale to zero）できなくなり、Neon Freeの月100 CU時間枠を使い切ってしまう（[Neon公式](https://neon.com/docs/introduction/scale-to-zero)、[Neon公式](https://neon.com/faqs/free-plan-limits-and-quotas)）
+
+**決定事項**：D-31〜D-39（2章参照）。要点：
+- Defragoを有料Starterインスタンスへ変更し起動維持cronを停止する作業は、本書の対象外（Defragoリポジトリ側で別途実施）。これにより750時間の無料枠をミチナリが単独で使える（31日の月でも744時間で収まる）
+- DBへアクセスしない`GET /healthz`を新設し、Renderのヘルスチェックパス・起動維持cronの宛先をそちらに変更する（既存`/health`はデプロイ後確認用に残す、D-31）
+- `publish_server/app/database.py`にNeonのscale to zeroと相性の良いプール設定（`pool_recycle=280`等、Defragoの実績値）を追加する（D-32）
+- DB接続はプーリング接続（アプリ本体）と直接接続（Alembicマイグレーション）を使い分ける（D-33）
+- DBをSupabaseからNeon Free（ミチナリ専用の新規プロジェクト）へ移行する（D-34）
+- 起動維持はGitHub Actions（`*/5 * * * *`、宛先`/healthz`）を第一候補とする（D-35）
+
+**要確認事項（10章参照）**：D-33（環境変数を1本/2本のどちらにするか）、D-35（GitHub Actions 60日無効化対策として外部cronサービスを併用するか）、D-36（既存データの移行要否）、D-37（バックアップ方針）、D-39（Supabase削除のタイミング）
+
+**実装タスク（利用者承認後）**：
+- `publish_server/app/api/health.py`：`/healthz`新設（DBアクセスなし、固定レスポンス、認証不要）。`publish_server/tests/test_health.py`にDB非アクセスを保証するテストを追加
+- `publish_server/app/database.py`：プール設定追加（D-32）。`publish_server/tests/test_database.py`に設定値のテストを追加
+- `publish_server/app/config.py`：接続URLの環境変数構成の変更（D-33の確認結果に応じる）。`tests/test_config.py`を更新
+- `.github/workflows/`：起動維持ワークフロー新規作成（宛先・間隔は`app/constants/`相当へ外部化、CODING_RULES.mdゼロハードコーディング対応）
+- `docs/INFRASTRUCTURE.md`：v2.1へ改訂（1・2・3・6・7章、変更履歴記録）
+- 11章（新設）：利用者作業手順書
+
+**テスト観点**：`/healthz`がDBに触れないことの直接assert、プール設定値の直接assert、既存`/health`・既存機能への回帰がないこと
+
+**完了条件（未達成）**：上記実装・テスト・ドキュメント更新完了、デプロイ後に起動維持アクセス中もNeonのコンピュートが自動停止すること（アイドル時にIdleになること）を確認、数日後にNeonのCU時間使用量とRenderの無料インスタンス残時間を確認
+
+**デグレ確認項目**：既存`/health`・既存の全API・既存テストに影響がないこと。同一オリジン配信（D-30）・既存のセキュリティ実装（Argon2id・CSRF・CSP・ボディサイズ上限・ログイン試行制限）が後退しないこと
+
+---
+
 ## 8. 共通の注意事項
 
 - 各単位着手前に、該当する`auth-reviewer`／`injection-reviewer`／`xss-reviewer`／`secret-reviewer`／`dependency-reviewer`を変更範囲に応じて並列起動する（CLAUDE.md「コミット前チェック」）
@@ -959,6 +1005,11 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
     - **HIGH**：ホスト名がIPリテラルでない場合、内部アドレス判定が一切行われていなかった（`127.0.0.1.nip.io`等、ループバックへ解決する公開ドメイン名で迂回できた）。DNS解決（`socket.getaddrinfo`）した全アドレスを判定するよう修正。末尾ドット付きFQDN（`localhost.`）表記の迂回も解消
     - **MEDIUM**：`origin_guard.py`が不正な形式の`Origin`ヘッダ（閉じ括弧の無いIPv6ブラケット表記等）で未捕捉の例外を送出し、意図した403ではなく500エラーになっていた。例外を捕捉し安全側（拒否）に倒すよう修正
 11. **複数端末での同一Web公開アカウント利用時の`local_question_id`衝突**（単位5、auth-reviewerレビュー2026-11-30・MEDIUM）：同一アカウントを複数のローカル端末（複数のローカルDB）で使うと、Web回答履歴のローカル取込の照合キー`local_question_id`（各ローカルDBのオートインクリメントID）が端末間で衝突し、別の端末の別の単語帳問題へ誤って解答履歴が適用される可能性がある。アカウント境界を越える権限昇格ではなく（D-21は維持）、D-16（1人1アカウント）も単一端末での運用を前提とした設計のため、**MVPでは対応せず既知の制約として記録する**。複数端末運用を正式に想定する場合は、端末ごとに一意なIDを払う等の設計変更が必要（単位6着手前、もしくは次期バージョンで要検討）
+12. **DB接続の環境変数構成**（D-33）：プーリング接続用・直接接続用を環境変数2本（例：`PUBLISH_DATABASE_URL`／`PUBLISH_DATABASE_URL_DIRECT`）に分けるか、1本のままAlembic側だけ`-pooler`を取り除く変換処理を入れるか。単位8着手前に確認
+13. **起動維持ワークフローの冗長化**（D-35）：GitHub Actions単独か、外部cronサービス（cron-job.org等）を併用するか。パブリックリポジトリでは60日間リポジトリへの動きが無いとscheduleワークフローが自動無効化されるため（[GitHub公式](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)）、本リポジトリ（プライベート）に同じ60日ルールが適用されるかは一次ソース未検証（読んだ公式ドキュメントの範囲では「パブリックリポジトリ」限定の記載のみで、プライベートリポジトリへの適用有無は確認できなかった）。単位8着手前に確認
+14. **既存データ（Supabase）の移行要否**（D-36）：本番に実データがあるか、移行が必要か。単位8着手前に確認
+15. **Web側のみに存在するデータのバックアップ方針**（D-37）：Neonの履行保持は6時間のみ（[Neon公式](https://neon.com/docs/introduction/plans)）。`quiz_answer_record`等はローカルへの一方向取込のみでサーバ側が失われると復元不能。定期`pg_dump`等の要否・頻度・保管先を単位8着手前に確認
+16. **Supabaseプロジェクトの削除タイミング**（D-39）：新環境の安定稼働確認後、具体的にいつ削除するか。単位8着手前に確認
 
 ---
 
