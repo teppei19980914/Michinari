@@ -8,7 +8,7 @@
 | v0.4 | 2026-11-29 | 単位4拡張（ローカル解答実績のWeb同期）の環境変数1件を追記 |
 | v1.0 | 2026-12-01 | 単位6（最終化）。公開ビューアのセキュリティヘッダ・CSP推奨値を追記（9章、xss-reviewerレビュー2026-12-01のMEDIUM対応）。公開ビューアのAPI接続先をビルド時環境変数`VITE_API_BASE_URL`で切替可能にした変更を反映（9章、別サブドメイン配信時に相対パス`/api/v1`では到達できなかった実装上のギャップの修正）。サーバ運用（アカウント削除・公開停止）の節を新設（11章）。デプロイ手順を最終化（7章） |
 | v2.0 | 2026-12-03 | 単位7。**公開ビューアの配信方式を全面的に書き直し**：publish_server自身が同一オリジンで配信する構成（独自ドメイン不要、D-30）を既定とし、単位3の別オリジン構成（独自ドメイン必須）は選択肢として残した（1章・7章・9章・10章）。実際のデプロイ作業で判明した問題（Supabase接続のIPv6/Session pooler切替、RenderのBuild/Start Commandの取り違えやすさ）を反映 |
-| v2.1 | 2026-12-06 | 単位8（常時起動化とDB移行）。**DBをSupabaseからNeon（Freeプラン）へ移行**（D-34）。Render無料Web Serviceは、同じワークスペースの別サービスと750時間/月の枠を共有すること・15分アクセスが無いとスピンダウンすることを明記し、GitHub Actions＋外部cronによる起動維持を追加（1.3節新設、D-35）。既存`GET /health`（DBへSELECT 1）とは別に、DBに一切アクセスしない`GET /healthz`を新設し、Renderのヘルスチェック・起動維持cronの宛先をそちらに変更（D-31）。DB接続をプーリング接続・直接接続の2環境変数に分離（D-33）、Neonのscale to zeroと相性の良い接続プール設定を追加（D-32）。バックアップ方針を具体化（6章、週次pg_dump、D-37）。1・2・3・6・7章を更新 |
+| v2.1 | 2026-12-06 | 単位8（常時起動化とDB移行）。**DBをSupabaseからNeon（Freeプラン）へ移行**（D-34）。Render無料Web Serviceは、同じワークスペースの別サービスと750時間/月の枠を共有すること・15分アクセスが無いとスピンダウンすることを明記し、GitHub Actions＋外部cronによる起動維持を追加（1.3節新設、D-35）。既存`GET /health`（DBへSELECT 1）とは別に、DBに一切アクセスしない`GET /healthz`を新設し、Renderのヘルスチェック・起動維持cronの宛先をそちらに変更（D-31）。DB接続をプーリング接続・直接接続の2環境変数に分離（D-33）、Neonのscale to zeroと相性の良い接続プール設定を追加（D-32）。バックアップ方針を具体化（6章、週次pg_dump、D-37）。1・2・3・6・7章を更新。実装後のsecret-reviewerレビュー（CRITICAL）を受け、6章のバックアップ設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し、11章（開発Todo側）の利用者作業手順書にGitHub Actions Secrets登録手順を追加・再採番 |
 
 本ドキュメントは`publish_server/`（Web公開サービス、開発Todo_Web公開_v1.0 D-12）のサーバー構築者向け
 情報を記載する。既存のデスクトップアプリ（`backend/`）はローカル完結のため対象外（配布は
@@ -42,7 +42,7 @@
 
 **DBをSupabaseからNeonへ移行した理由**（D-34）：Supabase Freeは**約1週間アクセスが少ないとプロジェクトが一時停止し、手動での再開が必要**（[Supabase公式](https://supabase.com/docs/guides/platform/free-project-pausing)）。常時起動させるpublish_serverと組み合わせると運用上扱いにくい。Neon Freeは**アイドル5分でコンピュートが自動停止（scale to zero）するが、アクセスがあれば自動的に再起動する**（[Neon公式](https://neon.com/docs/introduction/scale-to-zero)、手動操作不要）ため、起動維持の仕組みと相性が良い。
 
-**Neon Freeの上限**（[Neon公式](https://neon.com/docs/introduction/plans)、[Neon公式FAQ](https://neon.com/faqs/free-plan-limits-and-quotas)）：コンピュート100 CU時間/プロジェクト/月、ストレージ1GB/プロジェクト（アカウント全体20GB）、データ転送5GB/プロジェクト/月。上限に達すると**翌月の請求期間まで接続不可**（データは削除されない）。`/healthz`で常時起動を維持する構成でも、Neon側は実際のDBアクセスが無い限りコンピュートを停止するため、通常利用ではこの上限内に収まる想定（11章手順9で実績を確認すること）。
+**Neon Freeの上限**（[Neon公式](https://neon.com/docs/introduction/plans)、[Neon公式FAQ](https://neon.com/faqs/free-plan-limits-and-quotas)）：コンピュート100 CU時間/プロジェクト/月、ストレージ1GB/プロジェクト（アカウント全体20GB）、データ転送5GB/プロジェクト/月。上限に達すると**翌月の請求期間まで接続不可**（データは削除されない）。`/healthz`で常時起動を維持する構成でも、Neon側は実際のDBアクセスが無い限りコンピュートを停止するため、通常利用ではこの上限内に収まる想定（11章手順10で実績を確認すること）。
 
 ### 1.2 代替構成：別オリジン配信（独自ドメインを持つ利用者向け、単位3の構成）
 
@@ -64,6 +64,7 @@ Render・Neonの無料/低コスト枠の条件は変わりやすいため、実
 | --- | --- | --- |
 | `PUBLISH_DATABASE_URL` | アプリ本体の接続先。本番はNeonの**プーリング接続**（ホスト名に`-pooler`付き）の`postgresql+psycopg://...`を設定する（D-33、D-34） | `sqlite:///./publish_server.db` |
 | `PUBLISH_DATABASE_URL_DIRECT` | Alembicマイグレーション専用の接続先。本番はNeonの**直接接続**（`-pooler`無し）を設定する（D-33。[Neon公式](https://neon.com/docs/connect/connection-pooling)がスキーママイグレーションに直接接続を推奨）。未設定時は`PUBLISH_DATABASE_URL`を使う | 未設定（`PUBLISH_DATABASE_URL`を使う） |
+| `PUBLISH_DB_POOL_SIZE` / `PUBLISH_DB_POOL_MAX_OVERFLOW` / `PUBLISH_DB_POOL_RECYCLE_SECONDS` | PostgreSQL接続プール設定（D-32、3.1節）。通常は既定値のままでよい | `2` / `3` / `280` |
 | `PUBLISH_CORS_ALLOWED_ORIGINS` | 公開ビューアのオリジン（カンマ区切り、複数可）。**1.1の既定構成（同一オリジン配信）では設定不要（空のままでよい）**。1.2の別オリジン構成を選ぶ場合のみ、ビューアの本番オリジンを設定する | 空（CORS無効） |
 | `PUBLISH_LOGIN_MAX_ATTEMPTS` | ログイン試行回数制限（D-17） | `5` |
 | `PUBLISH_LOGIN_LOCKOUT_MINUTES` | ロック時間（分） | `15` |
@@ -139,17 +140,37 @@ Neon Freeプランの履行保持は6時間のみで、独自のPITR（Point-in-
 artifact（保持14日）として保存する（D-37、利用者数名〜数十名規模のため、この簡易な方法で
 足りると判断）。
 
+**本リポジトリはPublicであり、Actionsのartifactが非コラボレーターから到達可能かは
+一次ソース未検証**（GitHub公式ドキュメントに明記が見当たらない）。`pg_dump`の出力には
+パスワードハッシュ・利用者データが含まれるため、確認が取れるまでは**平文のまま
+artifactへ保存しない**。取得直後にGPGで対称暗号化し、暗号化済みファイルのみを
+artifactへアップロードする（secret-reviewerレビュー2026-12-06指摘、CRITICAL）。
+
 - 実行：毎週日曜18:00 UTC（`workflow_dispatch`での手動実行も可能）
-- 接続先：`PUBLISH_DATABASE_URL_DIRECT`（直接接続、GitHub Secretsに設定。2章・11章手順4・7参照）
+- 接続先：`PUBLISH_DATABASE_URL_DIRECT`（直接接続）。暗号化の鍵：`PUBLISH_BACKUP_PASSPHRASE`
+  （対称鍵のパスフレーズ）。いずれもGitHub Secretsに設定する（2章・11章手順8参照）
 - pg_dumpの実行はPostgreSQL公式の`postgres:17`イメージに同梱のものを使う（Neonのサーバー
-  バージョンと一致させ、クライアント/サーバのバージョン不一致を避ける）
-- 復元時は、取得した`.dump`ファイル（custom形式）を`pg_restore`で新しいNeonプロジェクト等へ
+  バージョンと一致させ、クライアント/サーバのバージョン不一致を避ける）。接続文字列は
+  `docker run -e`でコンテナの環境変数として渡す（コマンドライン引数に直接書かない）
+- 暗号化：`gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PUBLISH_BACKUP_PASSPHRASE"`
+  で`pg_dump`の出力（`.dump`、custom形式）を`.dump.gpg`へ変換し、元の平文`.dump`は
+  同じジョブ内で削除してからartifactへアップロードする
+- ログ漏洩対策：ワークフロー内で`set -x`を使わない。`PUBLISH_DATABASE_URL_DIRECT`は
+  接続文字列全体を1つのGitHub Secretとして登録し、分解・再構成しない（GitHub Actionsは
+  ログ中に現れる**登録済みSecret値と完全一致する文字列を自動マスクする**ため
+  （[GitHub公式](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions#about-secrets)）、
+  `pg_dump`の接続失敗時エラーメッセージ等に接続文字列がそのまま出力されても、
+  全体を1つのSecretとして扱っている限りマスク対象になる。URLデコード後の値等、
+  Secretの文字列と一致しない派生値はマスクされないため、そのような値をログへ
+  出力する処理を追加しないこと）
+- 復元時は、ダウンロードしたartifactを`gpg --batch --yes --decrypt --passphrase "$PUBLISH_BACKUP_PASSPHRASE"`
+  で復号し、得られた`.dump`ファイル（custom形式）を`pg_restore`で新しいNeonプロジェクト等へ
   復元する（`pg_restore --dbname=<接続先> <ファイル名>`）
 - 制約：artifactの保持期間（14日）を過ぎたものは失われる。より長期の保管が必要になった場合は、
   保持期間の延長かartifact以外の保存先（クラウドストレージ等）への変更を検討すること
 - **状態（2026-12-06）**：`.github/workflows/publish-server-backup.yml`は、自動化ツールの権限
-  判定により本セッションでは作成できなかった（内容は利用者へ提示済み）。利用者自身が作成するか、
-  権限を調整した上で改めて依頼すること。作成までは本バックアップは機能しない
+  判定により本セッションでは作成できなかった（暗号化を含む内容は利用者へ提示済み）。利用者自身が
+  作成するか、権限を調整した上で改めて依頼すること。作成までは本バックアップは機能しない
 
 ## 7. デプロイ手順
 
@@ -183,7 +204,7 @@ artifact（保持14日）として保存する（D-37、利用者数名〜数十
 9. 常時起動を維持する（1.3節・D-35）：
    - リポジトリの Settings→Secrets and variables→Actions→Variables で `PUBLISH_SERVER_BASE_URL`（例: `https://<サービス名>.onrender.com`、末尾スラッシュ無し）を設定し、`.github/workflows/publish-server-keepalive.yml`が有効（Actionsタブで`Enabled`）であることを確認する
    - 外部cronサービス（cron-job.org等）に、5分間隔で`<サービスURL>/healthz`へGETリクエストを送るジョブを登録する（GitHub Actionsの60日無効化ルールへの保険）
-10. バックアップを設定する（6章・D-37）：リポジトリの Settings→Secrets and variables→Actions→Secrets で `PUBLISH_DATABASE_URL_DIRECT`（手順2で取得したDirect connectionの値）を設定し、`.github/workflows/publish-server-backup.yml`が有効であることを確認する
+10. バックアップを設定する（6章・D-37）：リポジトリの Settings→Secrets and variables→Actions→Secrets で `PUBLISH_DATABASE_URL_DIRECT`（手順2で取得したDirect connectionの値）と`PUBLISH_BACKUP_PASSPHRASE`（バックアップ暗号化用の新規パスフレーズ、パスワード管理ツール等で生成）を設定し、`.github/workflows/publish-server-backup.yml`が有効であることを確認する
 11. 以降、ドメイン・DNS設定・別ホスティングは一切不要。Renderが割り当てたURL（`https://<サービス名>.onrender.com`）をそのままローカルアプリの接続先・スマホからのアクセス先として使う
 
 ### 7.2 代替構成（別オリジン配信、独自ドメインを持つ利用者向け）
