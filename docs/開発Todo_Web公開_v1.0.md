@@ -12,6 +12,7 @@
 | v1.6 | 2026-12-02 | セッション中断（レート制限）からの再開に伴う後続対応。dry/style/test-coverage/dependency-reviewerの再実行により、テスト品質上の指摘HIGH3件・MEDIUM2件を追加発見し修正：(1)`connect_with_existing_account`のSSRF拒否が未検証だった点、(2)DNS複数レコード時の`any()`判定が単一要素モックでしか検証されていなかった点、(3)IPv6ゾーンID手動split処理が実機検証の結果死んだコードだったため削除し`ipaddress`のネイティブ対応へ一本化、(4)`origin_guard`のPATCHメソッド個別テスト欠落、(5)DNS解決モックの呼び出し引数未検証。テストヘルパー`_mock_public_dns`の重複（dry-reviewer指摘）を`tests/publish_local_helpers.py`へ共通化。デグレ確認で本単位と無関係な既存の不具合（`test_api_schedule_revision.py`の日付リテラル依存、実際のカレンダー日付が進んだことで発覚）を発見したが、Web公開機能とは無関係のため修正せず記録のみ |
 | v1.8 | 2026-12-05 | 実デプロイで判明した2事象への対応。(1) `publish_client_service.py`の全HTTP呼び出しが固定10秒タイムアウトだったため、Render無料プランのスリープ起動待ち（数十秒）と衝突し、サーバ側は処理を完了しているのにローカル側だけ`PUBLISH_SERVER_UNREACHABLE`（502・ReadTimeout）として失敗表示される不整合が発生（553語のPMP試験単語帳で実際に発生、`michinari.log`で確認）。タイムアウト秒数を`app_setting`（`publish.http_timeout_seconds`、既定60秒）へ外部化し、十分な値に変更。既存の公開処理はupsert前提のため、この修正後に利用者が再度「公開」操作をやり直すだけでローカルの公開状態（`enabled`・`last_published_at`）も実態に追いつく（新規の整合性回復コードは追加していない）。(2) Web公開ビューアの「復習クイズに挑戦する」ボタンが、事前にローカルでAI生成・アップロード済みの問題（`published_quiz_question`）にのみ依存しており、利用者の想定（ローカルの単語帳タブ「出題をはじめる」と同様、公開済み単語から即座に出題する）と異なっていたため、`publish_viewer`側のみの変更で、公開済み単語データ（`GET /view/vocab/{deckId}`）からその場で選択式クイズを生成する方式へ置き換えた（バックエンドAPI変更なし。回答はビューアのローカル状態のみで完結し、サーバへは送信しない）。既存のAI復習クイズ生成・アップロード・回答同期（`PUT /publish/quiz/*`・`GET /publish/quiz/answers`・「Web回答を取り込む」ボタン）はバックエンド側はそのまま残しており、ビューア側が呼ばなくなったことで未使用になった点は別途要判断として記録する |
 | v1.9 | 2026-12-06 | 「単位8：常時起動化とDB移行」をTodoとして追加（D-31〜D-39、本文7章）。実運用で判明した3つの課題への対応：(1) 同じRenderワークスペースの別サービス（Defrago）と無料インスタンス時間（750時間/月・ワークスペース共有）を分け合うと枠を超える、(2) Supabase Freeは約1週間アクセスが無いとプロジェクトが一時停止し手動再開が必要、(3) 既存の`GET /health`はDBへ`SELECT 1`する実装のままcron・Renderヘルスチェックの宛先にすると、Neon Free移行後にコンピュートが自動停止できず月100 CU時間の無料枠を使い切る。本リポジトリが`gh repo view`でPublicと確認できたため、GitHub Actions schedule の60日非活動無効化ルール（D-35）が確実に適用される前提に修正。利用者への(a)方針賛否・(b)影響範囲・(c)判断事項・(d)作業手順書の提示に対し、D-33（環境変数2本化）・D-35（外部cron併用）・D-36（データ移行せず作り直す）・D-37（軽量pg_dump追加）・D-39（Supabase削除は動作確認後すぐ）を利用者確認済みとし、11章「利用者作業手順書」を新設。現時点ではソースコード変更なし（公式ドキュメント確認・影響範囲調査・Todo作成・利用者確認のみ。承認後に本書7章単位8・11章に沿って実装する） |
+| v1.10 | 2026-12-06 | 単位8のソースコード実装を反映（PR #164で`main`へマージ済み）：`GET /healthz`新設、DB接続プール設定の外部化（`PUBLISH_DB_POOL_*`）、プーリング/直接接続の2環境変数化と`resolve_migration_database_url()`の切り出し（Alembicが使用）、起動維持ワークフロー（`.github/workflows/publish-server-keepalive.yml`）新規作成、`docs/INFRASTRUCTURE.md` v2.1改訂。実装後のdry-reviewer／secret-reviewer／test-coverage-reviewerレビューで発見した指摘を反映：(1) **CRITICAL**（secret-reviewer）：本リポジトリはPublicのため、未作成のバックアップワークフローの設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し平文`pg_dump`のartifact保存を回避する方針へ見直し（D-37、6章・11章手順8）。(2) DRY（dry-reviewer）：プール設定のモジュール定数直書きを`Settings`フィールドへ外部化し、Alembicの接続先解決ロジックを`resolve_migration_database_url()`として切り出し重複を解消。(3) テストカバレッジ（test-coverage-reviewer）：上記2点に対する直接テストを追加（`test_config.py`に3件追加）。11章の利用者作業手順書に、GitHub Actions Secrets登録（バックアップ用）の手順が欠落していたため手順8として追加し、以降を再採番（旧8〜11→新9〜12）。publish_server既存182件＋新規11件＝193件すべて合格、カバレッジ100%。`.github/workflows/publish-server-backup.yml`は自動化ツールの権限判定により本セッションでは作成できず、利用者対応待ち |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -90,9 +91,9 @@
 | D-34 | DBをSupabaseからNeon（Freeプラン）へ移行する。既存のNeonプロジェクト「mindflow」（Defrago用）とは別に、ミチナリ専用の新規プロジェクトを作る | 利用者決定事項。理由：Supabase Freeは約1週間アクセスが無いと一時停止し手動再開が必要（[Supabase公式](https://supabase.com/docs/guides/platform/free-project-pausing)）だが、Neon Freeはアイドル時に自動停止（scale to zero）してもアクセスがあれば自動で再起動し、手動操作が不要 |
 | D-35 | 常時起動の維持は、GitHub Actionsのscheduleトリガー（`*/5 * * * *`、宛先は`/healthz`、D-31）を第一候補とする。本リポジトリ（`teppei19980914/Michinari`）は**Public**であり（`gh repo view`で確認済み）、60日間動きが無いとscheduleワークフローが自動的に無効化されるルールが確実に適用されるため（[GitHub公式](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)）、~~外部cronサービスを併用するかは要確認~~ → **2026-12-06利用者確認済み：外部cronサービス（cron-job.org等）を併用する** | GitHub公式ドキュメントでは、schedule実行は高負荷時に遅延・ドロップされ得ると明記されているが具体的な分数の記載はなかった（Defragoのワークフローコメントにある「最大15分程度」は一次ソース未検証、経験則） |
 | D-36 | ~~既存データ（Supabase上の実データ）の移行要否は利用者確認事項~~ → **2026-12-06利用者確認済み：実データは少ない/無いため移行は行わず、Neon側に新規にスキーマだけ作成し、各利用者が再度「公開」操作をやり直す** | 利用者決定事項 |
-| D-37 | Neonの履行保持（history window）はFreeプランで6時間（[Neon公式](https://neon.com/docs/introduction/plans)）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは一方向取込のみ、`fetch_quiz_answers`）について、~~バックアップ方針は要確認~~ → **2026-12-06利用者確認済み：GitHub Actionsによる軽量な定期`pg_dump`を追加する** | 利用者決定事項 |
+| D-37 | Neonの履行保持（history window）はFreeプランで6時間（[Neon公式](https://neon.com/docs/introduction/plans)）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは一方向取込のみ、`fetch_quiz_answers`）について、~~バックアップ方針は要確認~~ → **2026-12-06利用者確認済み：GitHub Actionsによる軽量な定期`pg_dump`を追加する**。→ **2026-12-06secret-reviewer指摘反映：本リポジトリはPublicのため、`pg_dump`出力は平文のままartifact保存せず、GPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）した上で保存する（11章手順8）** | 利用者決定事項 |
 | D-38 | 問題発生時にSupabaseへ戻す手順（環境変数のロールバック含む）を整備し、11章手順書に明記する | 利用者決定事項に基づく安全策。D-39の削除タイミングはこの手順が機能する間に限る（11章参照） |
-| D-39 | 新環境（Neon・`/healthz`・起動維持cron）の安定稼働を利用者が確認した後に、元のSupabaseプロジェクトを削除する。~~削除のタイミング・判断基準は要確認~~ → **2026-12-06利用者確認済み：移行直後（11章手順8の動作確認が通った直後）に削除する**。D-38のロールバック手順は、この削除より前の時点でのみ有効（削除後は新規Supabaseプロジェクトの再作成が必要になる） | 利用者決定事項 |
+| D-39 | 新環境（Neon・`/healthz`・起動維持cron）の安定稼働を利用者が確認した後に、元のSupabaseプロジェクトを削除する。~~削除のタイミング・判断基準は要確認~~ → **2026-12-06利用者確認済み：移行直後（11章手順9の動作確認が通った直後）に削除する**。D-38のロールバック手順は、この削除より前の時点でのみ有効（削除後は新規Supabaseプロジェクトの再作成が必要になる） | 利用者決定事項 |
 
 ---
 
@@ -924,7 +925,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ### 単位8：常時起動化とDB移行（Render無料インスタンス維持・Supabase→Neon、D-31〜D-39）
 
-**状況（2026-12-06 利用者承認済み・実装済み。1件のみ未完了）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。利用者承認後、`/healthz`新設・DB接続プール設定・環境変数2本化・起動維持ワークフロー・`docs/INFRASTRUCTURE.md` v2.1改訂を実装した（publish_server既存182件＋新規7件＝189件すべて合格、カバレッジ100%。新規7件の内訳：`test_health.py`3件・`test_database.py`2件・`test_config.py`2件）。D-37のバックアップワークフローのみ、自動化ツールの権限判定により本セッションでは作成できなかった（下記「実装タスク」参照、利用者対応待ち）。デプロイ（11章手順）は利用者作業のため未実施。
+**状況（2026-12-06 利用者承認済み・実装済み。1件のみ未完了）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。利用者承認後、`/healthz`新設・DB接続プール設定・移行用接続先の分離（`resolve_migration_database_url`）・環境変数2本化・起動維持ワークフロー・`docs/INFRASTRUCTURE.md` v2.1改訂を実装した（publish_server既存182件＋新規11件＝193件すべて合格、カバレッジ100%。新規11件の内訳：`test_health.py`3件・`test_database.py`2件・`test_config.py`5件・`test_security_headers.py`1件）。D-37のバックアップワークフローのみ、自動化ツールの権限判定により本セッションでは作成できなかった（下記「実装タスク」参照、利用者対応待ち。暗号化必須の設計へ見直し済み）。デプロイ（11章手順）は利用者作業のため未実施。
 
 **背景・経緯**：
 1. 同じRenderワークスペース（Hobby）で、別の公開サービスDefrago（社外向け、DBはNeonプロジェクト「mindflow」）を無料インスタンスで運用しており、GitHub Actionsで5分おきにアクセスして起動を維持していた
@@ -940,14 +941,14 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 - DBをSupabaseからNeon Free（ミチナリ専用の新規プロジェクト）へ移行する（D-34）
 - 起動維持はGitHub Actions（`*/5 * * * *`、宛先`/healthz`）を第一候補とする（D-35）
 
-**2026-12-06利用者確認済み（D-33・D-35・D-36・D-37・D-39、10章項目12〜16）**：環境変数2本化／GitHub Actions+外部cron併用／データ移行せず作り直す／軽量な定期pg_dump追加／Supabase削除は11章手順8の動作確認後すぐ。全5件確認済みのため10章の「要確認」は解消した
+**2026-12-06利用者確認済み（D-33・D-35・D-36・D-37・D-39、10章項目12〜16）**：環境変数2本化／GitHub Actions+外部cron併用／データ移行せず作り直す／軽量な定期pg_dump追加（secret-reviewer指摘反映で暗号化必須に変更）／Supabase削除は11章手順9の動作確認後すぐ。全5件確認済みのため10章の「要確認」は解消した
 
 **実装タスク（利用者承認後）**：
 - `publish_server/app/api/health.py`：`/healthz`新設（DBアクセスなし、固定レスポンス、認証不要）。`publish_server/tests/test_health.py`にDB非アクセスを保証するテストを追加
 - `publish_server/app/database.py`：プール設定追加（D-32）。`publish_server/tests/test_database.py`に設定値のテストを追加
 - `publish_server/app/config.py`：接続URLの環境変数構成の変更（D-33の確認結果に応じる）。`tests/test_config.py`を更新
 - `.github/workflows/publish-server-keepalive.yml`：起動維持ワークフロー新規作成（完了）
-- `.github/workflows/publish-server-backup.yml`：D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成（**未完了**：自動化ツールの権限判定〈Sensitive Information Leakage／Undermining Oversight〉により本セッションでは作成できなかった。内容は利用者へ提示済み。利用者が作成するか、権限を調整した上で改めて依頼すること。`docs/INFRASTRUCTURE.md` 6章に同旨を記録済み）
+- `.github/workflows/publish-server-backup.yml`：D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成（**未完了**：自動化ツールの権限判定〈Sensitive Information Leakage／Undermining Oversight〉により本セッションでは作成できなかった。内容は利用者へ提示済み。Publicリポジトリでのartifact露出懸念〈secret-reviewer2026-12-06・CRITICAL〉を踏まえ、`pg_dump`出力をGPG対称暗号化〈`PUBLISH_BACKUP_PASSPHRASE`〉してからartifactへ保存する設計へ見直し済み。利用者が作成するか、権限を調整した上で改めて依頼すること。`docs/INFRASTRUCTURE.md` 6章に同旨を記録済み）
 - `docs/INFRASTRUCTURE.md`：v2.1へ改訂（1・2・3・6・7章、変更履歴記録）
 - 11章（新設・本書作成時点で追加済み）：利用者作業手順書
 
@@ -1009,14 +1010,14 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 12. ~~**DB接続の環境変数構成**（D-33）：環境変数2本に分けるか1本のままにするか~~ → **2026-12-06利用者確認済み：2本に分ける（D-33）**
 13. ~~**起動維持ワークフローの冗長化**（D-35）：外部cronサービスを併用するか~~ → **2026-12-06利用者確認済み：併用する（D-35）**。なお本リポジトリ（`teppei19980914/Michinari`）は`gh repo view`で**Public**と確認済みのため、60日ルール（[GitHub公式](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)）は確実に適用される（プライベートなら未確認、という前提は誤りだったため訂正）
 14. ~~**既存データ（Supabase）の移行要否**（D-36）~~ → **2026-12-06利用者確認済み：実データは少ない/無いため移行は行わず作り直す（D-36）**
-15. ~~**Web側のみに存在するデータのバックアップ方針**（D-37）~~ → **2026-12-06利用者確認済み：軽量な定期`pg_dump`を追加する（D-37）**
-16. ~~**Supabaseプロジェクトの削除タイミング**（D-39）~~ → **2026-12-06利用者確認済み：11章手順8の動作確認が通った直後に削除する（D-39）。D-38のロールバック手順はこの削除より前のみ有効**
+15. ~~**Web側のみに存在するデータのバックアップ方針**（D-37）~~ → **2026-12-06利用者確認済み：軽量な定期`pg_dump`を追加する（D-37）**。→ **2026-12-06secret-reviewer指摘反映：Publicリポジトリのため平文保存は不可、GPG対称暗号化を追加（11章手順8）**
+16. ~~**Supabaseプロジェクトの削除タイミング**（D-39）~~ → **2026-12-06利用者確認済み：11章手順9の動作確認が通った直後に削除する（D-39）。D-38のロールバック手順はこの削除より前のみ有効**
 
 ---
 
 ## 11. 利用者作業手順書（単位8：常時起動化とDB移行）
 
-**状態（2026-12-06）**：提案中・利用者承認待ち。本手順はまだ実施していない（単位8の実装〈手順0〉完了後に着手する）。
+**状態（2026-12-06）**：利用者承認済み。手順0（Claude Codeによる実装）は完了し、PR #164で`main`へマージ済み。手順1以降は利用者自身が行う作業のため未実施（バックアップワークフロー〈`.github/workflows/publish-server-backup.yml`〉は自動化ツールの権限判定により未作成。手順8に先立ち、利用者自身が作成する必要がある。内容は単位8節参照）。
 
 秘密情報（接続文字列等）は**Renderの環境変数にのみ入力し、リポジトリにはコミットしない**。Neonの接続文字列はNeon Consoleでいつでも再取得できるため、ローカルやメモ等への平文保存は不要。
 
@@ -1030,10 +1031,11 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 | 5 | — | データ移行 | **不要**（D-36：作り直す方針のため） | — | — | — |
 | 6 | 利用者 | デプロイ・ヘルスチェックパス変更 | 新コードの反映と監視対象の切替（D-31） | Render Dashboard→Manual Deploy→Settings→Health Check Path | `/healthz` | デプロイが成功しStatusがLive |
 | 7 | 利用者 | 起動維持設定 | 60日無効化対策の冗長化（D-35） | GitHub→Actionsタブ、cron-job.org（新規登録） | GitHub側ワークフローがEnabled、cron-job.orgに5分間隔ジョブ（宛先`/healthz`、失敗時通知先メール設定） | Actions実行履歴とcron-job.orgのログで200応答が続いている |
-| 8 | 利用者 | 動作確認 | デグレが無いことの確認 | ブラウザ（publish_viewer） | — | `/health`・`/healthz`が200、ログイン、公開操作、Web回答同期がすべて成功 |
-| 9 | 利用者 | 使用量確認（当日→数日後） | 無料枠内で想定どおり動作しているか | Neon Console→Monitoring、Render Dashboard→Metrics | — | アクセスの合間にComputeがIdleになる、mindflowの実績（5日0.18CU時間）と同程度の消費量、Render無料時間の残りが想定通り |
-| 10 | 利用者 | ロールバック（問題発生時のみ、手順11実施前に限る） | 旧環境へ戻す（D-38） | Render Dashboard→Environment | `PUBLISH_DATABASE_URL`等をSupabaseの値へ戻す（手順11で削除する前に一時的に値を控えておく） | michinariが旧DBで再度動作する |
-| 11 | 利用者 | Supabase削除 | 不要になった旧DBの整理（D-39、手順8通過後すぐ） | Supabase Dashboard→Settings→Delete Project | — | プロジェクト一覧から消えている |
+| 8 | 利用者 | バックアップ設定 | pg_dumpバックアップの有効化（D-37、暗号化必須） | リポジトリ→Settings→Secrets and variables→Actions→Secrets、GitHub→Actionsタブ | `PUBLISH_DATABASE_URL_DIRECT`（手順4で取得したDirect connectionの値）と`PUBLISH_BACKUP_PASSPHRASE`（新規に生成する暗号化用パスフレーズ）をSecretsへ登録し、`.github/workflows/publish-server-backup.yml`を作成する（権限判定により本セッションでは未作成。内容は単位8節参照）。`workflow_dispatch`で一度手動実行する | Actions実行履歴に成功ログがあり、`michinari-db-backup-*`という名前の暗号化済み（`.dump.gpg`）artifactが生成されている |
+| 9 | 利用者 | 動作確認 | デグレが無いことの確認 | ブラウザ（publish_viewer） | — | `/health`・`/healthz`が200、ログイン、公開操作、Web回答同期がすべて成功 |
+| 10 | 利用者 | 使用量確認（当日→数日後） | 無料枠内で想定どおり動作しているか | Neon Console→Monitoring、Render Dashboard→Metrics | — | アクセスの合間にComputeがIdleになる、mindflowの実績（5日0.18CU時間）と同程度の消費量、Render無料時間の残りが想定通り |
+| 11 | 利用者 | ロールバック（問題発生時のみ、手順12実施前に限る） | 旧環境へ戻す（D-38） | Render Dashboard→Environment | `PUBLISH_DATABASE_URL`等をSupabaseの値へ戻す（手順12で削除する前に一時的に値を控えておく） | michinariが旧DBで再度動作する |
+| 12 | 利用者 | Supabase削除 | 不要になった旧DBの整理（D-39、手順9通過後すぐ） | Supabase Dashboard→Settings→Delete Project | — | プロジェクト一覧から消えている |
 
 ---
 
