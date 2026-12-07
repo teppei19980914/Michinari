@@ -1,5 +1,6 @@
 import { t } from '../../locales/t'
 import { Button } from '../../components/Button'
+import { ScheduleFrozenCountSelect } from './ScheduleFrozenCountSelect'
 
 export type ScheduleToolbarProps = {
   readOnly: boolean
@@ -26,10 +27,6 @@ export type ScheduleToolbarProps = {
   onDiscard: () => void
   onSave: () => void
   onRequestRevision: () => void
-}
-
-function frozenCountOptions(max: number): number[] {
-  return Array.from({ length: max + 1 }, (_, count) => count)
 }
 
 /** スケジュールタブのツールバー（3.1・D-24〜D-26）。 */
@@ -65,37 +62,21 @@ export function ScheduleToolbar({
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface-muted p-2">
-      <label className="flex items-center gap-1 text-xs text-text-secondary">
-        {t('schedule.toolbar.frozenRowsLabel')}
-        <select
-          value={frozenRowCount}
-          disabled={readOnly}
-          onChange={(event) => onChangeFrozenRowCount(Number(event.target.value))}
-          className="rounded-md border border-border-strong px-2 py-1 text-xs"
-        >
-          {frozenCountOptions(maxFrozenRowCount).map((count) => (
-            <option key={count} value={count}>
-              {count}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ScheduleFrozenCountSelect
+        label={t('schedule.toolbar.frozenRowsLabel')}
+        value={frozenRowCount}
+        max={maxFrozenRowCount}
+        disabled={readOnly}
+        onChange={onChangeFrozenRowCount}
+      />
 
-      <label className="flex items-center gap-1 text-xs text-text-secondary">
-        {t('schedule.toolbar.frozenColumnsLabel')}
-        <select
-          value={frozenColumnCount}
-          disabled={readOnly}
-          onChange={(event) => onChangeFrozenColumnCount(Number(event.target.value))}
-          className="rounded-md border border-border-strong px-2 py-1 text-xs"
-        >
-          {frozenCountOptions(maxFrozenColumnCount).map((count) => (
-            <option key={count} value={count}>
-              {count}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ScheduleFrozenCountSelect
+        label={t('schedule.toolbar.frozenColumnsLabel')}
+        value={frozenColumnCount}
+        max={maxFrozenColumnCount}
+        disabled={readOnly}
+        onChange={onChangeFrozenColumnCount}
+      />
 
       <label className="flex items-center gap-1 text-xs text-text-secondary">
         <input

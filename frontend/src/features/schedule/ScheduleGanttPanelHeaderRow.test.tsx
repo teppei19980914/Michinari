@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { t } from '../../locales/t'
+import { ScheduleGanttPanelHeaderRow } from './ScheduleGanttPanelHeaderRow'
+
+describe('ScheduleGanttPanelHeaderRow', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('作業項目名ラベルの見出しと日付見出しを表示する', () => {
+    render(
+      <ScheduleGanttPanelHeaderRow
+        range={{ startIso: '2026-11-01', endIso: '2026-11-05' }}
+        dayWidthRem={2}
+        holidayIsoDates={new Set()}
+        holidayYearFrom={1955}
+        holidayYearTo={2027}
+      />,
+    )
+    expect(screen.getByText(t('schedule.columns.title'))).not.toBe(null)
+    expect(screen.getByText('1')).not.toBe(null)
+  })
+
+  it('祝日収録範囲外の年は注記を表示する（D-45）', () => {
+    render(
+      <ScheduleGanttPanelHeaderRow
+        range={{ startIso: '2026-11-01', endIso: '2026-11-05' }}
+        dayWidthRem={2}
+        holidayIsoDates={new Set()}
+        holidayYearFrom={null}
+        holidayYearTo={null}
+      />,
+    )
+    expect(screen.getByText(t('schedule.gantt.uncoveredYearNotice', { year: 2026 }))).not.toBe(null)
+  })
+})
