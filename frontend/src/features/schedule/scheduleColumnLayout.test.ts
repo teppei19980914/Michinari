@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   CUSTOM_COLUMN_WIDTH_REM,
   DEFAULT_COLUMN_WIDTH_REM,
+  GANTT_LABEL_WIDTH_REM,
   ROW_ACTIONS_WIDTH_REM,
   buildColumnWidthsRem,
   computeStickyLeftOffsetsRem,
   stickyStyle,
-  totalFixedAreaWidthRem,
 } from './scheduleColumnLayout'
 
 describe('stickyStyle', () => {
@@ -39,21 +39,9 @@ describe('buildColumnWidthsRem', () => {
   })
 })
 
-describe('totalFixedAreaWidthRem', () => {
-  it('行操作列を含めた既定7列の合計幅を返す', () => {
-    const widths = buildColumnWidthsRem(0)
-    const expected = widths.reduce((sum, width) => sum + width, 0) + ROW_ACTIONS_WIDTH_REM
-    expect(totalFixedAreaWidthRem(0, true)).toBeCloseTo(expected)
-  })
-
-  it('閲覧のみの目標（行操作列を表示しない）は行操作列の幅を含めない', () => {
-    const widths = buildColumnWidthsRem(0)
-    const expected = widths.reduce((sum, width) => sum + width, 0)
-    expect(totalFixedAreaWidthRem(0, false)).toBeCloseTo(expected)
-  })
-
-  it('追加列の幅も加算する', () => {
-    expect(totalFixedAreaWidthRem(2, true)).toBeCloseTo(totalFixedAreaWidthRem(0, true) + 2 * CUSTOM_COLUMN_WIDTH_REM)
+describe('GANTT_LABEL_WIDTH_REM', () => {
+  it('表側の作業項目列と同じ幅にする（見た目の一貫性）', () => {
+    expect(GANTT_LABEL_WIDTH_REM).toBe(DEFAULT_COLUMN_WIDTH_REM.title)
   })
 })
 
