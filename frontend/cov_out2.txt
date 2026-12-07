@@ -6,3 +6,5 @@ npm warn config ignoring workspace config at C:\Users\teppe\OneDrive\PersonalFol
 Not implemented: navigation to another Document
  ❯ src/features/publish/PublishConnectionSection.test.tsx (6 tests | 1 failed) 8843ms
      × creates a new account with the entered fields 5136ms
+ ❯ src/features/goal/WorkReportTab.test.tsx (21 tests | 1 failed) 21893ms
+     × saves every field the reviewer rewrote 5174ms
