@@ -19,6 +19,21 @@ DNSリバインディング（検証時は安全なIP、送信時だけ内部IP�
 送信ごとに検証すると、既存の自動テストが使う解決不能なテスト用ホスト名
 （`*.example.test`、RFC 2606）とDNS解決が噛み合わず、オフラインでの動作も妨げるため
 採用しなかった（単位4の`_load_connection`はこの検証を呼ばない）。
+
+**NAT64/DNS64環境での誤検知を回避する（単位8、2026-12-07実機で発生）**: IPv6専用ネットワーク
+（DNS64リゾルバがIPv4専用ホストのAAAAレコードを合成する環境）経由で接続すると、
+`socket.getaddrinfo()`がRFC 6052のWell-Known Prefix（`64:ff9b::/96`）を使ったIPv4埋め込み
+IPv6アドレスを返すことがある。このアドレスはPythonの`ipaddress`が`is_reserved=True`と
+判定するため（IANA特殊用途アドレスレジストリに基づく仕様、
+[Python公式](https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv6Address.is_reserved)）、
+これをそのまま拒否すると、実際には正規の公開IPv4ホスト（例：Renderの`*.onrender.com`）
+であっても接続できなくなる（Renderへの実デプロイ作業で発生、埋め込み元は公開IPv4
+`216.24.57.18`等だった）。RFC 6052 §3.1はこのWell-Known Prefixが非グローバルなIPv4
+アドレス（RFC 1918のプライベートアドレス等）を表現してはならないと定めているため
+（[RFC 6052](https://www.rfc-editor.org/rfc/rfc6052) "the WKP MUST NOT be used to represent
+non-global IPv4 addresses"）、本来は内部アドレスを埋め込めない前提の仕組みだが、本実装では
+この前提を無条件に信頼せず、埋め込まれたIPv4アドレスを取り出して同じ基準で再検証する
+（末尾32bitがIPv4アドレスに対応する、RFC 6052の/96アドレス形式）。
 """
 
 from __future__ import annotations
@@ -32,6 +47,8 @@ from app.services.exceptions import ValidationError
 _ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 #: ローカルホスト相当の名前（末尾ドット付きFQDN表記は`hostname.rstrip(".")`で吸収する）。
 _BLOCKED_HOSTNAMES = frozenset({"localhost"})
+#: RFC 6052のWell-Known Prefix（NAT64/DNS64が合成するIPv4埋め込みIPv6アドレス、/96形式）。
+_NAT64_WELL_KNOWN_PREFIX = ipaddress.ip_network("64:ff9b::/96")
 
 
 def _is_internal_address(ip_str: str) -> bool:
@@ -43,6 +60,10 @@ def _is_internal_address(ip_str: str) -> bool:
     実装にあった手動split処理は、実際の`socket.getaddrinfo`の戻り値〈`info[4][0]`〉には
     ゾーンIDが含まれないため到達不能で、かつ`ipaddress`側の対応と重複していた）。
 
+    NAT64のWell-Known Prefix（`64:ff9b::/96`）配下のアドレスは、そのIPv6表現自体を
+    `is_reserved`で判定せず、埋め込まれたIPv4アドレスを取り出して同じ基準で判定する
+    （モジュールdocstring参照、単位8・2026-12-07）。
+
     解決結果が`ipaddress`で解釈できない形式だった場合は、安全側（内部アドレス扱い＝拒否）
     に倒す。
     """
@@ -50,6 +71,9 @@ def _is_internal_address(ip_str: str) -> bool:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return True
+    if isinstance(ip, ipaddress.IPv6Address) and ip in _NAT64_WELL_KNOWN_PREFIX:
+        embedded_ipv4 = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        return _is_internal_address(str(embedded_ipv4))
     return (
         ip.is_private
         or ip.is_loopback
