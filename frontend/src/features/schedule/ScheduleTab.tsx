@@ -4,6 +4,7 @@ import { t } from '../../locales/t'
 import { useUnsavedChangesWarning } from '../record/useUnsavedChangesWarning'
 import { ScheduleConflictDialog } from './ScheduleConflictDialog'
 import { ScheduleEmptyState } from './ScheduleEmptyState'
+import { ScheduleGanttPanel } from './ScheduleGanttPanel'
 import { ScheduleGrid } from './ScheduleGrid'
 import { ScheduleRevisionPanel } from './ScheduleRevisionPanel'
 import {
@@ -24,6 +25,7 @@ import { useScheduleTabErrorToasts } from './useScheduleTabErrorToasts'
 export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: boolean }) {
   const editor = useScheduleEditorState(goalId, readOnly)
   const [goToTodaySignal, setGoToTodaySignal] = useState(0)
+  const [showGantt, setShowGantt] = useState(true)
   const revision = useScheduleRevision(goalId)
   const { datesFor, setDates, blockedReasonFor } = useScheduleRevisionDecisionAids(revision.decideOutcomes)
 
@@ -68,8 +70,10 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
         maxItems={layout.maxItems}
         maxCustomColumns={layout.maxCustomColumns}
         isRequestingRevision={revision.isRequesting}
+        showGantt={showGantt}
         onChangeFrozenRowCount={(count) => editor.updateFrozenCounts(count, editor.frozenColumnCount)}
         onChangeFrozenColumnCount={(count) => editor.updateFrozenCounts(editor.frozenRowCount, count)}
+        onToggleShowGantt={setShowGantt}
         onGoToToday={() => setGoToTodaySignal((signal) => signal + 1)}
         onAddRow={editor.addRow}
         onAddColumn={editor.addColumn}

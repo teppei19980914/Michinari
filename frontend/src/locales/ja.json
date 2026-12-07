@@ -2070,6 +2070,7 @@
     "toolbar": {
       "frozenRowsLabel": "固定する行数",
       "frozenColumnsLabel": "固定する列数",
+      "showGantt": "ガントチャートを表示",
       "goToToday": "今日へ",
       "addRow": "行を追加",
       "addColumn": "列を追加",

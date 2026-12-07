@@ -3,25 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { getHolidayCoverage } from '../../api/resources'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { computeDisplayRange } from './scheduleGanttGeometry'
+import { ganttRelevantSignature, toGanttItems } from './scheduleGanttItemAdapter'
 import type { ScheduleDraftItem } from './scheduleDraftTypes'
-
-/** 座標に影響する値（日付・状況）だけを連結した文字列。作業項目名等、無関係な入力の
- * たびに祝日クエリの表示期間を揺らさないための`useMemo`の依存値（パフォーマンスレビュー
- * 指摘。`items`は編集のたびに新しい配列になるため参照比較ではメモ化できない）。 */
-function ganttRelevantSignature(items: ScheduleDraftItem[]): string {
-  return items
-    .map((item) =>
-      [
-        item.key,
-        item.status,
-        item.plannedStartDate,
-        item.plannedEndDate,
-        item.actualStartDate,
-        item.actualEndDate,
-      ].join('|'),
-    )
-    .join(';')
-}
 
 /**
  * スケジュールタブが使う祝日情報（D-45）。表示期間（全行の予定・実績と本日を含む日数）に
@@ -31,14 +14,7 @@ function ganttRelevantSignature(items: ScheduleDraftItem[]): string {
 export function useScheduleHolidays(items: ScheduleDraftItem[], today: string | null, enabled: boolean) {
   const ganttRelevantKey = ganttRelevantSignature(items)
   const range = useMemo(() => {
-    const ganttItems = items.map((item) => ({
-      status: item.status,
-      planned_start_date: item.plannedStartDate,
-      planned_end_date: item.plannedEndDate,
-      actual_start_date: item.actualStartDate,
-      actual_end_date: item.actualEndDate,
-    }))
-    return computeDisplayRange(ganttItems, today ?? '1970-01-01')
+    return computeDisplayRange(toGanttItems(items), today ?? '1970-01-01')
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ganttRelevantKeyが実質的な依存値
   }, [ganttRelevantKey, today])
 

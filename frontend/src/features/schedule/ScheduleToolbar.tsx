@@ -15,8 +15,11 @@ export type ScheduleToolbarProps = {
   maxCustomColumns: number
   //: 「AIに修正案を依頼」ボタン（D-58、単位5）。生成中は無効化、終了した目標では非表示。
   isRequestingRevision: boolean
+  //: ガントチャートパネルの表示・非表示（D-02改訂）。チェックボックス1つで切り替える。
+  showGantt: boolean
   onChangeFrozenRowCount: (count: number) => void
   onChangeFrozenColumnCount: (count: number) => void
+  onToggleShowGantt: (showGantt: boolean) => void
   onGoToToday: () => void
   onAddRow: () => void
   onAddColumn: () => void
@@ -43,8 +46,10 @@ export function ScheduleToolbar({
   maxItems,
   maxCustomColumns,
   isRequestingRevision,
+  showGantt,
   onChangeFrozenRowCount,
   onChangeFrozenColumnCount,
+  onToggleShowGantt,
   onGoToToday,
   onAddRow,
   onAddColumn,
@@ -92,9 +97,20 @@ export function ScheduleToolbar({
         </select>
       </label>
 
-      <Button variant="secondary" onClick={onGoToToday}>
-        {t('schedule.toolbar.goToToday')}
-      </Button>
+      <label className="flex items-center gap-1 text-xs text-text-secondary">
+        <input
+          type="checkbox"
+          checked={showGantt}
+          onChange={(event) => onToggleShowGantt(event.target.checked)}
+        />
+        {t('schedule.toolbar.showGantt')}
+      </label>
+
+      {showGantt && (
+        <Button variant="secondary" onClick={onGoToToday}>
+          {t('schedule.toolbar.goToToday')}
+        </Button>
+      )}
 
       {!readOnly && (
         <>

@@ -15,6 +15,7 @@
 | v1.10 | 2026-12-06 | 単位8のソースコード実装を反映（PR #164で`main`へマージ済み）：`GET /healthz`新設、DB接続プール設定の外部化（`PUBLISH_DB_POOL_*`）、プーリング/直接接続の2環境変数化と`resolve_migration_database_url()`の切り出し（Alembicが使用）、起動維持ワークフロー（`.github/workflows/publish-server-keepalive.yml`）新規作成、`docs/INFRASTRUCTURE.md` v2.1改訂。実装後のdry-reviewer／secret-reviewer／test-coverage-reviewerレビューで発見した指摘を反映：(1) **CRITICAL**（secret-reviewer）：本リポジトリはPublicのため、未作成のバックアップワークフローの設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し平文`pg_dump`のartifact保存を回避する方針へ見直し（D-37、6章・11章手順8）。(2) DRY（dry-reviewer）：プール設定のモジュール定数直書きを`Settings`フィールドへ外部化し、Alembicの接続先解決ロジックを`resolve_migration_database_url()`として切り出し重複を解消。(3) テストカバレッジ（test-coverage-reviewer）：上記2点に対する直接テストを追加（このDRY修正分のみで`test_config.py`に3件追加。初回実装分の2件と合わせた`test_config.py`全体の新規数は後述の単位8節の内訳〈計5件〉参照）。11章の利用者作業手順書に、GitHub Actions Secrets登録（バックアップ用）の手順が欠落していたため手順8として追加し、以降を再採番（旧8〜11→新9〜12）。publish_server既存182件＋新規11件＝193件すべて合格、カバレッジ100%。`.github/workflows/publish-server-backup.yml`は自動化ツールの権限判定により本セッションでは作成できず、利用者対応待ち |
 | v1.11 | 2026-12-06 | バックアップ設計の最終補強（secret-reviewer再レビューMEDIUM2件反映、PR #167）に続き、単位8の全変更に対し`dry-reviewer`・`test-coverage-reviewer`の最終レビューを実施。(1) DRY（dry-reviewer・MEDIUM）：`/health`・`/healthz`のパス文字列が`app/api/health.py`（ルート定義）と`app/middleware/security_headers.py`（CSP判定）の2箇所に直書きされ、片方だけ変更した場合の追従漏れリスクがあったため、`app/constants/paths.py`に`HEALTH_PATH`・`HEALTHZ_PATH`を追加し両方から参照する形に統一。(2) テストカバレッジ（test-coverage-reviewer・HIGH）：`app/database.py`のプール設定を`Settings`から動的に読む変更（単位8実装時）に`tests/test_database.py`が追従しておらず、`max_overflow`の配線が未検証、かつ既存テストの既定値が「設定を無視して元のハードコード値に戻す誤修正」でも通り続けてしまう穴があったため、`max_overflow`の直接assertと、環境変数で既定値と異なる値を与えて動的反映を確認する新規テストを追加。publish_server既存182件＋新規12件＝194件すべて合格、カバレッジ100%。ソースコードの実質的な変更はパス定数化のみ（挙動変更なし） |
 | v1.12 | 2026-12-07 | 前回セッションで自動化ツールの権限判定（Sensitive Information Leakage／Undermining Oversight）により作成できなかった`.github/workflows/publish-server-backup.yml`を、利用者の明示的な指示を受けて新しいセッションで作成。内容はこれまでドキュメントへ提示していたGPG対称暗号化付きの設計のまま（`docker run -e`での接続文字列渡し・`--no-password`オプション・Docker/PostgreSQL公式ドキュメントの引用コメントも含む）。`docs/INFRASTRUCTURE.md` 6章・`docs/開発Todo_Web公開_v1.0.md`（本節・11章手順8）・`docs/OPERATIONS/07_デプロイ/7.7`の「未作成」状態表記をすべて「作成済み」へ更新。これにより単位8のソースコード・ワークフロー実装はすべて完了し、残る作業は利用者によるGitHub Secrets登録・デプロイ・動作確認（11章手順1〜13）のみとなった |
+| v1.13 | 2026-12-07 | 11章手順9（動作確認）の実施中、利用者がログイン情報の登録でWeb接続に失敗する不具合が発生。`michinari.log`の調査により、`backend/app/services/publish_url_validation.py`のSSRF対策（`validate_server_url`）が原因と判明（D-40）。修正をPR #170で`main`へマージ済み。関連3ファイル128件・backend全体3151件合格（既存の無関係な失敗8件〈`test_api_schedule_revision.py`・`test_publish_client_service.py`〉は`origin/main`単体でも再現する既存の不具合であり本修正とは無関係、D-41として別途記録）、`ruff check`合格。11章手順9の実施者（利用者）は本修正後に再度動作確認を行う |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -96,6 +97,8 @@
 | D-37 | Neonの履行保持（history window）はFreeプランで6時間（[Neon公式](https://neon.com/docs/introduction/plans)）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは一方向取込のみ、`fetch_quiz_answers`）について、~~バックアップ方針は要確認~~ → **2026-12-06利用者確認済み：GitHub Actionsによる軽量な定期`pg_dump`を追加する**。→ **2026-12-06secret-reviewer指摘反映：本リポジトリはPublicのため、`pg_dump`出力は平文のままartifact保存せず、GPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）した上で保存する（11章手順8）** | 利用者決定事項 |
 | D-38 | 問題発生時にSupabaseへ戻す手順（環境変数のロールバック含む）を整備し、11章手順書に明記する | 利用者決定事項に基づく安全策。D-39の削除タイミングはこの手順が機能する間に限る（11章参照） |
 | D-39 | 新環境（Neon・`/healthz`・起動維持cron）の安定稼働を利用者が確認した後に、元のSupabaseプロジェクトを削除する。~~削除のタイミング・判断基準は要確認~~ → **2026-12-06利用者確認済み：移行直後（11章手順9の動作確認が通った直後）に削除する**。D-38のロールバック手順は、この削除より前の時点でのみ有効（削除後は新規Supabaseプロジェクトの再作成が必要になる） | 利用者決定事項 |
+| D-40 | 11章手順9の実機動作確認中、IPv6専用ネットワーク（DNS64リゾルバがRender等IPv4専用ホストへの経路をRFC 6052 Well-Known Prefix〔`64:ff9b::/96`〕のIPv4埋め込みIPv6アドレスとして合成する環境）から接続すると、`validate_server_url`のSSRF対策が正規の公開IPv4ホストを内部アドレスと誤認し拒否していた。埋め込まれた末尾32bitのIPv4アドレスを取り出して同じ基準で再判定するよう`backend/app/services/publish_url_validation.py`を修正（PR #170） | [RFC 6052](https://www.rfc-editor.org/rfc/rfc6052) §3.1、[Python公式`ipaddress.IPv6Address.is_reserved`](https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv6Address.is_reserved)。実機で`nslookup`により`64:ff9b::d818:3912`等がRenderの実アドレス`216.24.57.18`等を指すことを確認済み |
+| D-41 | デグレ確認で、本単位（単位8）・D-40とは無関係な既存の不具合2件を発見したが、**対応せず記録のみ**：(1) `tests/test_api_schedule_revision.py`の6件が失敗（`origin/main`単体でも再現、日付リテラル依存等が疑われる）、(2) `tests/test_publish_client_service.py`に同名関数の重複定義（289・324行目、後者が前者を上書きし前者は実行されない）があり関連2件が失敗。いずれもWeb公開機能（単位8）の範囲外のため本セッションでは修正しない | `origin/main`を`git worktree`で単体チェックアウトし同一の失敗を確認済み（本セッションでの変更がない状態での再現） |
 
 ---
 
@@ -1019,7 +1022,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ## 11. 利用者作業手順書（単位8：常時起動化とDB移行）
 
-**状態（2026-12-07）**：利用者承認済み。手順0（Claude Codeによる実装、バックアップワークフロー含む）は完了し、PR #164〜#168で`main`へマージ済み。手順1以降は利用者自身が行う作業のため未実施。
+**状態（2026-12-07）**：利用者承認済み。手順0（Claude Codeによる実装、バックアップワークフロー含む）は完了し、PR #164〜#168で`main`へマージ済み。手順9（動作確認）でD-40のSSRF誤検知バグが発生したが、PR #170で修正済み（`main`マージ済み）。手順1〜8は利用者が実施済み。手順9は本修正後に再試行、手順10〜12は未実施。
 
 秘密情報（接続文字列等）は**Renderの環境変数にのみ入力し、リポジトリにはコミットしない**。Neonの接続文字列はNeon Consoleでいつでも再取得できるため、ローカルやメモ等への平文保存は不要。
 
@@ -1034,7 +1037,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 | 6 | 利用者 | デプロイ・ヘルスチェックパス変更 | 新コードの反映と監視対象の切替（D-31） | Render Dashboard→Manual Deploy→Settings→Health Check Path | `/healthz` | デプロイが成功しStatusがLive |
 | 7 | 利用者 | 起動維持設定 | 60日無効化対策の冗長化（D-35） | GitHub→Actionsタブ、cron-job.org（新規登録） | GitHub側ワークフローがEnabled、cron-job.orgに5分間隔ジョブ（宛先`/healthz`、失敗時通知先メール設定） | Actions実行履歴とcron-job.orgのログで200応答が続いている |
 | 8 | 利用者 | バックアップ設定 | pg_dumpバックアップの有効化（D-37、暗号化必須） | リポジトリ→Settings→Secrets and variables→Actions→Secrets、GitHub→Actionsタブ | `PUBLISH_DATABASE_URL_DIRECT`（手順4で取得したDirect connectionの値）と`PUBLISH_BACKUP_PASSPHRASE`（新規に生成する暗号化用パスフレーズ。32文字以上のランダム文字列を`openssl rand -base64 32`等で生成し、覚えやすい文字列を自作しない。紛失すると既存バックアップが永久に復号不能になるため紛失しない場所で管理する。詳細は`docs/INFRASTRUCTURE.md` 6章参照）をSecretsへ登録する（`.github/workflows/publish-server-backup.yml`は作成済み）。Actionsタブで`publish-server-backup`が`Enabled`であることを確認し、`workflow_dispatch`で一度手動実行する | Actions実行履歴に成功ログがあり、`michinari-db-backup-*`という名前の暗号化済み（`.dump.gpg`）artifactが生成されている |
-| 9 | 利用者 | 動作確認 | デグレが無いことの確認 | ブラウザ（publish_viewer） | — | `/health`・`/healthz`が200、ログイン、公開操作、Web回答同期がすべて成功 |
+| 9 | 利用者 | 動作確認 | デグレが無いことの確認 | ブラウザ（publish_viewer） | — | `/health`・`/healthz`が200、ログイン、公開操作、Web回答同期がすべて成功。**既知の注意（D-40）**：IPv6専用ネットワーク（DNS64/NAT64環境）から接続すると旧コードではSSRF誤検知で失敗したが、PR #170（`main`マージ済み）で修正済み |
 | 10 | 利用者 | 使用量確認（当日→数日後） | 無料枠内で想定どおり動作しているか | Neon Console→Monitoring、Render Dashboard→Metrics | — | アクセスの合間にComputeがIdleになる、mindflowの実績（5日0.18CU時間）と同程度の消費量、Render無料時間の残りが想定通り |
 | 11 | 利用者 | ロールバック（問題発生時のみ、手順12実施前に限る） | 旧環境へ戻す（D-38） | Render Dashboard→Environment | `PUBLISH_DATABASE_URL`等をSupabaseの値へ戻す（手順12で削除する前に一時的に値を控えておく） | michinariが旧DBで再度動作する |
 | 12 | 利用者 | Supabase削除 | 不要になった旧DBの整理（D-39、手順9通過後すぐ） | Supabase Dashboard→Settings→Delete Project | — | プロジェクト一覧から消えている |

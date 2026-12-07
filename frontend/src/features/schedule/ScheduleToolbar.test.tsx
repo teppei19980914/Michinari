@@ -6,6 +6,7 @@ import { ScheduleToolbar, type ScheduleToolbarProps } from './ScheduleToolbar'
 
 const onChangeFrozenRowCount = vi.fn()
 const onChangeFrozenColumnCount = vi.fn()
+const onToggleShowGantt = vi.fn()
 const onGoToToday = vi.fn()
 const onAddRow = vi.fn()
 const onAddColumn = vi.fn()
@@ -28,8 +29,10 @@ function renderToolbar(overrides: Partial<ScheduleToolbarProps> = {}) {
       maxItems={100}
       maxCustomColumns={10}
       isRequestingRevision={false}
+      showGantt={true}
       onChangeFrozenRowCount={onChangeFrozenRowCount}
       onChangeFrozenColumnCount={onChangeFrozenColumnCount}
+      onToggleShowGantt={onToggleShowGantt}
       onGoToToday={onGoToToday}
       onAddRow={onAddRow}
       onAddColumn={onAddColumn}
@@ -156,5 +159,16 @@ describe('ScheduleToolbar', () => {
     expect(screen.queryByRole('button', { name: t('schedule.toolbar.requestRevision') })).toBe(
       null,
     )
+  })
+
+  it('ガント表示チェックボックスを切り替えるとonToggleShowGanttが呼ばれる（D-02改訂）', async () => {
+    renderToolbar({ showGantt: true })
+    await userEvent.click(screen.getByRole('checkbox', { name: t('schedule.toolbar.showGantt') }))
+    expect(onToggleShowGantt).toHaveBeenCalledWith(false)
+  })
+
+  it('ガント非表示のときは「今日へ」ボタンを表示しない（D-02改訂）', () => {
+    renderToolbar({ showGantt: false })
+    expect(screen.queryByRole('button', { name: t('schedule.toolbar.goToToday') })).toBe(null)
   })
 })
