@@ -2,3 +2,21 @@
  RUN  v4.1.12 C:/Users/teppe/OneDrive/PersonalFolder/GitHubRepository_teppei19980914/Michinari/frontend
       Coverage enabled with v8
 
+
+ Test Files  281 passed (281)
+      Tests  2192 passed (2192)
+   Start at  07:50:39
+   Duration  462.65s (transform 51.28s, setup 0ms, import 618.36s, tests 549.18s, environment 1504.59s)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 100% ( 3260/3260 )
+Branches     : 100% ( 2181/2181 )
+Functions    : 100% ( 1486/1486 )
+Lines        : 100% ( 3127/3127 )
+================================================================================
