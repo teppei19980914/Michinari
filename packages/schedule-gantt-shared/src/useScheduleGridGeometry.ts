@@ -8,9 +8,9 @@ import {
   type ScheduleGanttItemInput,
 } from './scheduleGanttGeometry'
 
-/** `ScheduleGrid`が使うガントの座標一式をまとめて計算する（複雑度対策で分離）。
- * `fixedAreaWidthRem`は行操作列＋既定7列＋追加列の実際の合計幅
- * （`scheduleColumnLayout.totalFixedAreaWidthRem`）を呼び出し側が渡す。
+/** ガントの座標一式をまとめて計算する（複雑度対策で分離）。`fixedAreaWidthRem`は
+ * スクロールしない固定エリアの実際の幅（`ScheduleGanttPanel`ではラベル列1列分の
+ * `GANTT_LABEL_WIDTH_REM`、`publish_viewer`では同等の固定エリア幅）を呼び出し側が渡す。
  *
  * 行数×表示日数の計算を伴うため、`useMemo`で依存値が変わらない限り再計算しない
  * （パフォーマンスレビュー指摘。作業項目名等、座標に無関係な入力のたびに走らせない）。
