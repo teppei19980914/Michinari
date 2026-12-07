@@ -14,6 +14,7 @@
 | v1.9 | 2026-12-06 | 「単位8：常時起動化とDB移行」をTodoとして追加（D-31〜D-39、本文7章）。実運用で判明した3つの課題への対応：(1) 同じRenderワークスペースの別サービス（Defrago）と無料インスタンス時間（750時間/月・ワークスペース共有）を分け合うと枠を超える、(2) Supabase Freeは約1週間アクセスが無いとプロジェクトが一時停止し手動再開が必要、(3) 既存の`GET /health`はDBへ`SELECT 1`する実装のままcron・Renderヘルスチェックの宛先にすると、Neon Free移行後にコンピュートが自動停止できず月100 CU時間の無料枠を使い切る。本リポジトリが`gh repo view`でPublicと確認できたため、GitHub Actions schedule の60日非活動無効化ルール（D-35）が確実に適用される前提に修正。利用者への(a)方針賛否・(b)影響範囲・(c)判断事項・(d)作業手順書の提示に対し、D-33（環境変数2本化）・D-35（外部cron併用）・D-36（データ移行せず作り直す）・D-37（軽量pg_dump追加）・D-39（Supabase削除は動作確認後すぐ）を利用者確認済みとし、11章「利用者作業手順書」を新設。現時点ではソースコード変更なし（公式ドキュメント確認・影響範囲調査・Todo作成・利用者確認のみ。承認後に本書7章単位8・11章に沿って実装する） |
 | v1.10 | 2026-12-06 | 単位8のソースコード実装を反映（PR #164で`main`へマージ済み）：`GET /healthz`新設、DB接続プール設定の外部化（`PUBLISH_DB_POOL_*`）、プーリング/直接接続の2環境変数化と`resolve_migration_database_url()`の切り出し（Alembicが使用）、起動維持ワークフロー（`.github/workflows/publish-server-keepalive.yml`）新規作成、`docs/INFRASTRUCTURE.md` v2.1改訂。実装後のdry-reviewer／secret-reviewer／test-coverage-reviewerレビューで発見した指摘を反映：(1) **CRITICAL**（secret-reviewer）：本リポジトリはPublicのため、未作成のバックアップワークフローの設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し平文`pg_dump`のartifact保存を回避する方針へ見直し（D-37、6章・11章手順8）。(2) DRY（dry-reviewer）：プール設定のモジュール定数直書きを`Settings`フィールドへ外部化し、Alembicの接続先解決ロジックを`resolve_migration_database_url()`として切り出し重複を解消。(3) テストカバレッジ（test-coverage-reviewer）：上記2点に対する直接テストを追加（このDRY修正分のみで`test_config.py`に3件追加。初回実装分の2件と合わせた`test_config.py`全体の新規数は後述の単位8節の内訳〈計5件〉参照）。11章の利用者作業手順書に、GitHub Actions Secrets登録（バックアップ用）の手順が欠落していたため手順8として追加し、以降を再採番（旧8〜11→新9〜12）。publish_server既存182件＋新規11件＝193件すべて合格、カバレッジ100%。`.github/workflows/publish-server-backup.yml`は自動化ツールの権限判定により本セッションでは作成できず、利用者対応待ち |
 | v1.11 | 2026-12-06 | バックアップ設計の最終補強（secret-reviewer再レビューMEDIUM2件反映、PR #167）に続き、単位8の全変更に対し`dry-reviewer`・`test-coverage-reviewer`の最終レビューを実施。(1) DRY（dry-reviewer・MEDIUM）：`/health`・`/healthz`のパス文字列が`app/api/health.py`（ルート定義）と`app/middleware/security_headers.py`（CSP判定）の2箇所に直書きされ、片方だけ変更した場合の追従漏れリスクがあったため、`app/constants/paths.py`に`HEALTH_PATH`・`HEALTHZ_PATH`を追加し両方から参照する形に統一。(2) テストカバレッジ（test-coverage-reviewer・HIGH）：`app/database.py`のプール設定を`Settings`から動的に読む変更（単位8実装時）に`tests/test_database.py`が追従しておらず、`max_overflow`の配線が未検証、かつ既存テストの既定値が「設定を無視して元のハードコード値に戻す誤修正」でも通り続けてしまう穴があったため、`max_overflow`の直接assertと、環境変数で既定値と異なる値を与えて動的反映を確認する新規テストを追加。publish_server既存182件＋新規12件＝194件すべて合格、カバレッジ100%。ソースコードの実質的な変更はパス定数化のみ（挙動変更なし） |
+| v1.12 | 2026-12-07 | 前回セッションで自動化ツールの権限判定（Sensitive Information Leakage／Undermining Oversight）により作成できなかった`.github/workflows/publish-server-backup.yml`を、利用者の明示的な指示を受けて新しいセッションで作成。内容はこれまでドキュメントへ提示していたGPG対称暗号化付きの設計のまま（`docker run -e`での接続文字列渡し・`--no-password`オプション・Docker/PostgreSQL公式ドキュメントの引用コメントも含む）。`docs/INFRASTRUCTURE.md` 6章・`docs/開発Todo_Web公開_v1.0.md`（本節・11章手順8）・`docs/OPERATIONS/07_デプロイ/7.7`の「未作成」状態表記をすべて「作成済み」へ更新。これにより単位8のソースコード・ワークフロー実装はすべて完了し、残る作業は利用者によるGitHub Secrets登録・デプロイ・動作確認（11章手順1〜13）のみとなった |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -926,7 +927,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ### 単位8：常時起動化とDB移行（Render無料インスタンス維持・Supabase→Neon、D-31〜D-39）
 
-**状況（2026-12-06 利用者承認済み・実装済み。1件のみ未完了）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。利用者承認後、`/healthz`新設・DB接続プール設定・移行用接続先の分離（`resolve_migration_database_url`）・環境変数2本化・起動維持ワークフロー・`docs/INFRASTRUCTURE.md` v2.1改訂を実装し、`dry-reviewer`・`test-coverage-reviewer`・`secret-reviewer`の最終レビュー指摘（パス定数化、プール設定のテスト追従、バックアップ暗号化）をすべて反映した（publish_server既存182件＋新規12件＝194件すべて合格、カバレッジ100%。新規12件の内訳：`test_health.py`3件・`test_database.py`3件・`test_config.py`5件・`test_security_headers.py`1件）。D-37のバックアップワークフローのみ、自動化ツールの権限判定により本セッションでは作成できなかった（下記「実装タスク」参照、利用者対応待ち。暗号化必須の設計へ見直し済み）。デプロイ（11章手順）は利用者作業のため未実施。
+**状況（2026-12-07 利用者承認済み・実装完了）**：単位7までの構成（Render無料Webサービス＋Supabase）で社内向けに実運用を開始したところ、以下3つの運用課題が判明したため、利用者から常時起動化とDB移行の依頼を受けた。利用者承認後、`/healthz`新設・DB接続プール設定・移行用接続先の分離（`resolve_migration_database_url`）・環境変数2本化・起動維持ワークフロー・pg_dumpバックアップワークフロー（GPG暗号化込み）・`docs/INFRASTRUCTURE.md` v2.1改訂を実装し、`dry-reviewer`・`test-coverage-reviewer`・`secret-reviewer`の最終レビュー指摘（パス定数化、プール設定のテスト追従、バックアップ暗号化）をすべて反映した（publish_server既存182件＋新規12件＝194件すべて合格、カバレッジ100%。新規12件の内訳：`test_health.py`3件・`test_database.py`3件・`test_config.py`5件・`test_security_headers.py`1件）。ソースコード・ワークフローの実装はすべて完了。デプロイ（11章手順）は利用者作業のため未実施。
 
 **背景・経緯**：
 1. 同じRenderワークスペース（Hobby）で、別の公開サービスDefrago（社外向け、DBはNeonプロジェクト「mindflow」）を無料インスタンスで運用しており、GitHub Actionsで5分おきにアクセスして起動を維持していた
@@ -949,7 +950,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 - `publish_server/app/database.py`：プール設定追加（D-32）。`publish_server/tests/test_database.py`に設定値のテストを追加
 - `publish_server/app/config.py`：接続URLの環境変数構成の変更（D-33の確認結果に応じる）。`tests/test_config.py`を更新
 - `.github/workflows/publish-server-keepalive.yml`：起動維持ワークフロー新規作成（完了）
-- `.github/workflows/publish-server-backup.yml`：D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成（**未完了**：自動化ツールの権限判定〈Sensitive Information Leakage／Undermining Oversight〉により本セッションでは作成できなかった。内容は利用者へ提示済み。Publicリポジトリでのartifact露出懸念〈secret-reviewer2026-12-06・CRITICAL〉を踏まえ、`pg_dump`出力をGPG対称暗号化〈`PUBLISH_BACKUP_PASSPHRASE`〉してからartifactへ保存する設計へ見直し済み。利用者が作成するか、権限を調整した上で改めて依頼すること。`docs/INFRASTRUCTURE.md` 6章に同旨を記録済み）
+- `.github/workflows/publish-server-backup.yml`：D-37の軽量な定期`pg_dump`バックアップワークフロー新規作成（**完了・2026-12-07**。Publicリポジトリでのartifact露出懸念〈secret-reviewer2026-12-06・CRITICAL〉を踏まえ、`pg_dump`出力をGPG対称暗号化〈`PUBLISH_BACKUP_PASSPHRASE`〉してからartifactへ保存する設計で作成。GitHub Secretsの登録・初回動作確認は利用者作業〈11章手順8〉）
 - `docs/INFRASTRUCTURE.md`：v2.1へ改訂（1・2・3・6・7章、変更履歴記録）
 - 11章（新設・本書作成時点で追加済み）：利用者作業手順書
 
@@ -1018,7 +1019,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 
 ## 11. 利用者作業手順書（単位8：常時起動化とDB移行）
 
-**状態（2026-12-06）**：利用者承認済み。手順0（Claude Codeによる実装）は完了し、PR #164で`main`へマージ済み。手順1以降は利用者自身が行う作業のため未実施（バックアップワークフロー〈`.github/workflows/publish-server-backup.yml`〉は自動化ツールの権限判定により未作成。手順8に先立ち、利用者自身が作成する必要がある。内容は単位8節参照）。
+**状態（2026-12-07）**：利用者承認済み。手順0（Claude Codeによる実装、バックアップワークフロー含む）は完了し、PR #164〜#168で`main`へマージ済み。手順1以降は利用者自身が行う作業のため未実施。
 
 秘密情報（接続文字列等）は**Renderの環境変数にのみ入力し、リポジトリにはコミットしない**。Neonの接続文字列はNeon Consoleでいつでも再取得できるため、ローカルやメモ等への平文保存は不要。
 
@@ -1032,7 +1033,7 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 | 5 | — | データ移行 | **不要**（D-36：作り直す方針のため） | — | — | — |
 | 6 | 利用者 | デプロイ・ヘルスチェックパス変更 | 新コードの反映と監視対象の切替（D-31） | Render Dashboard→Manual Deploy→Settings→Health Check Path | `/healthz` | デプロイが成功しStatusがLive |
 | 7 | 利用者 | 起動維持設定 | 60日無効化対策の冗長化（D-35） | GitHub→Actionsタブ、cron-job.org（新規登録） | GitHub側ワークフローがEnabled、cron-job.orgに5分間隔ジョブ（宛先`/healthz`、失敗時通知先メール設定） | Actions実行履歴とcron-job.orgのログで200応答が続いている |
-| 8 | 利用者 | バックアップ設定 | pg_dumpバックアップの有効化（D-37、暗号化必須） | リポジトリ→Settings→Secrets and variables→Actions→Secrets、GitHub→Actionsタブ | `PUBLISH_DATABASE_URL_DIRECT`（手順4で取得したDirect connectionの値）と`PUBLISH_BACKUP_PASSPHRASE`（新規に生成する暗号化用パスフレーズ。32文字以上のランダム文字列を`openssl rand -base64 32`等で生成し、覚えやすい文字列を自作しない。紛失すると既存バックアップが永久に復号不能になるため紛失しない場所で管理する。詳細は`docs/INFRASTRUCTURE.md` 6章参照）をSecretsへ登録し、`.github/workflows/publish-server-backup.yml`を作成する（権限判定により本セッションでは未作成。内容は単位8節参照）。`workflow_dispatch`で一度手動実行する | Actions実行履歴に成功ログがあり、`michinari-db-backup-*`という名前の暗号化済み（`.dump.gpg`）artifactが生成されている |
+| 8 | 利用者 | バックアップ設定 | pg_dumpバックアップの有効化（D-37、暗号化必須） | リポジトリ→Settings→Secrets and variables→Actions→Secrets、GitHub→Actionsタブ | `PUBLISH_DATABASE_URL_DIRECT`（手順4で取得したDirect connectionの値）と`PUBLISH_BACKUP_PASSPHRASE`（新規に生成する暗号化用パスフレーズ。32文字以上のランダム文字列を`openssl rand -base64 32`等で生成し、覚えやすい文字列を自作しない。紛失すると既存バックアップが永久に復号不能になるため紛失しない場所で管理する。詳細は`docs/INFRASTRUCTURE.md` 6章参照）をSecretsへ登録する（`.github/workflows/publish-server-backup.yml`は作成済み）。Actionsタブで`publish-server-backup`が`Enabled`であることを確認し、`workflow_dispatch`で一度手動実行する | Actions実行履歴に成功ログがあり、`michinari-db-backup-*`という名前の暗号化済み（`.dump.gpg`）artifactが生成されている |
 | 9 | 利用者 | 動作確認 | デグレが無いことの確認 | ブラウザ（publish_viewer） | — | `/health`・`/healthz`が200、ログイン、公開操作、Web回答同期がすべて成功 |
 | 10 | 利用者 | 使用量確認（当日→数日後） | 無料枠内で想定どおり動作しているか | Neon Console→Monitoring、Render Dashboard→Metrics | — | アクセスの合間にComputeがIdleになる、mindflowの実績（5日0.18CU時間）と同程度の消費量、Render無料時間の残りが想定通り |
 | 11 | 利用者 | ロールバック（問題発生時のみ、手順12実施前に限る） | 旧環境へ戻す（D-38） | Render Dashboard→Environment | `PUBLISH_DATABASE_URL`等をSupabaseの値へ戻す（手順12で削除する前に一時的に値を控えておく） | michinariが旧DBで再度動作する |

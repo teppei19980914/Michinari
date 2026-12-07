@@ -188,9 +188,9 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
   （secret-reviewerレビュー2026-12-06・MEDIUM指摘）
 - 制約：artifactの保持期間（14日）を過ぎたものは失われる。より長期の保管が必要になった場合は、
   保持期間の延長かartifact以外の保存先（クラウドストレージ等）への変更を検討すること
-- **状態（2026-12-06）**：`.github/workflows/publish-server-backup.yml`は、自動化ツールの権限
-  判定により本セッションでは作成できなかった（暗号化を含む内容は利用者へ提示済み）。利用者自身が
-  作成するか、権限を調整した上で改めて依頼すること。作成までは本バックアップは機能しない
+- **状態（2026-12-07）**：`.github/workflows/publish-server-backup.yml`は作成・`main`へ
+  マージ済み。GitHub Secrets（`PUBLISH_DATABASE_URL_DIRECT`・`PUBLISH_BACKUP_PASSPHRASE`）の
+  登録と`workflow_dispatch`での初回動作確認は利用者作業（11章手順8）として残っている
 
 ## 7. デプロイ手順
 

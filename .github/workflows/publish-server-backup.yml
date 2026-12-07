@@ -1,0 +1,67 @@
+# publish_server（Neon）の週次バックアップ（開発Todo_Web公開_v1.0.md 単位8・D-37）
+#
+# Neon Freeプランの履行保持（history window）は6時間のみでPITR機能は無いため
+# （https://neon.com/docs/introduction/plans ）、publish_server側にしか存在しない
+# データ（quiz_answer_record等）を週次pg_dumpでバックアップする。
+#
+# 本リポジトリはPublicのため、pg_dumpの出力（パスワードハッシュ・利用者データを含む）を
+# 平文のままActionsのartifactへ保存しない。取得直後にGPGで対称暗号化し、暗号化済み
+# ファイルのみをartifactへアップロードする（secret-reviewerレビュー2026-12-06・
+# CRITICAL対応、docs/INFRASTRUCTURE.md 6章参照）。
+#
+# 接続文字列はコマンドライン引数に直接書かず、`docker run -e`でコンテナの環境変数として
+# 渡す（Docker公式: https://docs.docker.com/reference/cli/docker/container/run/
+# "the Docker CLI client checks the value the variable has in your local environment
+# and passes it to the container."）。`--no-password`はpg_dumpの対話的パスワード入力を
+# 抑止するのみで、`--dbname`に含めたパスワードの利用を妨げない
+# （PostgreSQL公式: https://www.postgresql.org/docs/current/app-pgdump.html ）。
+#
+# 利用前に、リポジトリの Settings → Secrets and variables → Actions → Secrets で
+# PUBLISH_DATABASE_URL_DIRECT（Neonの直接接続文字列）と PUBLISH_BACKUP_PASSPHRASE
+# （32文字以上のランダム文字列、例: openssl rand -base64 32）を設定すること
+# （開発Todo_Web公開_v1.0.md 11章手順8参照）。
+
+name: publish-server-backup
+
+on:
+  schedule:
+    - cron: "0 18 * * 0"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: pg_dump を取得し暗号化してartifactへ保存
+    runs-on: ubuntu-latest
+    steps:
+      - name: pg_dump を実行し、GPGで対称暗号化する
+        env:
+          PUBLISH_DATABASE_URL_DIRECT: ${{ secrets.PUBLISH_DATABASE_URL_DIRECT }}
+          PUBLISH_BACKUP_PASSPHRASE: ${{ secrets.PUBLISH_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PUBLISH_DATABASE_URL_DIRECT:-}" ]; then
+            echo "::error::PUBLISH_DATABASE_URL_DIRECT が未設定です（開発Todo_Web公開_v1.0.md 11章手順8参照）"
+            exit 1
+          fi
+          if [ -z "${PUBLISH_BACKUP_PASSPHRASE:-}" ]; then
+            echo "::error::PUBLISH_BACKUP_PASSPHRASE が未設定です（開発Todo_Web公開_v1.0.md 11章手順8参照）"
+            exit 1
+          fi
+          docker run --rm \
+            -e PUBLISH_DATABASE_URL_DIRECT \
+            -v "${PWD}:/backup" \
+            postgres:17 \
+            bash -c 'pg_dump --format=custom --no-password --dbname="$PUBLISH_DATABASE_URL_DIRECT" --file=/backup/michinari.dump'
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --passphrase "${PUBLISH_BACKUP_PASSPHRASE}" \
+            --output michinari.dump.gpg michinari.dump
+          rm -f michinari.dump
+      - name: 暗号化済みバックアップをアーティファクトとして保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: michinari-db-backup-${{ github.run_id }}
+          path: michinari.dump.gpg
+          retention-days: 14
