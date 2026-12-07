@@ -1,0 +1,8 @@
+npm warn config ignoring workspace config at C:\Users\teppe\OneDrive\PersonalFolder\GitHubRepository_teppei19980914\Michinari\frontend/.npmrc
+
+ RUN  v4.1.12 C:/Users/teppe/OneDrive/PersonalFolder/GitHubRepository_teppei19980914/Michinari/frontend
+      Coverage enabled with v8
+
+Not implemented: navigation to another Document
+ ❯ src/features/publish/PublishConnectionSection.test.tsx (6 tests | 1 failed) 8843ms
+     × creates a new account with the entered fields 5136ms

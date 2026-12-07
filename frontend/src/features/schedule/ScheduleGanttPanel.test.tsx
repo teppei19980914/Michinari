@@ -59,4 +59,15 @@ describe('ScheduleGanttPanel', () => {
     renderPanel({ proposedBandByItemId: { 2: { start: '2026-11-15', end: '2026-11-20' } } })
     expect(screen.getAllByTestId('proposed-band')).toHaveLength(1)
   })
+
+  it('未保存の新規行（item.idがnull）はproposedBandByItemIdに一致があっても帯を表示しない', () => {
+    const newItem = { ...buildItems(1)[0], id: null, tempKey: 'temp:1' }
+    renderPanel({ items: [newItem], proposedBandByItemId: { 1: { start: '2026-11-15', end: '2026-11-20' } } })
+    expect(screen.queryAllByTestId('proposed-band')).toHaveLength(0)
+  })
+
+  it('frozenRowCount=0でも全行をスクロール領域として表示する', () => {
+    renderPanel({ frozenRowCount: 0 })
+    expect(screen.getAllByTestId('schedule-gantt-panel-row')).toHaveLength(3)
+  })
 })
