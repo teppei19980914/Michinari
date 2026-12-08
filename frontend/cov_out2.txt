@@ -8,3 +8,38 @@ Not implemented: navigation to another Document
      × creates a new account with the entered fields 5136ms
  ❯ src/features/goal/WorkReportTab.test.tsx (21 tests | 1 failed) 21893ms
      × saves every field the reviewer rewrote 5174ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/goal/WorkReportTab.test.tsx > WorkReportTab の生成と保存 > saves every field the reviewer rewrote
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/goal/WorkReportTab.test.tsx:249:3
+    247|   })
+    248|
+    249|   it('saves every field the reviewer rewrote', async () => {
+       |   ^
+    250|     const user = userEvent.setup()
+    251|     renderWithProviders(<WorkReportTab goalId={GOAL_ID} kind="monthly"…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/features/publish/PublishConnectionSection.test.tsx > PublishConnectionSection (disconnected) > creates a new account with the entered fields
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/features/publish/PublishConnectionSection.test.tsx:31:3
+     29|
+     30| describe('PublishConnectionSection (disconnected)', () => {
+     31|   it('creates a new account with the entered fields', async () => {
+       |   ^
+     32|     const user = userEvent.setup()
+     33|     renderWithProviders(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 279 passed (281)
+      Tests  2 failed | 2192 passed (2194)
+   Start at  08:04:52
+   Duration  665.87s (transform 101.07s, setup 0ms, import 872.78s, tests 698.12s, environment 2180.66s)
+
