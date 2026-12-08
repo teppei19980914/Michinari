@@ -53,7 +53,7 @@ afterEach(() => {
 describe('ScheduleCsvImportPanel', () => {
   it('エラー・プレビューのどちらも無いときは何も表示しない', () => {
     const { container } = renderPanel()
-    expect(container).toBeEmptyDOMElement()
+    expect(container.firstChild).toBe(null)
   })
 
   it('fileErrorがあればエラー文言を表示する', () => {

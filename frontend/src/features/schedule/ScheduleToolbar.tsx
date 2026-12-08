@@ -1,5 +1,6 @@
 import { t } from '../../locales/t'
 import { Button } from '../../components/Button'
+import { ScheduleCsvToolbarButtons } from './ScheduleCsvToolbarButtons'
 import { ScheduleFrozenCountSelect } from './ScheduleFrozenCountSelect'
 
 export type ScheduleToolbarProps = {
@@ -27,6 +28,9 @@ export type ScheduleToolbarProps = {
   onDiscard: () => void
   onSave: () => void
   onRequestRevision: () => void
+  //: CSV一括登録（開発Todo_スケジュール・ガントチャート_v1.1）のテンプレート配布・取り込み。
+  onDownloadCsvTemplate: () => void
+  onImportCsvFile: (file: File) => void
 }
 
 /** スケジュールタブのツールバー（3.1・D-24〜D-26）。 */
@@ -53,6 +57,8 @@ export function ScheduleToolbar({
   onDiscard,
   onSave,
   onRequestRevision,
+  onDownloadCsvTemplate,
+  onImportCsvFile,
 }: ScheduleToolbarProps) {
   function handleDiscard() {
     if (window.confirm(t('schedule.toolbar.discardConfirm'))) {
@@ -101,6 +107,10 @@ export function ScheduleToolbar({
           <Button variant="secondary" disabled={!canAddColumn} onClick={onAddColumn}>
             {t('schedule.toolbar.addColumn')}
           </Button>
+          <ScheduleCsvToolbarButtons
+            onDownloadTemplate={onDownloadCsvTemplate}
+            onImportFile={onImportCsvFile}
+          />
           {!canAddRow && (
             <p className="text-xs text-text-faint">
               {t('schedule.toolbar.rowLimitReached', { max: maxItems })}

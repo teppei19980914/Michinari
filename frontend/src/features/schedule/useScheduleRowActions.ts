@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import type { ScheduleItemStatus } from '../../api/schedule'
 import { applyScheduleStatusAutoFill } from './scheduleStatusAutoFill'
+import { buildNewScheduleItem, type NewScheduleItemOverrides } from './scheduleNewItem'
 import { insertBelow, moveByOffset, removeAt } from './scheduleRowOrdering'
-import { columnKey, type ScheduleDraft, type ScheduleDraftItem } from './scheduleDraftTypes'
+import type { ScheduleDraft, ScheduleDraftItem } from './scheduleDraftTypes'
 
 /** 行・セルの編集操作（D-05〜D-11・D-13）。`useScheduleEditorState`から分離（複雑度対策）。 */
 export function useScheduleRowActions(
@@ -51,36 +52,8 @@ export function useScheduleRowActions(
     )
   }
 
-  function buildNewItem(
-    overrides: Partial<
-      Pick<
-        ScheduleDraftItem,
-        | 'title'
-        | 'description'
-        | 'plannedStartDate'
-        | 'plannedEndDate'
-        | 'status'
-        | 'actualStartDate'
-        | 'actualEndDate'
-      >
-    > = {},
-  ): ScheduleDraftItem {
-    const tempKey = generateTempKey('row')
-    const baseDate = today ?? ''
-    return {
-      key: columnKey(null, tempKey),
-      id: null,
-      tempKey,
-      title: '',
-      description: null,
-      plannedStartDate: baseDate,
-      plannedEndDate: baseDate,
-      status: 'NOT_STARTED',
-      actualStartDate: null,
-      actualEndDate: null,
-      cells: Object.fromEntries((draft?.columns ?? []).map((column) => [column.key, ''])),
-      ...overrides,
-    }
+  function buildNewItem(overrides: NewScheduleItemOverrides = {}): ScheduleDraftItem {
+    return buildNewScheduleItem(draft?.columns ?? [], today, generateTempKey('row'), overrides)
   }
 
   function addRow() {
@@ -88,20 +61,9 @@ export function useScheduleRowActions(
   }
 
   /** CSV一括登録（開発Todo_スケジュール・ガントチャート_v1.1）で検証済みの行をまとめて
-   * 追加する。`addRow`と同じ新規行の組み立て（`buildNewItem`）を再利用するだけで、
+   * 追加する。`addRow`と同じ新規行の組み立て（`buildNewScheduleItem`）を再利用するだけで、
    * 保存は行わない（確定前のドラフトへの反映のみ、ユーザーが別途「保存」を押す）。 */
-  function appendRows(
-    rows: Pick<
-      ScheduleDraftItem,
-      | 'title'
-      | 'description'
-      | 'plannedStartDate'
-      | 'plannedEndDate'
-      | 'status'
-      | 'actualStartDate'
-      | 'actualEndDate'
-    >[],
-  ) {
+  function appendRows(rows: NewScheduleItemOverrides[]) {
     if (rows.length === 0) return
     const newItems = rows.map((row) => buildNewItem(row))
     setDraft((prev) => (prev ? { ...prev, items: [...prev.items, ...newItems] } : prev))
