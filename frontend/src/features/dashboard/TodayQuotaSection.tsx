@@ -70,7 +70,7 @@ export function TodayQuotaSection({
       )}
       {availableSlotNames.length > 0 && (
         <p className="mt-3 text-xs text-text-faint">
-          {t('dashboard.todayQuota.availableSlots')}: {availableSlotNames.join('、')}
+          {t('dashboard.todayQuota.availableSlots')}: {availableSlotNames.join(t('common.listSeparator'))}
         </p>
       )}
     </Card>

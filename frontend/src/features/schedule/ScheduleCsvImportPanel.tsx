@@ -4,7 +4,18 @@ import { ScheduleGrid, type ScheduleGridProps } from './ScheduleGrid'
 import type { ScheduleCsvRowError, ScheduleCsvRowInput } from './scheduleCsvImport'
 import type { ScheduleDraft, ScheduleDraftItem } from './scheduleDraftTypes'
 
-function noop() {}
+type ScheduleGridRowHandlers = Pick<
+  ScheduleGridProps,
+  | 'onMoveRow'
+  | 'onInsertRowBelow'
+  | 'onRemoveRow'
+  | 'onFieldChange'
+  | 'onStatusChange'
+  | 'onCellChange'
+  | 'onRenameColumn'
+  | 'onMoveColumn'
+  | 'onRemoveColumn'
+>
 
 function buildPreviewDraft(draft: ScheduleDraft, pendingRows: ScheduleCsvRowInput[]): ScheduleDraft {
   const previewItems: ScheduleDraftItem[] = pendingRows.map((row, index) => ({
@@ -29,6 +40,15 @@ export function ScheduleCsvImportPanel({
   frozenRowCount,
   frozenColumnCount,
   columnHasAnyValue,
+  onMoveRow,
+  onInsertRowBelow,
+  onRemoveRow,
+  onFieldChange,
+  onStatusChange,
+  onCellChange,
+  onRenameColumn,
+  onMoveColumn,
+  onRemoveColumn,
   onDismissErrors,
   onCancelPreview,
   onConfirm,
@@ -43,7 +63,7 @@ export function ScheduleCsvImportPanel({
   onDismissErrors: () => void
   onCancelPreview: () => void
   onConfirm: () => void
-}) {
+} & ScheduleGridRowHandlers) {
   const hasErrors = fileError !== null || rowErrors.length > 0
 
   if (hasErrors) {
@@ -90,15 +110,15 @@ export function ScheduleCsvImportPanel({
         fieldErrorsByItemKey={{}}
         columnErrorsByKey={{}}
         columnHasAnyValue={columnHasAnyValue}
-        onMoveRow={noop}
-        onInsertRowBelow={noop}
-        onRemoveRow={noop}
-        onFieldChange={noop}
-        onStatusChange={noop}
-        onCellChange={noop}
-        onRenameColumn={noop}
-        onMoveColumn={noop}
-        onRemoveColumn={noop}
+        onMoveRow={onMoveRow}
+        onInsertRowBelow={onInsertRowBelow}
+        onRemoveRow={onRemoveRow}
+        onFieldChange={onFieldChange}
+        onStatusChange={onStatusChange}
+        onCellChange={onCellChange}
+        onRenameColumn={onRenameColumn}
+        onMoveColumn={onMoveColumn}
+        onRemoveColumn={onRemoveColumn}
       />
       <div className="flex gap-2">
         <Button variant="primary" onClick={onConfirm}>

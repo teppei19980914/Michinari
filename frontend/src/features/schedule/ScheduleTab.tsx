@@ -78,6 +78,7 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
         onSave={handleSaveClick}
         onRequestRevision={revision.requestRevision}
         csvImport={csvImport}
+        editor={editor}
         draft={draft}
         columnHasAnyValue={editor.columnHasAnyValue}
       />

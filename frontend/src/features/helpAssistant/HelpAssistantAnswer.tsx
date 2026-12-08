@@ -22,7 +22,8 @@ function SectionList({ answer }: HelpAssistantAnswerProps) {
   if (answer.sections.length === 0) return null
   return (
     <p className="mt-2 text-xs text-text-faint">
-      {t('helpAssistant.sectionsLabel')}：{answer.sections.map((section) => section.title).join('、')}
+      {t('helpAssistant.sectionsLabel')}：
+      {answer.sections.map((section) => section.title).join(t('common.listSeparator'))}
     </p>
   )
 }

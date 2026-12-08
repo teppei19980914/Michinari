@@ -9,10 +9,19 @@ import type { ScheduleCsvRowInput } from './scheduleCsvImport'
 const onDismissErrors = vi.fn()
 const onCancelPreview = vi.fn()
 const onConfirm = vi.fn()
+const onMoveRow = vi.fn()
+const onInsertRowBelow = vi.fn()
+const onRemoveRow = vi.fn()
+const onFieldChange = vi.fn()
+const onStatusChange = vi.fn()
+const onCellChange = vi.fn()
+const onRenameColumn = vi.fn()
+const onMoveColumn = vi.fn()
+const onRemoveColumn = vi.fn()
 const columnHasAnyValue = vi.fn().mockReturnValue(false)
 
 function emptyDraft(): ScheduleDraft {
-  return { revision: 1, columns: [], items: [] }
+  return { revision: 1, columns: [{ key: 'memo', id: 1, tempKey: null, name: '備考' }], items: [] }
 }
 
 function sampleRow(title: string): ScheduleCsvRowInput {
@@ -37,6 +46,15 @@ function renderPanel(overrides: Partial<Parameters<typeof ScheduleCsvImportPanel
       frozenRowCount={0}
       frozenColumnCount={1}
       columnHasAnyValue={columnHasAnyValue}
+      onMoveRow={onMoveRow}
+      onInsertRowBelow={onInsertRowBelow}
+      onRemoveRow={onRemoveRow}
+      onFieldChange={onFieldChange}
+      onStatusChange={onStatusChange}
+      onCellChange={onCellChange}
+      onRenameColumn={onRenameColumn}
+      onMoveColumn={onMoveColumn}
+      onRemoveColumn={onRemoveColumn}
       onDismissErrors={onDismissErrors}
       onCancelPreview={onCancelPreview}
       onConfirm={onConfirm}

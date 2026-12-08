@@ -5,12 +5,27 @@ import { t } from '../../locales/t'
 import { ScheduleTabToolbarSection } from './ScheduleTabToolbarSection'
 import type { ScheduleDraft } from './scheduleDraftTypes'
 import type { useScheduleCsvImport } from './useScheduleCsvImport'
+import type { useScheduleEditorState } from './useScheduleEditorState'
 
 const noop = vi.fn()
 const columnHasAnyValue = vi.fn().mockReturnValue(false)
 
 function emptyDraft(): ScheduleDraft {
   return { revision: 1, columns: [], items: [] }
+}
+
+function buildEditor(): ReturnType<typeof useScheduleEditorState> {
+  return {
+    moveRow: noop,
+    insertRowBelow: noop,
+    removeRow: noop,
+    updateItem: noop,
+    changeStatus: noop,
+    updateCell: noop,
+    renameColumn: noop,
+    moveColumn: noop,
+    removeColumn: noop,
+  } as unknown as ReturnType<typeof useScheduleEditorState>
 }
 
 function buildCsvImport(
@@ -55,6 +70,7 @@ function renderSection(overrides: { readOnly?: boolean; csvImport?: ReturnType<t
       onSave={noop}
       onRequestRevision={noop}
       csvImport={overrides.csvImport ?? buildCsvImport()}
+      editor={buildEditor()}
       draft={emptyDraft()}
       columnHasAnyValue={columnHasAnyValue}
     />,
