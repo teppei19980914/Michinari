@@ -70,7 +70,6 @@ describe('ScheduleTabToolbarSection', () => {
   it('ツールバーのCSVボタンへcsvImportのdownloadTemplate/handleFileSelectedを渡す', async () => {
     const downloadTemplate = vi.fn()
     renderSection({ csvImport: buildCsvImport({ downloadTemplate }) })
-    const { default: userEvent } = await import('@testing-library/user-event')
     await userEvent.click(screen.getByRole('button', { name: t('schedule.toolbar.downloadTemplate') }))
     expect(downloadTemplate).toHaveBeenCalledTimes(1)
   })

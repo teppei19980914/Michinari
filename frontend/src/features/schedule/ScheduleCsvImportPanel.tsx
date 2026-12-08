@@ -57,7 +57,7 @@ export function ScheduleCsvImportPanel({
               <li key={rowError.rowNumber}>
                 {t('schedule.csvImport.rowErrorLabel', {
                   row: rowError.rowNumber,
-                  message: rowError.messages.join('、'),
+                  message: rowError.messages.join(t('common.listSeparator')),
                 })}
               </li>
             ))}

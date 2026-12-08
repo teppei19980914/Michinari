@@ -65,7 +65,9 @@ describe('ScheduleCsvImportPanel', () => {
   it('rowErrorsがあれば行番号付きの一覧を表示する', () => {
     renderPanel({ rowErrors: [{ rowNumber: 3, messages: ['A', 'B'] }] })
     expect(
-      screen.getByText(t('schedule.csvImport.rowErrorLabel', { row: 3, message: 'A、B' })),
+      screen.getByText(
+        t('schedule.csvImport.rowErrorLabel', { row: 3, message: `A${t('common.listSeparator')}B` }),
+      ),
     ).not.toBe(null)
   })
 

@@ -43,7 +43,8 @@
     "saveFailed": "保存に失敗しました",
     "yes": "はい",
     "no": "いいえ",
-    "unset": "未設定"
+    "unset": "未設定",
+    "listSeparator": "、"
   },
   "welcome": {
     "appIntro": "資格の勉強・読書・仕事。日々の取り組みを記録すると、AIが振り返りとつぎの一歩を返してくれるWindows向けアプリです。",

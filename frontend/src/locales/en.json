@@ -43,7 +43,8 @@
     "saveFailed": "Failed to save",
     "yes": "Yes",
     "no": "No",
-    "unset": "Not set"
+    "unset": "Not set",
+    "listSeparator": ", "
   },
   "welcome": {
     "appIntro": "A Windows app for studying toward a certification exam, reading, and work. Record your daily progress and AI will give you feedback and suggest your next step.",
