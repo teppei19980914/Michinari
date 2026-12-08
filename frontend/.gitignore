@@ -16,6 +16,9 @@ dist-ssr
 # 生成物は src/types/api.d.ts のみをコミット対象とする。
 openapi.json
 
+# 手動検証時にリダイレクトする一時的なテスト実行ログ（コミット対象外）
+cov_out*.txt
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
