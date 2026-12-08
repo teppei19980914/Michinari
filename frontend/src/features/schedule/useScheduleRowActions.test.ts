@@ -126,4 +126,59 @@ describe('useScheduleRowActions', () => {
     expect(result.current.draft?.items[0].cells).toEqual({ 'id:5': '新しい値' })
     expect(result.current.draft?.items[1].cells).toEqual({})
   })
+
+  it('appendRowsはCSV一括登録で検証済みの行をまとめて追加する（単位・CSV一括登録）', () => {
+    const { result } = setup(sampleDraft())
+    act(() =>
+      result.current.appendRows([
+        {
+          title: '作業C',
+          description: '補足',
+          plannedStartDate: '2026-12-01',
+          plannedEndDate: '2026-12-10',
+          status: 'NOT_STARTED',
+          actualStartDate: null,
+          actualEndDate: null,
+        },
+        {
+          title: '作業D',
+          description: null,
+          plannedStartDate: '2026-12-02',
+          plannedEndDate: '2026-12-11',
+          status: 'DONE',
+          actualStartDate: '2026-12-02',
+          actualEndDate: '2026-12-05',
+        },
+      ]),
+    )
+    const items = result.current.draft?.items ?? []
+    expect(items).toHaveLength(4)
+    expect(items[2]).toMatchObject({ id: null, title: '作業C', description: '補足' })
+    expect(items[3]).toMatchObject({ id: null, title: '作業D', status: 'DONE' })
+    expect(items[2].key).not.toBe(items[3].key)
+  })
+
+  it('appendRowsは空配列を渡した場合は何もしない', () => {
+    const { result } = setup(sampleDraft())
+    act(() => result.current.appendRows([]))
+    expect(result.current.draft?.items).toHaveLength(2)
+  })
+
+  it('appendRowsはdraftがnullのときは何もしない', () => {
+    const { result } = setup(null)
+    act(() =>
+      result.current.appendRows([
+        {
+          title: '作業C',
+          description: null,
+          plannedStartDate: '2026-12-01',
+          plannedEndDate: '2026-12-10',
+          status: 'NOT_STARTED',
+          actualStartDate: null,
+          actualEndDate: null,
+        },
+      ]),
+    )
+    expect(result.current.draft).toBeNull()
+  })
 })

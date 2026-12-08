@@ -2079,7 +2079,23 @@
       "discardConfirm": "保存していない変更を破棄しますか？",
       "rowLimitReached": "行数が上限（{{max}}行）に達しています",
       "columnLimitReached": "列数が上限（{{max}}列）に達しています",
-      "requestRevision": "AIに修正案を依頼"
+      "requestRevision": "AIに修正案を依頼",
+      "downloadTemplate": "テンプレートをダウンロード",
+      "importCsv": "CSVを取り込む"
+    },
+    "csvImport": {
+      "templateFilename": "schedule_template.csv",
+      "errorsTitle": "取り込めませんでした",
+      "errors": {
+        "empty": "データの行がありません",
+        "rowLimitExceeded": "行数の上限（{{max}}行）を超えるため取り込めません",
+        "columnCountMismatch": "列の数が正しくありません（{{expected}}列の想定、{{actual}}列）",
+        "statusInvalid": "状況の値が正しくありません（{{value}}）",
+        "dateFormatInvalid": "{{column}}の形式が正しくありません（YYYY-MM-DD）"
+      },
+      "rowErrorLabel": "{{row}}行目: {{message}}",
+      "previewTitle": "この内容を追加します（{{count}}件）",
+      "previewNote": "内容を確認し、問題なければ追加してください。追加した内容は「保存」ボタンを押すまで保存されません"
     },
     "columns": {
       "title": "作業項目",
