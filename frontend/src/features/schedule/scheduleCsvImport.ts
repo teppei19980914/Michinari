@@ -1,7 +1,7 @@
 import { t } from '../../locales/t'
 import type { ScheduleItemStatus } from '../../api/schedule'
+import { DEFAULT_COLUMN_KEYS } from './scheduleColumnLayout'
 import { parseCsvRows } from './scheduleCsvParsing'
-import { SCHEDULE_CSV_COLUMN_KEYS } from './scheduleCsvTemplate'
 import {
   hasScheduleFieldErrors,
   validateScheduleItemFields,
@@ -54,12 +54,12 @@ function parseRow(
   cells: string[],
   today: string,
 ): { row: ScheduleCsvRowInput | null; messages: string[] } {
-  if (cells.length !== SCHEDULE_CSV_COLUMN_KEYS.length) {
+  if (cells.length !== DEFAULT_COLUMN_KEYS.length) {
     return {
       row: null,
       messages: [
         t('schedule.csvImport.errors.columnCountMismatch', {
-          expected: SCHEDULE_CSV_COLUMN_KEYS.length,
+          expected: DEFAULT_COLUMN_KEYS.length,
           actual: cells.length,
         }),
       ],

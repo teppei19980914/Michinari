@@ -101,6 +101,14 @@ describe('parseScheduleCsv', () => {
     expect(result.rowErrors[0].rowNumber).toBe(3)
   })
 
+  it('予定開始日・終了日が空欄の行は意味検証で必須チェックがないため取り込み対象になる', () => {
+    const result = parseScheduleCsv(csv(`作業A,,,,${NOT_STARTED},,`), TODAY, 0, 100)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.rows[0].plannedStartDate).toBe('')
+    expect(result.rows[0].plannedEndDate).toBe('')
+  })
+
   it('ダブルクオートで囲んだ作業内容のカンマを1つのフィールドとして取り込む', () => {
     const result = parseScheduleCsv(
       csv(`作業A,"補足,詳細",2026-12-01,2026-12-10,${NOT_STARTED},,`),

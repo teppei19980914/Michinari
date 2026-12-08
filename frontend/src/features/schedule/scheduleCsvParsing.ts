@@ -1,11 +1,14 @@
+import { stripBom } from '../../utils/csv'
+
 /**
- * CSV一括登録（開発Todo_スケジュール・ガントチャート_v1.1）の最小限のCSV行分割。
- * サーバー経由なしでブラウザ内だけで解析するため、ダブルクオートによるカンマ・改行の
- * エスケープ（RFC4180）のみに対応した自前実装とする（単語帳の一括登録と同様、サーバー側
- * 解析に頼らない方針のため新規の外部依存を追加しない。CODING_RULES.md①DRYの原則）。
+ * CSV一括登録（開発Todo_スケジュール・ガントチャート_v1.1）の最小限のCSV行分割。新規
+ * バックエンドAPIを追加しない設計（設計確定事項）のため、ブラウザ内だけで解析する必要が
+ * あり、ダブルクオートによるカンマ・改行のエスケープ（RFC4180）のみに対応した自前実装と
+ * する（単語帳の一括登録はサーバー側のPythonの`csv`モジュールに解析を委ねており方針が
+ * 異なる。外部ライブラリは追加せず、既定7列のみという範囲の狭さに見合う最小実装とする）。
  */
 export function parseCsvRows(text: string): string[][] {
-  const withoutBom = text.startsWith('﻿') ? text.slice(1) : text
+  const withoutBom = stripBom(text)
   const rows: string[][] = []
   let row: string[] = []
   let field = ''
