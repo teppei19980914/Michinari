@@ -45,17 +45,15 @@ export const CUSTOM_COLUMN_WIDTH_REM = 8
 //: 行操作列（上へ・下へ・下に挿入・削除）の幅。常に左端固定、固定列数には数えない。
 export const ROW_ACTIONS_WIDTH_REM = 4.5
 
+//: ガントパネル（表とは別パネル、D-02改訂）の作業項目名ラベル列の幅。表側の作業項目列
+//: （`DEFAULT_COLUMN_WIDTH_REM.title`）と揃え、見た目の一貫性を保つ。
+export const GANTT_LABEL_WIDTH_REM = DEFAULT_COLUMN_WIDTH_REM.title
+
 /** 既定7列＋追加列N列の幅の配列（rem、左から並び順どおり）を返す。 */
 export function buildColumnWidthsRem(customColumnCount: number): number[] {
   const defaults = DEFAULT_COLUMN_KEYS.map((key) => DEFAULT_COLUMN_WIDTH_REM[key])
   const customs = Array.from({ length: Math.max(0, customColumnCount) }, () => CUSTOM_COLUMN_WIDTH_REM)
   return [...defaults, ...customs]
-}
-
-/** 行操作列＋既定7列＋追加列N列の合計幅（rem）。ガント領域の左端位置・利用可能幅の算出に使う。 */
-export function totalFixedAreaWidthRem(customColumnCount: number, showRowActions: boolean): number {
-  const columnsWidth = buildColumnWidthsRem(customColumnCount).reduce((sum, width) => sum + width, 0)
-  return columnsWidth + (showRowActions ? ROW_ACTIONS_WIDTH_REM : 0)
 }
 
 /**

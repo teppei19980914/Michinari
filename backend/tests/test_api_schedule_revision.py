@@ -18,6 +18,17 @@ from tests.ai_chat_fakes import FakeAi
 
 _TODAY_ISO = "2026-11-25"
 
+# 固定の日付リテラルは、実際のカレンダー日付がそこへ追いついた時点で「過去日」に化けて
+# 失敗する（過去の同種の不具合〈PR #148〉と同じ原因。D-41で再発を確認し、同じ対策＝
+# 実行時の`dt.date.today()`基準の動的な日付へ統一する）。
+_ITEM_START = dt.date.today() + dt.timedelta(days=365)
+_ITEM_END = _ITEM_START + dt.timedelta(days=9)
+_ITEM_START_ISO = _ITEM_START.isoformat()
+_ITEM_END_ISO = _ITEM_END.isoformat()
+_PROPOSED_START_ISO = (_ITEM_START + dt.timedelta(days=4)).isoformat()
+_PROPOSED_END_ISO = (_ITEM_START + dt.timedelta(days=14)).isoformat()
+_STALE_END_ISO = (_ITEM_START + dt.timedelta(days=19)).isoformat()
+
 
 @pytest.fixture(autouse=True)
 def _no_rate_limit_sleep(monkeypatch):
@@ -53,8 +64,8 @@ def _change_block(item_id: int, start: str, end: str, reason: str = "遅れて�
 
 def test_generate_endpoint_returns_a_proposal_for_manual_trigger(client, monkeypatch):
     goal = _create_goal(client)
-    item = _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
 
     response = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
@@ -66,7 +77,7 @@ def test_generate_endpoint_returns_a_proposal_for_manual_trigger(client, monkeyp
     assert body["proposal"] is not None
     assert body["proposal"]["status"] == "PENDING"
     assert body["proposal"]["items"][0]["is_stale"] is False
-    assert body["proposal"]["items"][0]["proposed_planned_start_date"] == "2026-12-05"
+    assert body["proposal"]["items"][0]["proposed_planned_start_date"] == _PROPOSED_START_ISO
 
 
 def test_generate_endpoint_requires_record_date_for_auto_trigger(client):
@@ -120,8 +131,8 @@ def test_generate_endpoint_rejects_closed_goal(seeded_session, client):
 
 def test_decide_endpoint_rejects_closed_goal(seeded_session, client, monkeypatch):
     goal = _create_goal(client)
-    item = _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},
@@ -145,8 +156,8 @@ def test_decide_endpoint_rejects_closed_goal(seeded_session, client, monkeypatch
 
 def test_decide_endpoint_approves_a_change_and_bumps_the_revision(client, monkeypatch):
     goal = _create_goal(client)
-    item = _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},
@@ -167,15 +178,15 @@ def test_decide_endpoint_approves_a_change_and_bumps_the_revision(client, monkey
     assert body["proposal"]["status"] == "RESOLVED"
 
     schedule = client.get(f"/api/v1/goals/{goal['id']}/schedule").json()
-    assert schedule["items"][0]["planned_start_date"] == "2026-12-05"
-    assert schedule["items"][0]["planned_end_date"] == "2026-12-15"
+    assert schedule["items"][0]["planned_start_date"] == _PROPOSED_START_ISO
+    assert schedule["items"][0]["planned_end_date"] == _PROPOSED_END_ISO
     assert schedule["revision"] == 2  # 保存(1)→承認(2)
 
 
 def test_decide_endpoint_marks_a_stale_row_without_applying_it(client, monkeypatch):
     goal = _create_goal(client)
-    item = _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},
@@ -192,8 +203,8 @@ def test_decide_endpoint_marks_a_stale_row_without_applying_it(client, monkeypat
                 {
                     "id": item["id"],
                     "title": "作業項目A",
-                    "planned_start_date": "2026-12-01",
-                    "planned_end_date": "2026-12-20",
+                    "planned_start_date": _ITEM_START_ISO,
+                    "planned_end_date": _STALE_END_ISO,
                     "status": "NOT_STARTED",
                 }
             ],
@@ -278,8 +289,8 @@ def test_decide_endpoint_marks_an_invalid_override_without_applying_it(client, m
 
 def test_decide_endpoint_rejects_a_proposal_that_is_not_pending(client, monkeypatch):
     goal = _create_goal(client)
-    item = _create_item(client, goal["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},
@@ -317,8 +328,8 @@ def test_decide_endpoint_returns_not_found_when_proposal_belongs_to_another_goal
 ):
     goal_a = _create_goal(client, "目標A")
     goal_b = _create_goal(client, "目標B")
-    item = _create_item(client, goal_a["id"], start="2026-12-01", end="2026-12-10")
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-12-05", "2026-12-15"),))
+    item = _create_item(client, goal_a["id"], start=_ITEM_START_ISO, end=_ITEM_END_ISO)
+    FakeAi(monkeypatch, (_change_block(item["id"], _PROPOSED_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal_a['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},

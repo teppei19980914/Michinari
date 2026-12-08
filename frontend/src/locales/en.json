@@ -2166,6 +2166,7 @@
     "toolbar": {
       "frozenRowsLabel": "Frozen rows",
       "frozenColumnsLabel": "Frozen columns",
+      "showGantt": "Show Gantt chart",
       "goToToday": "Go to today",
       "addRow": "Add row",
       "addColumn": "Add column",

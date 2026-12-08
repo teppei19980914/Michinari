@@ -1,11 +1,9 @@
-import { useState } from 'react'
 import { apiErrorMessage } from '../../api/client'
 import { t } from '../../locales/t'
 import { useUnsavedChangesWarning } from '../record/useUnsavedChangesWarning'
 import { ScheduleConflictDialog } from './ScheduleConflictDialog'
-import { ScheduleEmptyState } from './ScheduleEmptyState'
-import { ScheduleGrid } from './ScheduleGrid'
 import { ScheduleRevisionPanel } from './ScheduleRevisionPanel'
+import { ScheduleTabGridArea } from './ScheduleTabGridArea'
 import {
   buildItemTitleById,
   buildProposedBandByItemId,
@@ -13,6 +11,7 @@ import {
 } from './scheduleRevisionBandMapping'
 import { ScheduleToolbar } from './ScheduleToolbar'
 import { useScheduleEditorState } from './useScheduleEditorState'
+import { useScheduleGanttDisplayState } from './useScheduleGanttDisplayState'
 import { useScheduleHolidays } from './useScheduleHolidays'
 import { useScheduleRevision } from './useScheduleRevision'
 import { useScheduleRevisionDecisionAids } from './useScheduleRevisionDecisionAids'
@@ -23,7 +22,7 @@ import { useScheduleTabErrorToasts } from './useScheduleTabErrorToasts'
  * （`GanttTab.tsx`と同型）。幅の拡張（D-31）は`GoalDetailPage`側で`activeTab`を見て行う。 */
 export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: boolean }) {
   const editor = useScheduleEditorState(goalId, readOnly)
-  const [goToTodaySignal, setGoToTodaySignal] = useState(0)
+  const { showGantt, goToTodaySignal, onToggleShowGantt, onGoToToday } = useScheduleGanttDisplayState()
   const revision = useScheduleRevision(goalId)
   const { datesFor, setDates, blockedReasonFor } = useScheduleRevisionDecisionAids(revision.decideOutcomes)
 
@@ -68,9 +67,11 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
         maxItems={layout.maxItems}
         maxCustomColumns={layout.maxCustomColumns}
         isRequestingRevision={revision.isRequesting}
+        showGantt={showGantt}
         onChangeFrozenRowCount={(count) => editor.updateFrozenCounts(count, editor.frozenColumnCount)}
         onChangeFrozenColumnCount={(count) => editor.updateFrozenCounts(editor.frozenRowCount, count)}
-        onGoToToday={() => setGoToTodaySignal((signal) => signal + 1)}
+        onToggleShowGantt={onToggleShowGantt}
+        onGoToToday={onGoToToday}
         onAddRow={editor.addRow}
         onAddColumn={editor.addColumn}
         onDiscard={editor.discard}
@@ -92,36 +93,34 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
         />
       )}
 
-      {draft.items.length === 0 ? (
-        <ScheduleEmptyState readOnly={readOnly} onAddRow={editor.addRow} />
-      ) : (
-        <ScheduleGrid
-          draft={draft}
-          readOnly={readOnly}
-          frozenRowCount={editor.frozenRowCount}
-          frozenColumnCount={editor.frozenColumnCount}
-          today={editor.today}
-          ganttDayWidthMinRem={layout.ganttDayWidthMinRem}
-          ganttDayWidthMaxRem={layout.ganttDayWidthMaxRem}
-          holidayIsoDates={holidayIsoDates}
-          holidayYearFrom={holidayYearFrom}
-          holidayYearTo={holidayYearTo}
-          fieldErrorsByItemKey={editor.fieldErrorsByItemKey}
-          columnErrorsByKey={editor.columnErrorsByKey}
-          columnHasAnyValue={editor.columnHasAnyValue}
-          goToTodaySignal={goToTodaySignal}
-          proposedBandByItemId={proposedBandByItemId}
-          onMoveRow={editor.moveRow}
-          onInsertRowBelow={editor.insertRowBelow}
-          onRemoveRow={editor.removeRow}
-          onFieldChange={(itemKey, field, value) => editor.updateItem(itemKey, { [field]: value })}
-          onStatusChange={editor.changeStatus}
-          onCellChange={editor.updateCell}
-          onRenameColumn={editor.renameColumn}
-          onMoveColumn={editor.moveColumn}
-          onRemoveColumn={editor.removeColumn}
-        />
-      )}
+      <ScheduleTabGridArea
+        draft={draft}
+        readOnly={readOnly}
+        showGantt={showGantt}
+        frozenRowCount={editor.frozenRowCount}
+        frozenColumnCount={editor.frozenColumnCount}
+        today={editor.today}
+        ganttDayWidthMinRem={layout.ganttDayWidthMinRem}
+        ganttDayWidthMaxRem={layout.ganttDayWidthMaxRem}
+        holidayIsoDates={holidayIsoDates}
+        holidayYearFrom={holidayYearFrom}
+        holidayYearTo={holidayYearTo}
+        goToTodaySignal={goToTodaySignal}
+        proposedBandByItemId={proposedBandByItemId}
+        fieldErrorsByItemKey={editor.fieldErrorsByItemKey}
+        columnErrorsByKey={editor.columnErrorsByKey}
+        columnHasAnyValue={editor.columnHasAnyValue}
+        onAddRow={editor.addRow}
+        onMoveRow={editor.moveRow}
+        onInsertRowBelow={editor.insertRowBelow}
+        onRemoveRow={editor.removeRow}
+        onFieldChange={(itemKey, field, value) => editor.updateItem(itemKey, { [field]: value })}
+        onStatusChange={editor.changeStatus}
+        onCellChange={editor.updateCell}
+        onRenameColumn={editor.renameColumn}
+        onMoveColumn={editor.moveColumn}
+        onRemoveColumn={editor.removeColumn}
+      />
 
       <ScheduleConflictDialog
         open={editor.conflict}

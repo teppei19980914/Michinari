@@ -1,9 +1,7 @@
 import type { RefObject } from 'react'
 import { ScheduleDataRow } from './ScheduleDataRow'
-import { ScheduleGridHeaderRow } from './ScheduleGridHeaderRow'
-import { ScheduleOverlaidRows } from './ScheduleOverlaidRows'
+import { ScheduleFixedColumnsHeader } from './ScheduleFixedColumnsHeader'
 import { buildScheduleRowProps } from './buildScheduleRowProps'
-import type { DateRangeIso, DayTypeRun } from './scheduleGanttGeometry'
 import type {
   ScheduleDraft,
   ScheduleDraftFieldKey,
@@ -16,22 +14,11 @@ type ScheduleGridBodyProps = {
   draft: ScheduleDraft
   readOnly: boolean
   frozenRowCount: number
-  range: DateRangeIso
-  dayWidthRem: number
-  ganttWidthRem: number
-  fixedAreaWidthRem: number
-  dayTypeRuns: DayTypeRun[]
-  todayLineLeftRem: number
-  holidayIsoDates: ReadonlySet<string>
-  holidayYearFrom: number | null
-  holidayYearTo: number | null
   rowActionsLeftRem: number | null
   columnLeftOffsetsRem: (number | null)[]
   fieldErrorsByItemKey: Record<string, ScheduleItemFieldErrors>
   columnErrorsByKey: Record<string, 'NAME_REQUIRED' | 'DUPLICATE_NAME'>
   columnHasAnyValue: (columnKey: string) => boolean
-  today: string
-  proposedBandByItemId: Record<number, { start: string; end: string }>
   onMoveRow: (itemKey: string, offset: number) => void
   onInsertRowBelow: (itemKey: string) => void
   onRemoveRow: (itemKey: string) => void
@@ -43,28 +30,18 @@ type ScheduleGridBodyProps = {
   onRemoveColumn: (columnKey: string) => void
 }
 
-/** `ScheduleGrid`の描画部分（算出済みの座標一式を受け取るだけ）。複雑度対策で分離。 */
+/** `ScheduleGrid`の描画部分（算出済みの座標一式を受け取るだけ）。複雑度対策で分離。
+ * ガントチャートは別パネル`ScheduleGanttPanel`に分離している（D-02改訂）。 */
 export function ScheduleGridBody({
   scrollRef,
   draft,
   readOnly,
   frozenRowCount,
-  range,
-  dayWidthRem,
-  ganttWidthRem,
-  fixedAreaWidthRem,
-  dayTypeRuns,
-  todayLineLeftRem,
-  holidayIsoDates,
-  holidayYearFrom,
-  holidayYearTo,
   rowActionsLeftRem,
   columnLeftOffsetsRem,
   fieldErrorsByItemKey,
   columnErrorsByKey,
   columnHasAnyValue,
-  today,
-  proposedBandByItemId,
   onMoveRow,
   onInsertRowBelow,
   onRemoveRow,
@@ -88,11 +65,6 @@ export function ScheduleGridBody({
       fieldErrorsByItemKey,
       rowActionsLeftRem,
       columnLeftOffsetsRem,
-      rangeStartIso: range.startIso,
-      dayWidthRem,
-      ganttWidthRem,
-      today,
-      proposedBandByItemId,
       onMoveRow,
       onInsertRowBelow,
       onRemoveRow,
@@ -104,42 +76,25 @@ export function ScheduleGridBody({
   return (
     <div ref={scrollRef} className="overflow-x-auto" data-testid="schedule-grid-scroll">
       <div className="sticky top-0 z-20 bg-surface">
-        <ScheduleGridHeaderRow
+        <ScheduleFixedColumnsHeader
           customColumns={draft.columns}
           readOnly={readOnly}
           rowActionsLeftRem={rowActionsLeftRem}
           columnLeftOffsetsRem={columnLeftOffsetsRem}
           columnErrorsByKey={columnErrorsByKey}
           columnHasAnyValue={columnHasAnyValue}
-          range={range}
-          dayWidthRem={dayWidthRem}
-          holidayIsoDates={holidayIsoDates}
-          holidayYearFrom={holidayYearFrom}
-          holidayYearTo={holidayYearTo}
           onRenameColumn={onRenameColumn}
           onMoveColumn={onMoveColumn}
           onRemoveColumn={onRemoveColumn}
         />
-        <ScheduleOverlaidRows
-          fixedAreaWidthRem={fixedAreaWidthRem}
-          dayTypeRuns={dayTypeRuns}
-          todayLineLeftRem={todayLineLeftRem}
-        >
-          {frozenItems.map((item, index) => (
-            <ScheduleDataRow key={item.key} {...rowProps(item, index)} />
-          ))}
-        </ScheduleOverlaidRows>
+        {frozenItems.map((item, index) => (
+          <ScheduleDataRow key={item.key} {...rowProps(item, index)} />
+        ))}
       </div>
 
-      <ScheduleOverlaidRows
-        fixedAreaWidthRem={fixedAreaWidthRem}
-        dayTypeRuns={dayTypeRuns}
-        todayLineLeftRem={todayLineLeftRem}
-      >
-        {scrollableItems.map((item, index) => (
-          <ScheduleDataRow key={item.key} {...rowProps(item, index + frozenRowCount)} />
-        ))}
-      </ScheduleOverlaidRows>
+      {scrollableItems.map((item, index) => (
+        <ScheduleDataRow key={item.key} {...rowProps(item, index + frozenRowCount)} />
+      ))}
     </div>
   )
 }

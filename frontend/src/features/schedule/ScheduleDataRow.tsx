@@ -1,16 +1,16 @@
 import { ScheduleCustomValueCells } from './ScheduleCustomValueCells'
 import { ScheduleDefaultCells } from './ScheduleDefaultCells'
 import { ScheduleRowActionsCell } from './ScheduleRowActionsCell'
-import { ScheduleRowGanttCell } from './ScheduleRowGanttCell'
 import { ROW_ACTIONS_WIDTH_REM, stickyStyle } from './scheduleColumnLayout'
 import type { ScheduleDraftColumn, ScheduleDraftItem } from './scheduleDraftTypes'
 import type { ScheduleItemFieldErrors } from './scheduleValidation'
 
 /**
- * 1行分（D-02の「一体型グリッド」の1行）。既定7列は`ScheduleDefaultCells`、行操作列は
- * `ScheduleRowActionsCell`、ガントは`ScheduleGanttRow`へ分離している。固定列は`position:
- * sticky`（左位置は呼び出し側の`scheduleColumnLayout.computeStickyLeftOffsetsRem`で算出
- * 済み）、行の高さは`flex`の兄弟要素として自然に揃う（D-16、別途の高さ合わせ不要）。
+ * 表（スケジュール）側の1行分（D-02改訂：ガントは別パネル`ScheduleGanttPanel`に分離）。
+ * 既定7列は`ScheduleDefaultCells`、行操作列は`ScheduleRowActionsCell`へ分離している。
+ * 固定列は`position: sticky`（左位置は呼び出し側の`scheduleColumnLayout.
+ * computeStickyLeftOffsetsRem`で算出済み）、行の高さは`flex`の兄弟要素として自然に揃う
+ * （D-16、別途の高さ合わせ不要）。
  */
 export function ScheduleDataRow({
   item,
@@ -21,11 +21,6 @@ export function ScheduleDataRow({
   fieldErrors,
   rowActionsLeftRem,
   columnLeftOffsetsRem,
-  rangeStartIso,
-  dayWidthRem,
-  ganttWidthRem,
-  today,
-  proposedBand,
   onMoveUp,
   onMoveDown,
   onInsertBelow,
@@ -42,12 +37,6 @@ export function ScheduleDataRow({
   fieldErrors: ScheduleItemFieldErrors | undefined
   rowActionsLeftRem: number | null
   columnLeftOffsetsRem: (number | null)[]
-  rangeStartIso: string
-  dayWidthRem: number
-  ganttWidthRem: number
-  today: string
-  //: 未判断の修正案（単位5・D-57）。対象の行が無ければnull。
-  proposedBand: { start: string; end: string } | null
   onMoveUp: () => void
   onMoveDown: () => void
   onInsertBelow: () => void
@@ -92,15 +81,6 @@ export function ScheduleDataRow({
         readOnly={readOnly}
         columnLeftOffsetsRem={columnLeftOffsetsRem}
         onCellChange={onCellChange}
-      />
-
-      <ScheduleRowGanttCell
-        item={item}
-        rangeStartIso={rangeStartIso}
-        dayWidthRem={dayWidthRem}
-        ganttWidthRem={ganttWidthRem}
-        today={today}
-        proposedBand={proposedBand}
       />
     </div>
   )
