@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../locales/t'
 import { ScheduleCsvToolbarButtons } from './ScheduleCsvToolbarButtons'
@@ -42,10 +42,10 @@ describe('ScheduleCsvToolbarButtons', () => {
     expect(fileInput.value).toBe('')
   })
 
-  it('ファイル選択をキャンセルした場合はonImportFileを呼ばない', async () => {
+  it('ファイル選択をキャンセルした場合はonImportFileを呼ばない', () => {
     renderButtons()
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
-    await userEvent.upload(fileInput, [])
+    fireEvent.change(fileInput, { target: { files: [] } })
     expect(onImportFile).not.toHaveBeenCalled()
   })
 })
