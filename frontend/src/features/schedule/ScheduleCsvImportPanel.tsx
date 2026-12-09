@@ -2,7 +2,7 @@ import { Button } from '../../components/Button'
 import { t } from '../../locales/t'
 import { ScheduleGrid, type ScheduleGridProps } from './ScheduleGrid'
 import type { ScheduleCsvRowError, ScheduleCsvRowInput } from './scheduleCsvImport'
-import type { ScheduleDraft, ScheduleDraftItem } from './scheduleDraftTypes'
+import { buildEmptyCells, type ScheduleDraft, type ScheduleDraftItem } from './scheduleDraftTypes'
 
 type ScheduleGridRowHandlers = Pick<
   ScheduleGridProps,
@@ -22,7 +22,7 @@ function buildPreviewDraft(draft: ScheduleDraft, pendingRows: ScheduleCsvRowInpu
     key: `csv-preview:${index}`,
     id: null,
     tempKey: `csv-preview:${index}`,
-    cells: Object.fromEntries(draft.columns.map((column) => [column.key, ''])),
+    cells: buildEmptyCells(draft.columns),
     ...row,
   }))
   return { ...draft, items: [...draft.items, ...previewItems] }

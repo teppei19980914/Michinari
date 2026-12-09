@@ -1,4 +1,4 @@
-import { columnKey, type ScheduleDraft, type ScheduleDraftItem } from './scheduleDraftTypes'
+import { buildEmptyCells, columnKey, type ScheduleDraft, type ScheduleDraftItem } from './scheduleDraftTypes'
 
 export type NewScheduleItemOverrides = Partial<
   Pick<
@@ -34,7 +34,7 @@ export function buildNewScheduleItem(
     status: 'NOT_STARTED',
     actualStartDate: null,
     actualEndDate: null,
-    cells: Object.fromEntries(columns.map((column) => [column.key, ''])),
+    cells: buildEmptyCells(columns),
     ...overrides,
   }
 }
