@@ -2,6 +2,7 @@ import { ScheduleCsvImportPanel } from './ScheduleCsvImportPanel'
 import { ScheduleToolbar, type ScheduleToolbarProps } from './ScheduleToolbar'
 import type { ScheduleGridProps } from './ScheduleGrid'
 import type { ScheduleDraft } from './scheduleDraftTypes'
+import { buildFieldChangeHandler } from './scheduleFieldChangeHandler'
 import type { useScheduleCsvImport } from './useScheduleCsvImport'
 import type { useScheduleEditorState } from './useScheduleEditorState'
 
@@ -41,7 +42,7 @@ export function ScheduleTabToolbarSection({
           onMoveRow={editor.moveRow}
           onInsertRowBelow={editor.insertRowBelow}
           onRemoveRow={editor.removeRow}
-          onFieldChange={(itemKey, field, value) => editor.updateItem(itemKey, { [field]: value })}
+          onFieldChange={buildFieldChangeHandler(editor)}
           onStatusChange={editor.changeStatus}
           onCellChange={editor.updateCell}
           onRenameColumn={editor.renameColumn}

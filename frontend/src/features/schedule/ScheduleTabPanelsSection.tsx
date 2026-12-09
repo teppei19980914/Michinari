@@ -6,6 +6,7 @@ import { ScheduleConflictDialog } from './ScheduleConflictDialog'
 import { ScheduleRevisionPanel } from './ScheduleRevisionPanel'
 import { ScheduleTabGridArea } from './ScheduleTabGridArea'
 import type { ScheduleDraft } from './scheduleDraftTypes'
+import { buildFieldChangeHandler } from './scheduleFieldChangeHandler'
 import type { buildScheduleTabLayout } from './scheduleRevisionBandMapping'
 import type { useScheduleEditorState } from './useScheduleEditorState'
 import type { EditedDates } from './useScheduleRevisionEditedDates'
@@ -85,7 +86,7 @@ export function ScheduleTabPanelsSection({
         onMoveRow={editor.moveRow}
         onInsertRowBelow={editor.insertRowBelow}
         onRemoveRow={editor.removeRow}
-        onFieldChange={(itemKey, field, value) => editor.updateItem(itemKey, { [field]: value })}
+        onFieldChange={buildFieldChangeHandler(editor)}
         onStatusChange={editor.changeStatus}
         onCellChange={editor.updateCell}
         onRenameColumn={editor.renameColumn}
