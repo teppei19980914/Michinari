@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ScheduleRead } from '../../api/schedule'
-import { buildSaveRequest, columnKey, draftContentEquals, toDraft } from './scheduleDraftTypes'
+import { buildEmptyCells, buildSaveRequest, columnKey, draftContentEquals, toDraft } from './scheduleDraftTypes'
+import type { ScheduleDraftColumn } from './scheduleDraftTypes'
 
 function sampleScheduleRead(): ScheduleRead {
   return {
@@ -38,6 +39,20 @@ describe('columnKey', () => {
 
   it('idが無ければtemp:接頭辞のキーを返す', () => {
     expect(columnKey(null, 'row-1')).toBe('temp:row-1')
+  })
+})
+
+describe('buildEmptyCells', () => {
+  it('列ごとに空文字を割り当てたcellsを返す', () => {
+    const columns: ScheduleDraftColumn[] = [
+      { key: 'memo', id: 5, tempKey: null, name: 'メモ' },
+      { key: 'note', id: 6, tempKey: null, name: '備考' },
+    ]
+    expect(buildEmptyCells(columns)).toEqual({ memo: '', note: '' })
+  })
+
+  it('列が無ければ空のcellsを返す', () => {
+    expect(buildEmptyCells([])).toEqual({})
   })
 })
 

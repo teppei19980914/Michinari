@@ -48,6 +48,12 @@ export function columnKey(id: number | null, tempKey: string | null): string {
   return id !== null ? `id:${id}` : `temp:${tempKey}`
 }
 
+/** 追加列ぶんだけ空文字のcellsを組み立てる。新規行作成（`buildNewScheduleItem`）とCSV一括
+ * 登録のプレビュー行（`ScheduleCsvImportPanel`）の両方で使う（CODING_RULES.md「①DRYの原則」）。 */
+export function buildEmptyCells(columns: ScheduleDraftColumn[]): Record<string, string> {
+  return Object.fromEntries(columns.map((column) => [column.key, '']))
+}
+
 /** サーバー応答（`GET .../schedule`）をドラフト形式へ変換する（セルはcolumn_idキーのマップにする）。 */
 export function toDraft(data: ScheduleRead): ScheduleDraft {
   const columns: ScheduleDraftColumn[] = data.columns.map((column) => ({

@@ -13,6 +13,8 @@ const onAddColumn = vi.fn()
 const onDiscard = vi.fn()
 const onSave = vi.fn()
 const onRequestRevision = vi.fn()
+const onDownloadCsvTemplate = vi.fn()
+const onImportCsvFile = vi.fn()
 
 function renderToolbar(overrides: Partial<ScheduleToolbarProps> = {}) {
   return render(
@@ -39,6 +41,8 @@ function renderToolbar(overrides: Partial<ScheduleToolbarProps> = {}) {
       onDiscard={onDiscard}
       onSave={onSave}
       onRequestRevision={onRequestRevision}
+      onDownloadCsvTemplate={onDownloadCsvTemplate}
+      onImportCsvFile={onImportCsvFile}
       {...overrides}
     />,
   )
@@ -170,5 +174,21 @@ describe('ScheduleToolbar', () => {
   it('ガント非表示のときは「今日へ」ボタンを表示しない（D-02改訂）', () => {
     renderToolbar({ showGantt: false })
     expect(screen.queryByRole('button', { name: t('schedule.toolbar.goToToday') })).toBe(null)
+  })
+
+  it('CSVテンプレートダウンロード・取り込みボタンを表示する（CSV一括登録）', () => {
+    renderToolbar()
+    expect(
+      screen.getByRole('button', { name: t('schedule.toolbar.downloadTemplate') }),
+    ).not.toBe(null)
+    expect(screen.getByRole('button', { name: t('schedule.toolbar.importCsv') })).not.toBe(null)
+  })
+
+  it('閲覧のみの目標ではCSVテンプレートダウンロード・取り込みボタンを表示しない', () => {
+    renderToolbar({ readOnly: true })
+    expect(screen.queryByRole('button', { name: t('schedule.toolbar.downloadTemplate') })).toBe(
+      null,
+    )
+    expect(screen.queryByRole('button', { name: t('schedule.toolbar.importCsv') })).toBe(null)
   })
 })

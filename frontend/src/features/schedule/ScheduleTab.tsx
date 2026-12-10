@@ -1,15 +1,14 @@
 import { apiErrorMessage } from '../../api/client'
 import { t } from '../../locales/t'
 import { useUnsavedChangesWarning } from '../record/useUnsavedChangesWarning'
-import { ScheduleConflictDialog } from './ScheduleConflictDialog'
-import { ScheduleRevisionPanel } from './ScheduleRevisionPanel'
-import { ScheduleTabGridArea } from './ScheduleTabGridArea'
+import { ScheduleTabPanelsSection } from './ScheduleTabPanelsSection'
+import { ScheduleTabToolbarSection } from './ScheduleTabToolbarSection'
 import {
   buildItemTitleById,
   buildProposedBandByItemId,
   buildScheduleTabLayout,
 } from './scheduleRevisionBandMapping'
-import { ScheduleToolbar } from './ScheduleToolbar'
+import { useScheduleCsvImport } from './useScheduleCsvImport'
 import { useScheduleEditorState } from './useScheduleEditorState'
 import { useScheduleGanttDisplayState } from './useScheduleGanttDisplayState'
 import { useScheduleHolidays } from './useScheduleHolidays'
@@ -23,6 +22,7 @@ import { useScheduleTabErrorToasts } from './useScheduleTabErrorToasts'
 export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: boolean }) {
   const editor = useScheduleEditorState(goalId, readOnly)
   const { showGantt, goToTodaySignal, onToggleShowGantt, onGoToToday } = useScheduleGanttDisplayState()
+  const csvImport = useScheduleCsvImport(editor)
   const revision = useScheduleRevision(goalId)
   const { datesFor, setDates, blockedReasonFor } = useScheduleRevisionDecisionAids(revision.decideOutcomes)
 
@@ -54,7 +54,7 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-muted">{t('schedule.intro')}</p>
-      <ScheduleToolbar
+      <ScheduleTabToolbarSection
         readOnly={readOnly}
         frozenRowCount={editor.frozenRowCount}
         frozenColumnCount={editor.frozenColumnCount}
@@ -77,55 +77,29 @@ export function ScheduleTab({ goalId, readOnly }: { goalId: number; readOnly: bo
         onDiscard={editor.discard}
         onSave={handleSaveClick}
         onRequestRevision={revision.requestRevision}
+        csvImport={csvImport}
+        editor={editor}
+        draft={draft}
+        columnHasAnyValue={editor.columnHasAnyValue}
       />
 
-      {proposal && (
-        <ScheduleRevisionPanel
-          proposal={proposal}
-          itemTitleById={itemTitleById}
-          canDecide={!editor.hasUnsavedChanges}
-          isDeciding={revision.isDeciding}
-          readOnly={readOnly}
-          datesFor={datesFor}
-          setDates={setDates}
-          onDecide={(decisions) => revision.decide(proposal.id, decisions)}
-          blockedReasonFor={blockedReasonFor}
-        />
-      )}
-
-      <ScheduleTabGridArea
+      <ScheduleTabPanelsSection
+        editor={editor}
+        revision={revision}
         draft={draft}
         readOnly={readOnly}
         showGantt={showGantt}
-        frozenRowCount={editor.frozenRowCount}
-        frozenColumnCount={editor.frozenColumnCount}
-        today={editor.today}
-        ganttDayWidthMinRem={layout.ganttDayWidthMinRem}
-        ganttDayWidthMaxRem={layout.ganttDayWidthMaxRem}
+        goToTodaySignal={goToTodaySignal}
+        layout={layout}
+        proposal={proposal}
+        itemTitleById={itemTitleById}
+        proposedBandByItemId={proposedBandByItemId}
+        datesFor={datesFor}
+        setDates={setDates}
+        blockedReasonFor={blockedReasonFor}
         holidayIsoDates={holidayIsoDates}
         holidayYearFrom={holidayYearFrom}
         holidayYearTo={holidayYearTo}
-        goToTodaySignal={goToTodaySignal}
-        proposedBandByItemId={proposedBandByItemId}
-        fieldErrorsByItemKey={editor.fieldErrorsByItemKey}
-        columnErrorsByKey={editor.columnErrorsByKey}
-        columnHasAnyValue={editor.columnHasAnyValue}
-        onAddRow={editor.addRow}
-        onMoveRow={editor.moveRow}
-        onInsertRowBelow={editor.insertRowBelow}
-        onRemoveRow={editor.removeRow}
-        onFieldChange={(itemKey, field, value) => editor.updateItem(itemKey, { [field]: value })}
-        onStatusChange={editor.changeStatus}
-        onCellChange={editor.updateCell}
-        onRenameColumn={editor.renameColumn}
-        onMoveColumn={editor.moveColumn}
-        onRemoveColumn={editor.removeColumn}
-      />
-
-      <ScheduleConflictDialog
-        open={editor.conflict}
-        onReload={editor.resolveConflictReload}
-        onKeepEditing={editor.resolveConflictKeepEditing}
       />
     </div>
   )

@@ -43,7 +43,8 @@
     "saveFailed": "Failed to save",
     "yes": "Yes",
     "no": "No",
-    "unset": "Not set"
+    "unset": "Not set",
+    "listSeparator": ", "
   },
   "welcome": {
     "appIntro": "A Windows app for studying toward a certification exam, reading, and work. Record your daily progress and AI will give you feedback and suggest your next step.",
@@ -2175,7 +2176,23 @@
       "discardConfirm": "Discard the unsaved changes?",
       "rowLimitReached": "You've reached the row limit ({{max}} rows)",
       "columnLimitReached": "You've reached the column limit ({{max}} columns)",
-      "requestRevision": "Ask AI for a revision"
+      "requestRevision": "Ask AI for a revision",
+      "downloadTemplate": "Download template",
+      "importCsv": "Import CSV"
+    },
+    "csvImport": {
+      "templateFilename": "schedule_template.csv",
+      "errorsTitle": "Couldn't import this file",
+      "errors": {
+        "empty": "The file has no data rows",
+        "rowLimitExceeded": "Importing this would exceed the row limit ({{max}} rows)",
+        "columnCountMismatch": "Wrong number of columns (expected {{expected}}, got {{actual}})",
+        "statusInvalid": "Invalid status value ({{value}})",
+        "dateFormatInvalid": "{{column}} has an invalid format (YYYY-MM-DD)"
+      },
+      "rowErrorLabel": "Row {{row}}: {{message}}",
+      "previewTitle": "This will add {{count}} item(s)",
+      "previewNote": "Review the content below. It won't be saved until you click Save after adding it."
     },
     "columns": {
       "title": "Work item",

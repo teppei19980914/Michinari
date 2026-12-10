@@ -1,8 +1,9 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { t } from '../../locales/t'
 import { Card } from '../../components/Card'
 import { Button } from '../../components/Button'
+import { CsvImportButtons } from '../../components/CsvImportButtons'
 import { useToast } from '../../components/toastContext'
 import { downloadBlob } from '../../utils/downloadBlob'
 import {
@@ -83,8 +84,10 @@ function CardTypeSelect({
   )
 }
 
-/** テンプレートのダウンロード・ファイル選択ボタン＋隠しファイル入力欄。親を100行以内に
- * 保つための分割（CODING_RULES.md「保守性（複雑度）」）。 */
+/** テンプレートのダウンロード・ファイル選択ボタン＋隠しファイル入力欄。ボタン・隠し入力欄
+ * 自体はスケジュールの一括登録と共通のため`CsvImportButtons`へ委譲する
+ * （CODING_RULES.md「①DRYの原則」）。親を100行以内に保つための分割でもある
+ * （CODING_RULES.md「保守性（複雑度）」）。 */
 function VocabBulkImportFilePicker({
   onDownloadTemplate,
   onFileSelected,
@@ -96,38 +99,15 @@ function VocabBulkImportFilePicker({
   isPreviewing: boolean
   fileName: string | null
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null)
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) {
-      return
-    }
-    onFileSelected(file)
-  }
-
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={onDownloadTemplate}>
-          {t('vocab.deckDetail.bulkImportTemplateButton')}
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={isPreviewing}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {t('vocab.deckDetail.bulkImportFileSelectButton')}
-        </Button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".csv,text/csv"
-          className="hidden"
-          onChange={handleChange}
-        />
-      </div>
+      <CsvImportButtons
+        downloadLabel={t('vocab.deckDetail.bulkImportTemplateButton')}
+        selectLabel={t('vocab.deckDetail.bulkImportFileSelectButton')}
+        onDownloadTemplate={onDownloadTemplate}
+        onFileSelected={onFileSelected}
+        selectDisabled={isPreviewing}
+      />
       {fileName && (
         <p className="text-xs text-text-faint">
           {t('vocab.deckDetail.bulkImportSelectedFile', { fileName })}
