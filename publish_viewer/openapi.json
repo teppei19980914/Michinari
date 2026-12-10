@@ -1,0 +1,1748 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Michinari Publish Server",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/account": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Create Account",
+        "operationId": "create_account_api_v1_auth_account_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Get Session",
+        "description": "単位3：有効なセッションCookieからcsrf_tokenを再取得する（ページ再読み込み対応）。\n\nCSRFトークンはログイン応答本文でのみ返す設計（Cookieには入れない）だが、ブラウザの\n記憶領域への保存も禁止（CLAUDE.md）のためCSRFトークンはJSのメモリ（React state）にのみ\n置く。ページ再読み込みでメモリが失われても、セッションCookie自体（HttpOnly）はまだ\n有効な場合に再ログインを強制せず同じcsrf_tokenを再取得できるようにする。GETのため\nCSRF検証（`require_csrf`）は不要（状態変更を行わない）。",
+        "operationId": "get_session_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/tokens": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List Tokens",
+        "operationId": "list_tokens_api_v1_auth_tokens_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApiTokenResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Tokens Api V1 Auth Tokens Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Issue Token",
+        "operationId": "issue_token_api_v1_auth_tokens_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiTokenCreateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke Token",
+        "operationId": "revoke_token_api_v1_auth_tokens__token_id__delete",
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Token Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publish/gantt/{local_goal_id}": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Put Gantt",
+        "operationId": "put_gantt_api_v1_publish_gantt__local_goal_id__put",
+        "parameters": [
+          {
+            "name": "local_goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Goal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GanttSnapshotUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Delete Gantt",
+        "operationId": "delete_gantt_api_v1_publish_gantt__local_goal_id__delete",
+        "parameters": [
+          {
+            "name": "local_goal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Goal Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publish/vocab/{local_deck_id}": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Put Vocab",
+        "operationId": "put_vocab_api_v1_publish_vocab__local_deck_id__put",
+        "parameters": [
+          {
+            "name": "local_deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Deck Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabDeckUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Delete Vocab",
+        "operationId": "delete_vocab_api_v1_publish_vocab__local_deck_id__delete",
+        "parameters": [
+          {
+            "name": "local_deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publish/quiz/{local_deck_id}": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Put Quiz",
+        "operationId": "put_quiz_api_v1_publish_quiz__local_deck_id__put",
+        "parameters": [
+          {
+            "name": "local_deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Deck Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizQuestionUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Delete Quiz",
+        "operationId": "delete_quiz_api_v1_publish_quiz__local_deck_id__delete",
+        "parameters": [
+          {
+            "name": "local_deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publish/quiz/{local_deck_id}/answers": {
+      "put": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Put Quiz Answers",
+        "description": "ローカル解答実績のWeb同期（単位4拡張）。既存の`quiz_answer_record`へ、Web上での\n回答と区別せず記録する（正誤件数の集計表示に使う、`GET /view/vocab/{deck_id}/quiz`参照）。",
+        "operationId": "put_quiz_answers_api_v1_publish_quiz__local_deck_id__answers_put",
+        "parameters": [
+          {
+            "name": "local_deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Local Deck Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalAnswerUploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalAnswerUploadResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/publish/quiz/answers": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "summary": "Get Quiz Answers",
+        "description": "Web回答履歴のローカル取込（単位5）。アカウント単位で全件返す（`publish_service.\nlist_account_answer_records`のdocstring参照、デッキ単位にできない理由）。どの行が\n未取込かはローカル側が`client_answer_uuid`で判定する。",
+        "operationId": "get_quiz_answers_api_v1_publish_quiz_answers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoteAnswerListResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/goals": {
+      "get": {
+        "tags": [
+          "view"
+        ],
+        "summary": "List Goals",
+        "operationId": "list_goals_api_v1_view_goals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GanttSnapshotListItem"
+                  },
+                  "type": "array",
+                  "title": "Response List Goals Api V1 View Goals Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/gantt/{snapshot_id}": {
+      "get": {
+        "tags": [
+          "view"
+        ],
+        "summary": "Get Gantt",
+        "operationId": "get_gantt_api_v1_view_gantt__snapshot_id__get",
+        "parameters": [
+          {
+            "name": "snapshot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Snapshot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GanttSnapshotDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/vocab-decks": {
+      "get": {
+        "tags": [
+          "view"
+        ],
+        "summary": "List Vocab Decks",
+        "operationId": "list_vocab_decks_api_v1_view_vocab_decks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VocabDeckListItem"
+                  },
+                  "type": "array",
+                  "title": "Response List Vocab Decks Api V1 View Vocab Decks Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/vocab/{deck_id}": {
+      "get": {
+        "tags": [
+          "view"
+        ],
+        "summary": "Get Vocab",
+        "operationId": "get_vocab_api_v1_view_vocab__deck_id__get",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabDeckDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/vocab/{deck_id}/quiz": {
+      "get": {
+        "tags": [
+          "view"
+        ],
+        "summary": "List Quiz Questions",
+        "operationId": "list_quiz_questions_api_v1_view_vocab__deck_id__quiz_get",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuizQuestionPreview"
+                  },
+                  "title": "Response List Quiz Questions Api V1 View Vocab  Deck Id  Quiz Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/view/quiz/{question_id}/answer": {
+      "post": {
+        "tags": [
+          "quiz-answer"
+        ],
+        "summary": "Answer",
+        "operationId": "answer_api_v1_view_quiz__question_id__answer_post",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAnswerResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/today": {
+      "get": {
+        "tags": [
+          "today"
+        ],
+        "summary": "Get Today",
+        "operationId": "get_today_api_v1_today_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountCreateRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "AccountCreateRequest"
+      },
+      "AccountResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "created_at"
+        ],
+        "title": "AccountResponse"
+      },
+      "ApiTokenCreateResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "token",
+          "created_at"
+        ],
+        "title": "ApiTokenCreateResponse"
+      },
+      "ApiTokenResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "revoked_at",
+          "last_used_at"
+        ],
+        "title": "ApiTokenResponse"
+      },
+      "GanttCellIn": {
+        "properties": {
+          "local_item_id": {
+            "type": "integer",
+            "title": "Local Item Id"
+          },
+          "local_column_id": {
+            "type": "integer",
+            "title": "Local Column Id"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_item_id",
+          "local_column_id",
+          "value"
+        ],
+        "title": "GanttCellIn"
+      },
+      "GanttColumnIn": {
+        "properties": {
+          "local_column_id": {
+            "type": "integer",
+            "title": "Local Column Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Name"
+          },
+          "column_type": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Column Type"
+          },
+          "display_order": {
+            "type": "integer",
+            "title": "Display Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_column_id",
+          "name",
+          "column_type",
+          "display_order"
+        ],
+        "title": "GanttColumnIn"
+      },
+      "GanttItemIn": {
+        "properties": {
+          "local_item_id": {
+            "type": "integer",
+            "title": "Local Item Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "planned_start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Planned Start Date"
+          },
+          "planned_end_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Planned End Date"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Status"
+          },
+          "actual_start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Start Date"
+          },
+          "actual_end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual End Date"
+          },
+          "display_order": {
+            "type": "integer",
+            "title": "Display Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_item_id",
+          "title",
+          "planned_start_date",
+          "planned_end_date",
+          "status",
+          "display_order"
+        ],
+        "title": "GanttItemIn"
+      },
+      "GanttSnapshotDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "local_goal_id": {
+            "type": "integer",
+            "title": "Local Goal Id"
+          },
+          "goal_name": {
+            "type": "string",
+            "title": "Goal Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GanttItemIn"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/GanttColumnIn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/GanttCellIn"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "holidays": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Holidays"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "local_goal_id",
+          "goal_name",
+          "items",
+          "columns",
+          "cells",
+          "holidays",
+          "updated_at"
+        ],
+        "title": "GanttSnapshotDetail"
+      },
+      "GanttSnapshotListItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "local_goal_id": {
+            "type": "integer",
+            "title": "Local Goal Id"
+          },
+          "goal_name": {
+            "type": "string",
+            "title": "Goal Name"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "local_goal_id",
+          "goal_name",
+          "updated_at"
+        ],
+        "title": "GanttSnapshotListItem"
+      },
+      "GanttSnapshotUploadRequest": {
+        "properties": {
+          "goal_name": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Goal Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GanttItemIn"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/GanttColumnIn"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/GanttCellIn"
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "holidays": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Holidays"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal_name",
+          "items",
+          "columns",
+          "cells"
+        ],
+        "title": "GanttSnapshotUploadRequest"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LocalAnswerIn": {
+        "properties": {
+          "local_question_id": {
+            "type": "integer",
+            "title": "Local Question Id"
+          },
+          "chosen_index": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Chosen Index"
+          },
+          "is_correct": {
+            "type": "boolean",
+            "title": "Is Correct"
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Answered At"
+          },
+          "client_answer_uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Answer Uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_question_id",
+          "chosen_index",
+          "is_correct",
+          "answered_at",
+          "client_answer_uuid"
+        ],
+        "title": "LocalAnswerIn",
+        "description": "ローカル解答実績のWeb同期（単位4拡張）の1件分。`chosen_index`はローカル側が\n正誤から再構成した値（`backend/app/services/publish_answer_sync_service.py`\n`_reconstruct_chosen_index`参照、ローカルは実際に選んだ選択肢を保存していないため）。"
+      },
+      "LocalAnswerUploadRequest": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LocalAnswerIn"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "LocalAnswerUploadRequest"
+      },
+      "LocalAnswerUploadResult": {
+        "properties": {
+          "accepted_count": {
+            "type": "integer",
+            "title": "Accepted Count"
+          },
+          "skipped_count": {
+            "type": "integer",
+            "title": "Skipped Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accepted_count",
+          "skipped_count"
+        ],
+        "title": "LocalAnswerUploadResult"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "LoginResponse": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountResponse"
+          },
+          "csrf_token": {
+            "type": "string",
+            "title": "Csrf Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "csrf_token"
+        ],
+        "title": "LoginResponse"
+      },
+      "QuizAnswerRequest": {
+        "properties": {
+          "chosen_index": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Chosen Index"
+          },
+          "client_answer_uuid": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Client Answer Uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chosen_index",
+          "client_answer_uuid"
+        ],
+        "title": "QuizAnswerRequest"
+      },
+      "QuizAnswerResult": {
+        "properties": {
+          "is_correct": {
+            "type": "boolean",
+            "title": "Is Correct"
+          },
+          "correct_choice_index": {
+            "type": "integer",
+            "title": "Correct Choice Index"
+          },
+          "explanation": {
+            "type": "string",
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_correct",
+          "correct_choice_index",
+          "explanation"
+        ],
+        "title": "QuizAnswerResult"
+      },
+      "QuizQuestionIn": {
+        "properties": {
+          "local_question_id": {
+            "type": "integer",
+            "title": "Local Question Id"
+          },
+          "local_card_id": {
+            "type": "integer",
+            "title": "Local Card Id"
+          },
+          "question_text": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Question Text"
+          },
+          "choice_1": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Choice 1"
+          },
+          "choice_2": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Choice 2"
+          },
+          "choice_3": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Choice 3"
+          },
+          "choice_4": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Choice 4"
+          },
+          "correct_choice_index": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Correct Choice Index"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Explanation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_question_id",
+          "local_card_id",
+          "question_text",
+          "choice_1",
+          "choice_2",
+          "choice_3",
+          "choice_4",
+          "correct_choice_index",
+          "explanation"
+        ],
+        "title": "QuizQuestionIn"
+      },
+      "QuizQuestionPreview": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "question_text": {
+            "type": "string",
+            "title": "Question Text"
+          },
+          "choice_1": {
+            "type": "string",
+            "title": "Choice 1"
+          },
+          "choice_2": {
+            "type": "string",
+            "title": "Choice 2"
+          },
+          "choice_3": {
+            "type": "string",
+            "title": "Choice 3"
+          },
+          "choice_4": {
+            "type": "string",
+            "title": "Choice 4"
+          },
+          "answered_count": {
+            "type": "integer",
+            "title": "Answered Count",
+            "default": 0
+          },
+          "correct_count": {
+            "type": "integer",
+            "title": "Correct Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question_text",
+          "choice_1",
+          "choice_2",
+          "choice_3",
+          "choice_4"
+        ],
+        "title": "QuizQuestionPreview",
+        "description": "D-07：回答前のレスポンス。正解番号・解説を含めない。\n\n`answered_count`・`correct_count`はローカル解答実績のWeb同期（単位4拡張）で追加。\n正解番号ではなく件数の集計のみのため、D-07には抵触しない。"
+      },
+      "QuizQuestionUploadRequest": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuizQuestionIn"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "questions"
+        ],
+        "title": "QuizQuestionUploadRequest"
+      },
+      "RemoteAnswerListResult": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/RemoteAnswerOut"
+            },
+            "type": "array",
+            "title": "Entries"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entries"
+        ],
+        "title": "RemoteAnswerListResult"
+      },
+      "RemoteAnswerOut": {
+        "properties": {
+          "local_question_id": {
+            "type": "integer",
+            "title": "Local Question Id"
+          },
+          "is_correct": {
+            "type": "boolean",
+            "title": "Is Correct"
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Answered At"
+          },
+          "client_answer_uuid": {
+            "type": "string",
+            "title": "Client Answer Uuid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_question_id",
+          "is_correct",
+          "answered_at",
+          "client_answer_uuid"
+        ],
+        "title": "RemoteAnswerOut",
+        "description": "Web回答履歴のローカル取込（単位5）の1件分。`question_id`が差し替えでSET NULLされても\n`local_question_id`は残るため、照合キーにはこちらを使う\n（`app/models/quiz_answer_record.py`参照）。"
+      },
+      "TodayResponse": {
+        "properties": {
+          "logical_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Logical Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "logical_date"
+        ],
+        "title": "TodayResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VocabCardIn": {
+        "properties": {
+          "local_card_id": {
+            "type": "integer",
+            "title": "Local Card Id"
+          },
+          "card_type": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Card Type"
+          },
+          "term": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Term"
+          },
+          "meaning": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Meaning"
+          },
+          "aliases": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aliases"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "situation_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation Text"
+          },
+          "question_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Text"
+          },
+          "display_order": {
+            "type": "integer",
+            "title": "Display Order"
+          }
+        },
+        "type": "object",
+        "required": [
+          "local_card_id",
+          "card_type",
+          "term",
+          "meaning",
+          "display_order"
+        ],
+        "title": "VocabCardIn"
+      },
+      "VocabDeckDetail": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "local_deck_id": {
+            "type": "integer",
+            "title": "Local Deck Id"
+          },
+          "deck_name": {
+            "type": "string",
+            "title": "Deck Name"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/VocabCardIn"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "local_deck_id",
+          "deck_name",
+          "cards",
+          "updated_at"
+        ],
+        "title": "VocabDeckDetail"
+      },
+      "VocabDeckListItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "local_deck_id": {
+            "type": "integer",
+            "title": "Local Deck Id"
+          },
+          "deck_name": {
+            "type": "string",
+            "title": "Deck Name"
+          },
+          "card_count": {
+            "type": "integer",
+            "title": "Card Count"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "local_deck_id",
+          "deck_name",
+          "card_count",
+          "updated_at"
+        ],
+        "title": "VocabDeckListItem"
+      },
+      "VocabDeckUploadRequest": {
+        "properties": {
+          "deck_name": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Deck Name"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/VocabCardIn"
+            },
+            "type": "array",
+            "title": "Cards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deck_name",
+          "cards"
+        ],
+        "title": "VocabDeckUploadRequest"
+      }
+    }
+  }
+}
