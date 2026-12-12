@@ -39,7 +39,8 @@ if %CHECKOUT_WAIT% GEQ 20 goto checkout_clear
 echo.
 echo [git-automation] A session start branch switch seems to be in progress.
 echo Waiting briefly (%CHECKOUT_WAIT%/20)...
-timeout /t 1 /nobreak >nul
+rem "ping" instead of "timeout /nobreak": see build.bat.
+ping -n 2 127.0.0.1 >nul
 goto checkout_wait
 
 :checkout_clear
