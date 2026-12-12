@@ -11,10 +11,14 @@ const completeGoal = vi.hoisted(() => vi.fn())
 const abandonGoal = vi.hoisted(() => vi.fn())
 vi.mock('../../api/goals', () => ({ completeGoal, abandonGoal }))
 
+const hasPublishedTargetsForGoal = vi.hoisted(() => vi.fn())
+vi.mock('../../api/publish', () => ({ hasPublishedTargetsForGoal }))
+
 beforeEach(() => {
   vi.clearAllMocks()
   completeGoal.mockResolvedValue({})
   abandonGoal.mockResolvedValue({})
+  hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: false })
 })
 
 afterEach(() => {
@@ -84,5 +88,23 @@ describe('GoalEndModal', () => {
 
     expect(await screen.findByText(t('errors.EXAM_RESULTS_INCOMPLETE'))).toBeTruthy()
     expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('shows the publish cascade warning when the goal has published targets', async () => {
+    hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: true })
+    renderWithProviders(
+      <GoalEndModal goalId={3} category="EXAM" kind="complete" open onClose={() => {}} onDone={() => {}} />,
+    )
+
+    expect(await screen.findByText(t('goals.publishCascadeWarning'))).toBeTruthy()
+  })
+
+  it('does not show the publish cascade warning when nothing is published', async () => {
+    renderWithProviders(
+      <GoalEndModal goalId={3} category="EXAM" kind="abandon" open onClose={() => {}} onDone={() => {}} />,
+    )
+
+    await waitFor(() => expect(hasPublishedTargetsForGoal).toHaveBeenCalledWith(3))
+    expect(screen.queryByText(t('goals.publishCascadeWarning'))).toBeNull()
   })
 })

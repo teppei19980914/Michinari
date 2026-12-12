@@ -6,33 +6,19 @@ import { makePublishTarget } from '../../test/fixtures'
 import { PublishConfirmList } from './PublishConfirmList'
 
 describe('PublishConfirmList', () => {
-  it('lists every selected target by label', () => {
+  it('lists every selected target by its fixed type label, and shows the goal name in the title', () => {
     renderWithProviders(
       <PublishConfirmList
+        goalName="資格A"
         selected={[
-          makePublishTarget({ target_type: 'GANTT', local_id: 1, label: '資格A' }),
-          makePublishTarget({ target_type: 'VOCAB', local_id: 2, label: '英単語' }),
+          makePublishTarget({ target_type: 'GANTT', local_id: 1 }),
+          makePublishTarget({ target_type: 'VOCAB', local_id: 2 }),
         ]}
       />,
     )
 
-    expect(screen.getByText('資格A')).toBeTruthy()
-    expect(screen.getByText('英単語')).toBeTruthy()
-  })
-
-  it('shows the work-goal notice when a selected target is a work goal', () => {
-    renderWithProviders(
-      <PublishConfirmList selected={[makePublishTarget({ is_work_goal: true })]} />,
-    )
-
-    expect(screen.getByText(t('publish.targets.confirmWorkGoalNotice'))).toBeTruthy()
-  })
-
-  it('does not show the work-goal notice when nothing selected is a work goal', () => {
-    renderWithProviders(
-      <PublishConfirmList selected={[makePublishTarget({ is_work_goal: false })]} />,
-    )
-
-    expect(screen.queryByText(t('publish.targets.confirmWorkGoalNotice'))).toBeNull()
+    expect(screen.getByText(t('publish.targets.confirmTitle', { goalName: '資格A' }))).toBeTruthy()
+    expect(screen.getByText(t('publish.targets.ganttLabel'))).toBeTruthy()
+    expect(screen.getByText(t('publish.targets.vocabLabel'))).toBeTruthy()
   })
 })

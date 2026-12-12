@@ -54,6 +54,11 @@ vi.mock('../api/goals', () => ({
 
 vi.mock('../api/records', () => ({ getToday: vi.fn(() => Promise.resolve(null)) }))
 
+// 一時停止・完了・中断の確認モーダルが公開停止の警告判定に使うため用意する
+// （27行目のコメントと同じ理由）。
+const hasPublishedTargetsForGoal = vi.hoisted(() => vi.fn())
+vi.mock('../api/publish', () => ({ hasPublishedTargetsForGoal }))
+
 // スケジュールタブ（単位3）が子として取り込むため用意する（27行目のコメントと同じ理由）。
 const getSchedule = vi.hoisted(() =>
   vi.fn(() =>
@@ -113,6 +118,7 @@ beforeEach(() => {
   activateGoal.mockResolvedValue(undefined)
   pauseGoal.mockResolvedValue(undefined)
   resumeGoal.mockResolvedValue({ warnings: [] })
+  hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: false })
 })
 
 afterEach(() => {
@@ -320,11 +326,13 @@ describe('GoalDetailPage の状態遷移', () => {
     await waitFor(() => expect(activateGoal).toHaveBeenCalledWith(GOAL_ID))
   })
 
-  it('offers pausing, completing and abandoning an active goal', async () => {
+  it('offers pausing, completing and abandoning an active goal, pausing after confirmation', async () => {
     const user = userEvent.setup()
     renderWithProviders(<GoalDetailPage />)
 
     await user.click(await screen.findByRole('button', { name: t('goals.detail.action.pause') }))
+    expect(pauseGoal).not.toHaveBeenCalled()
+    await user.click(await screen.findByRole('button', { name: t('goals.pause.confirmButton') }))
 
     await waitFor(() => expect(pauseGoal).toHaveBeenCalledWith(GOAL_ID))
     expect(
@@ -333,6 +341,16 @@ describe('GoalDetailPage の状態遷移', () => {
     expect(
       screen.getByRole('button', { name: t('goals.detail.action.abandon.EXAM') }),
     ).toBeDefined()
+  })
+
+  it('shows the publish cascade warning before pausing a goal with published targets', async () => {
+    const user = userEvent.setup()
+    hasPublishedTargetsForGoal.mockResolvedValue({ has_published_targets: true })
+    renderWithProviders(<GoalDetailPage />)
+
+    await user.click(await screen.findByRole('button', { name: t('goals.detail.action.pause') }))
+
+    expect(await screen.findByText(t('goals.publishCascadeWarning'))).toBeTruthy()
   })
 
   it('offers only the operations the server allows, so a paused goal cannot be completed', async () => {

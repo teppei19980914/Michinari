@@ -334,7 +334,6 @@ export function makePublishTarget(overrides: Partial<PublishTargetRead> = {}): P
     local_id: GOAL_ID,
     goal_id: GOAL_ID,
     label: '目標A',
-    is_work_goal: false,
     is_published: false,
     is_stale: false,
     last_published_at: null,

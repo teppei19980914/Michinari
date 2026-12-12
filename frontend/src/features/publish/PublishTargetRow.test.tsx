@@ -25,10 +25,10 @@ describe('PublishTargetRow', () => {
     expect(onToggle).toHaveBeenCalledWith(true)
   })
 
-  it('shows the work-goal warning only for work goals', () => {
+  it('shows a fixed label per target type instead of the raw goal/deck name', () => {
     renderWithProviders(
       <PublishTargetRow
-        target={makePublishTarget({ is_work_goal: true })}
+        target={makePublishTarget({ target_type: 'VOCAB', label: '英単語' })}
         checked={false}
         onToggle={() => {}}
         onStop={() => {}}
@@ -36,7 +36,8 @@ describe('PublishTargetRow', () => {
       />,
     )
 
-    expect(screen.getByText(t('publish.targets.workGoalWarning'))).toBeTruthy()
+    expect(screen.getByText(t('publish.targets.vocabLabel'))).toBeTruthy()
+    expect(screen.queryByText('英単語')).toBeNull()
   })
 
   it('shows a stop button only when currently published, and calls onStop', async () => {

@@ -77,3 +77,16 @@ class PublishNotConnectedError(DomainError):
 
     def __init__(self, message: str = "Not connected to a publish server account") -> None:
         super().__init__(message)
+
+
+class PublishTargetNotEligibleError(DomainError):
+    """公開機能はEXAM（資格試験）のACTIVE（進行中）目標に限定する（D-04改訂）。
+
+    候補一覧（`publish_local_service.list_publish_targets`）はこの条件で既に絞り込んで
+    いるが、`POST /publish/targets/publish`を直接呼ばれた場合にも同じ制約を適用するための
+    境界検証（CLAUDE.mdコミット前チェック「セキュリティチェック」）。
+    """
+
+    def __init__(self, goal_id: int) -> None:
+        self.goal_id = goal_id
+        super().__init__(f"Goal(id={goal_id}) is not eligible for publishing")

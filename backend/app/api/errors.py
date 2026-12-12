@@ -51,6 +51,7 @@ from app.services.publish_exceptions import (
     PublishNotConnectedError,
     PublishServerError,
     PublishServerUnreachableError,
+    PublishTargetNotEligibleError,
     PublishTokenInvalidError,
     PublishTooManyItemsError,
     PublishUsernameAlreadyExistsError,
@@ -137,6 +138,7 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     PublishTooManyItemsError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_VALIDATION_ERROR"),
     PublishServerError: (status.HTTP_502_BAD_GATEWAY, "PUBLISH_SERVER_ERROR"),
     PublishNotConnectedError: (status.HTTP_409_CONFLICT, "PUBLISH_NOT_CONNECTED"),
+    PublishTargetNotEligibleError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_TARGET_NOT_ELIGIBLE"),
 }
 _FALLBACK = (status.HTTP_500_INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
 

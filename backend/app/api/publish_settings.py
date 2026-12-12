@@ -29,7 +29,6 @@ def _serialize_target(view: publish_local_service.PublishTargetView) -> PublishT
         local_id=view.local_id,
         goal_id=view.goal_id,
         label=view.label,
-        is_work_goal=view.is_work_goal,
         is_published=view.is_published,
         is_stale=view.is_stale,
         last_published_at=view.last_published_at,

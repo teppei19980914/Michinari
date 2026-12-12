@@ -443,3 +443,5 @@ class PublishUnpublishReason(enum.StrEnum):
     GOAL_COMPLETED = "GOAL_COMPLETED"
     #: 目標が中断した（CLOSED_WITHOUT_RESULT）。
     GOAL_ABANDONED = "GOAL_ABANDONED"
+    #: 目標が一時停止した（PAUSED）。
+    GOAL_PAUSED = "GOAL_PAUSED"

@@ -22,9 +22,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import PUBLISH_HTTP_TIMEOUT_SECONDS, PUBLISH_SERVER_URL
-from app.constants.enums import GoalCategory, PublishTargetType, PublishUnpublishReason
+from app.constants.enums import GoalCategory, GoalStatus, PublishTargetType, PublishUnpublishReason
 from app.models.base import utcnow
-from app.models.goal import Goal
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.services import (
     goal_service,
@@ -40,7 +39,7 @@ from app.services import (
 )
 from app.services.exceptions import NotFoundError
 from app.services.publish_answer_import_service import ImportResult
-from app.services.publish_exceptions import PublishNotConnectedError
+from app.services.publish_exceptions import PublishNotConnectedError, PublishTargetNotEligibleError
 
 _logger = logging.getLogger(__name__)
 
@@ -59,7 +58,6 @@ class PublishTargetView:
     local_id: int
     goal_id: int
     label: str
-    is_work_goal: bool
     is_published: bool
     is_stale: bool
     last_published_at: datetime | None
@@ -113,6 +111,13 @@ def build_target_snapshot(session: Session, target_type: PublishTargetType, loca
     }
 
 
+def _ensure_target_eligible(session: Session, goal_id: int) -> None:
+    """公開機能はEXAM（資格試験）のACTIVE（進行中）目標に限定する（D-04改訂）。"""
+    goal = goal_service.get_goal(session, goal_id)
+    if goal.category != GoalCategory.EXAM or goal.status != GoalStatus.ACTIVE:
+        raise PublishTargetNotEligibleError(goal_id)
+
+
 def _get_target_row(
     session: Session, target_type: PublishTargetType, local_id: int
 ) -> PublishTarget | None:
@@ -134,22 +139,29 @@ def _find_enabled_targets_by_goal(session: Session, goal_id: int) -> list[Publis
 
 
 def list_publish_targets(session: Session) -> list[PublishTargetView]:
-    """公開対象の候補を全件返す（GANTTは全目標、VOCABは全単語帳デッキ）。
+    """公開対象の候補を全件返す（GANTT・VOCABとも、進行中の資格試験目標のみ）。
+
+    公開機能はEXAM（資格試験）目標に限定し、仕事目標・読書目標は候補にすら含めない
+    （D-04改訂。仕事目標の社外秘情報を誤って公開対象にしないための絞り込みであり、
+    D-27改訂で一時停止も自動公開停止の対象に加えたこととあわせ、ACTIVE以外の目標の
+    公開対象が候補一覧に残り続けることもない）。
 
     「未反映の変更あり」は保存禁止（CLAUDE.md）のため都度算出する：今組み立てた
     スナップショットと、最後に実際送信した内容（`publish_target.
     last_published_snapshot_json`）を文字列比較するだけで判定する。
     """
     views: list[PublishTargetView] = []
-    goals = goal_service.list_goals(session)
+    goals = [
+        goal
+        for goal in goal_service.list_goals(session)
+        if goal.category == GoalCategory.EXAM and goal.status == GoalStatus.ACTIVE
+    ]
     for goal in goals:
-        views.append(
-            _build_view(session, PublishTargetType.GANTT, goal.id, goal.id, goal.name, goal)
-        )
+        views.append(_build_view(session, PublishTargetType.GANTT, goal.id, goal.id, goal.name))
     for goal in goals:
         for deck in vocab_service.list_decks_for_goal(session, goal.id):
             views.append(
-                _build_view(session, PublishTargetType.VOCAB, deck.id, goal.id, deck.name, goal)
+                _build_view(session, PublishTargetType.VOCAB, deck.id, goal.id, deck.name)
             )
     return views
 
@@ -160,7 +172,6 @@ def _build_view(
     local_id: int,
     goal_id: int,
     label: str,
-    goal: Goal,
 ) -> PublishTargetView:
     row = _get_target_row(session, target_type, local_id)
     current_json = publish_snapshot_builder.canonical_json(
@@ -173,9 +184,6 @@ def _build_view(
         local_id=local_id,
         goal_id=goal_id,
         label=label,
-        is_work_goal=(
-            target_type == PublishTargetType.GANTT and goal.category == GoalCategory.WORK
-        ),
         is_published=is_published,
         is_stale=is_stale,
         last_published_at=row.last_published_at if row else None,
@@ -296,16 +304,21 @@ def publish_targets(
     """選択された対象を公開する（複数選択可）。いずれかの失敗で以降を中断する
     （利用者の明示操作のため、成否をそのまま伝える。既にアップロード済みの対象は
     upsertのためやり直しても害はない）。
+
+    公開機能はEXAM（資格試験）のACTIVE（進行中）目標に限定する（D-04改訂）。候補一覧
+    （`list_publish_targets`）はこの条件で既に絞り込んでいるが、このAPIを直接呼ばれた
+    場合にも同じ制約を適用する（境界での検証）。
     """
     connection = _require_connection(session)
     timeout_seconds = _resolve_timeout_seconds(session)
     for target_type, local_id in selections:
-        payload = build_target_snapshot(session, target_type, local_id)
-        _upload_target(connection, target_type, local_id, payload, timeout_seconds)
         if target_type == PublishTargetType.GANTT:
             goal_id = local_id
         else:
             goal_id = vocab_service.get_deck(session, local_id).goal_id
+        _ensure_target_eligible(session, goal_id)
+        payload = build_target_snapshot(session, target_type, local_id)
+        _upload_target(connection, target_type, local_id, payload, timeout_seconds)
         row = _get_target_row(session, target_type, local_id)
         if row is None:
             row = PublishTarget(target_type=target_type, local_id=local_id, goal_id=goal_id)

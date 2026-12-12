@@ -562,6 +562,12 @@
       "publishWarning": "この目標はWeb公開中のデータがあります。削除すると公開中のデータも完全に削除され、復元できません。",
       "confirmButton": "削除する"
     },
+    "publishCascadeWarning": "この操作により公開を停止し、Web上のデータも完全に削除されます。削除後に目標を再開・再公開すれば、再度公開できます。",
+    "pause": {
+      "title": "一時停止しますか",
+      "body": "この目標を一時停止します。ここまでの記録は残ります。再開するまで読み取り専用になります。",
+      "confirmButton": "一時停止する"
+    },
     "end": {
       "complete": {
         "confirmButton": "完了にする",
@@ -984,13 +990,17 @@
     "targets": {
       "title": "公開対象",
       "emptyList": "公開できる対象がありません",
-      "workGoalWarning": "仕事目標です。社外に見せてよい内容か確認してください",
       "statusNotPublished": "未公開",
       "statusPublished": "公開中",
+      "goalStatusPartiallyPublished": "一部公開中",
       "statusStale": "未反映の変更あり",
       "statusSyncError": "直前の同期に失敗しました",
       "lastPublishedAtLabel": "最終公開日時：{{datetime}}",
-      "selectPrompt": "公開する対象を選んでください",
+      "selectGoalPrompt": "公開設定を行う目標を選んでください",
+      "ganttLabel": "スケジュール（ガントチャート）",
+      "vocabLabel": "単語帳",
+      "detailTitle": "{{goalName}} の公開設定",
+      "detailBackButton": "目標一覧へ戻る",
       "nextButton": "次へ（確認）",
       "backButton": "選択に戻る",
       "publishButton": "公開する",
@@ -1002,9 +1012,8 @@
       "stopSucceeded": "公開を停止しました",
       "syncSucceeded": "同期しました",
       "importAnswersSucceeded": "{{importedCount}}件取り込みました（スキップ{{skippedCount}}件）",
-      "confirmTitle": "公開内容の確認",
-      "confirmDescription": "以下の内容をWeb上に公開します。これまでに公開していた同じ対象は上書きされます。",
-      "confirmWorkGoalNotice": "仕事目標が含まれています。社外に見せてよい内容か、公開前に必ず確認してください。"
+      "confirmTitle": "{{goalName}} の公開内容の確認",
+      "confirmDescription": "以下の内容をWeb上に公開します。これまでに公開していた同じ対象は上書きされます。"
     },
     "history": {
       "title": "公開停止の履行履歴",
@@ -1013,7 +1022,8 @@
       "reason": {
         "MANUAL_UNPUBLISH": "手動で公開停止",
         "GOAL_COMPLETED": "目標の完了に伴い公開停止",
-        "GOAL_ABANDONED": "目標の中断に伴い公開停止"
+        "GOAL_ABANDONED": "目標の中断に伴い公開停止",
+        "GOAL_PAUSED": "目標の一時停止に伴い公開停止"
       }
     }
   },
@@ -1904,6 +1914,7 @@
     "PUBLISH_VALIDATION_ERROR": "公開サーバに拒否されました。内容量が上限を超えていないか確認してください",
     "PUBLISH_SERVER_ERROR": "公開サーバでエラーが発生しました。少し待ってからもう一度お試しください",
     "PUBLISH_NOT_CONNECTED": "公開サーバに接続されていません。公開設定画面からアカウントに接続してください",
+    "PUBLISH_TARGET_NOT_ELIGIBLE": "この目標は現在Web公開の対象外です（進行中の資格試験目標のみ公開できます）",
     "default": "エラーが発生しました。しばらく待ってから、もう一度お試しください",
     "reasons": {
       "MATERIAL_HAS_LOGS": "この教材には実績が記録されているため削除できません。先に実績を削除するか、教材を編集してご利用ください",

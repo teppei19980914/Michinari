@@ -152,7 +152,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pause Goal */
+        /**
+         * Pause Goal
+         * @description 進行中→一時停止（仕様書7.1）。
+         *
+         *     Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27改訂）。
+         */
         post: operations["pause_goal_api_v1_goals__goal_id__pause_post"];
         delete?: never;
         options?: never;
@@ -4963,8 +4968,6 @@ export interface components {
             goal_id: number;
             /** Label */
             label: string;
-            /** Is Work Goal */
-            is_work_goal: boolean;
             /** Is Published */
             is_published: boolean;
             /** Is Stale */
@@ -5005,7 +5008,7 @@ export interface components {
          *     （目標の削除・アーカイブと「公開済みデータ」の連動、D-27の利用者確認結果）。
          * @enum {string}
          */
-        PublishUnpublishReason: "MANUAL_UNPUBLISH" | "GOAL_COMPLETED" | "GOAL_ABANDONED";
+        PublishUnpublishReason: "MANUAL_UNPUBLISH" | "GOAL_COMPLETED" | "GOAL_ABANDONED" | "GOAL_PAUSED";
         /**
          * QualityAnalyticsRead
          * @description GET /analytics/quality（仕様書6.8「品質推移」タブ、ANL-01〜03）。

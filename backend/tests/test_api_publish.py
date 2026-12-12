@@ -8,9 +8,10 @@ import datetime as dt
 
 import pytest
 
-from app.constants.enums import GoalCategory, GoalStatus
-from app.models.book import Book
+from app.constants.enums import ExamDateType, ExamResultType, GoalCategory, GoalStatus
+from app.models.goal import ExamSubject
 from app.models.publish import PublishTarget, PublishUnpublishHistory
+from app.models.record import ExamResult
 from app.services import publish_client_service, publish_token_storage
 from tests.publish_local_helpers import (
     make_goal,
@@ -292,12 +293,19 @@ def test_import_answers_endpoint_returns_counts(
 
 
 def test_deleting_goal_unpublishes_without_history(seeded_session, client, connected, fake_client):
-    goal = make_goal(seeded_session, name="資格A", status=GoalStatus.PAUSED)
+    """D-04改訂で公開機能はEXAM×ACTIVE限定になったため、PAUSED到達時点（一時停止も
+    D-27改訂で自動公開停止の対象）で本来はenabled=Falseになる。本テストはdelete_goal側の
+    連動削除コードが、万一有効な公開対象が残っていた場合にも機能することを確認する
+    防御的なテストのため、通常の遷移（一時停止API）を経ずに直接PAUSED状態へ書き換える。
+    """
+    goal = make_goal(seeded_session, name="資格A")
     make_schedule(seeded_session, goal)
     client.post(
         "/api/v1/publish/targets/publish",
         json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
     )
+    goal.status = GoalStatus.PAUSED
+    seeded_session.flush()
 
     response = client.delete(f"/api/v1/goals/{goal.id}")
 
@@ -308,16 +316,21 @@ def test_deleting_goal_unpublishes_without_history(seeded_session, client, conne
 
 
 def test_completing_goal_unpublishes_with_history(seeded_session, client, connected, fake_client):
-    goal = make_goal(seeded_session, name="資格A", category=GoalCategory.READING)
+    """D-04改訂で公開機能はEXAM目標限定になったため、完了させるEXAM目標として
+    全科目の合否登録（complete_goalの前提）を満たしてから検証する。"""
+    goal = make_goal(seeded_session, name="資格A")
     make_schedule(seeded_session, goal)
+    subject = ExamSubject(
+        goal_id=goal.id,
+        name="科目1",
+        exam_date_type=ExamDateType.FIXED,
+        exam_date_fixed=dt.date(2026, 3, 1),
+        display_order=1,
+    )
+    seeded_session.add(subject)
+    seeded_session.flush()
     seeded_session.add(
-        Book(
-            goal_id=goal.id,
-            title="技術書",
-            total_pages=200,
-            start_date=dt.date(2026, 1, 1),
-            due_date=dt.date(2026, 2, 1),
-        )
+        ExamResult(subject_id=subject.id, taken_date=dt.date(2026, 3, 1), result=ExamResultType.PASS)
     )
     seeded_session.flush()
     client.post(
@@ -347,6 +360,53 @@ def test_abandoning_goal_unpublishes_with_history(seeded_session, client, connec
     assert response.status_code == 200
     history = seeded_session.query(PublishUnpublishHistory).one()
     assert history.reason == "GOAL_ABANDONED"
+
+
+def test_pausing_goal_unpublishes_with_history(seeded_session, client, connected, fake_client):
+    """D-27改訂：一時停止も完了・中断と同様に自動公開停止の対象（目標一覧をACTIVE限定に
+    絞り込んでも、一時停止した目標の公開対象が候補一覧から消えたまま公開され続けることが
+    無いようにするため）。"""
+    goal = make_goal(seeded_session, name="資格A")
+    make_schedule(seeded_session, goal)
+    client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    response = client.post(f"/api/v1/goals/{goal.id}/pause")
+
+    assert response.status_code == 200
+    row = seeded_session.query(PublishTarget).one()
+    assert row.enabled is False
+    history = seeded_session.query(PublishUnpublishHistory).one()
+    assert history.reason == "GOAL_PAUSED"
+
+
+def test_publishing_non_exam_goal_is_rejected(seeded_session, client, connected, fake_client):
+    """D-04改訂：公開機能はEXAM目標限定。候補一覧に出ない対象をAPIへ直接送っても拒否する。"""
+    goal = make_goal(seeded_session, name="読書A", category=GoalCategory.READING)
+    make_schedule(seeded_session, goal)
+
+    response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "PUBLISH_TARGET_NOT_ELIGIBLE"
+
+
+def test_publishing_non_active_exam_goal_is_rejected(seeded_session, client, connected, fake_client):
+    goal = make_goal(seeded_session, name="資格A", status=GoalStatus.PAUSED)
+    make_schedule(seeded_session, goal)
+
+    response = client.post(
+        "/api/v1/publish/targets/publish",
+        json={"selections": [{"target_type": "GANTT", "local_id": goal.id}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "PUBLISH_TARGET_NOT_ELIGIBLE"
 
 
 def test_has_published_targets_for_goal_endpoint(seeded_session, client, connected, fake_client):

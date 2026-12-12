@@ -6,6 +6,7 @@ import pytest
 
 from app.constants.enums import (
     GoalCategory,
+    GoalStatus,
     PublishTargetType,
     PublishUnpublishReason,
 )
@@ -18,7 +19,11 @@ from app.services import (
     settings_service,
 )
 from app.services.exceptions import NotFoundError, ValidationError
-from app.services.publish_exceptions import PublishNotConnectedError, PublishServerUnreachableError
+from app.services.publish_exceptions import (
+    PublishNotConnectedError,
+    PublishServerUnreachableError,
+    PublishTargetNotEligibleError,
+)
 from tests.publish_local_helpers import (
     make_goal,
     make_quiz_question,
@@ -91,11 +96,30 @@ def test_list_publish_targets_marks_not_published_by_default(seeded_session):
     assert gantt_views[0].is_stale is False
 
 
-def test_list_publish_targets_flags_work_goal(seeded_session):
-    make_goal(seeded_session, name="業務A", category=GoalCategory.WORK)
+def test_list_publish_targets_excludes_work_goal(seeded_session):
+    """D-04改訂：仕事目標は候補にすら含めない（公開機能はEXAM限定）。"""
+    make_goal(seeded_session, name="業務A", category=GoalCategory.WORK, status=GoalStatus.ACTIVE)
     views = publish_local_service.list_publish_targets(seeded_session)
-    work_view = next(v for v in views if v.target_type == PublishTargetType.GANTT)
-    assert work_view.is_work_goal is True
+    assert views == []
+
+
+def test_list_publish_targets_excludes_reading_goal(seeded_session):
+    make_goal(seeded_session, name="読書A", category=GoalCategory.READING, status=GoalStatus.ACTIVE)
+    views = publish_local_service.list_publish_targets(seeded_session)
+    assert views == []
+
+
+def test_list_publish_targets_excludes_non_active_exam_goal(seeded_session):
+    """D-27改訂：一時停止・完了・中断・下書きのEXAM目標は候補に含めない（ACTIVE限定）。"""
+    for status in (
+        GoalStatus.DRAFT,
+        GoalStatus.PAUSED,
+        GoalStatus.CLOSED_WITH_RESULT,
+        GoalStatus.CLOSED_WITHOUT_RESULT,
+    ):
+        make_goal(seeded_session, name=f"目標_{status}", status=status)
+    views = publish_local_service.list_publish_targets(seeded_session)
+    assert views == []
 
 
 def test_list_publish_targets_includes_vocab_decks(seeded_session):
@@ -129,6 +153,24 @@ def test_publish_targets_uploads_gantt_and_marks_published(seeded_session, conne
     assert view.is_published is True
     assert view.is_stale is False
     assert view.last_published_at is not None
+
+
+def test_publish_targets_rejects_non_exam_goal(seeded_session, connected, fake_client):
+    goal = make_goal(seeded_session, category=GoalCategory.WORK)
+    make_schedule(seeded_session, goal)
+
+    with pytest.raises(PublishTargetNotEligibleError):
+        publish_local_service.publish_targets(seeded_session, [(PublishTargetType.GANTT, goal.id)])
+    assert fake_client.calls == []
+
+
+def test_publish_targets_rejects_non_active_exam_goal(seeded_session, connected, fake_client):
+    goal = make_goal(seeded_session, status=GoalStatus.PAUSED)
+    make_schedule(seeded_session, goal)
+
+    with pytest.raises(PublishTargetNotEligibleError):
+        publish_local_service.publish_targets(seeded_session, [(PublishTargetType.GANTT, goal.id)])
+    assert fake_client.calls == []
 
 
 def test_publish_targets_vocab_uploads_vocab_then_quiz(seeded_session, connected, fake_client):

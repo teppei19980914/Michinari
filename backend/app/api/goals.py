@@ -229,8 +229,16 @@ def activate_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalRead:
 
 @router.post("/goals/{goal_id}/pause", response_model=GoalRead)
 def pause_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalRead:
+    """進行中→一時停止（仕様書7.1）。
+
+    Web公開中のデータがあれば連動して公開停止する（開発Todo_Web公開_v1.0 D-27改訂）。
+    """
     goal = goal_service.get_goal(session, goal_id)
     goal_service_lifecycle.pause_goal(session, goal)
+    session.commit()
+    publish_local_service.unpublish_goal_targets_best_effort(
+        session, goal_id, PublishUnpublishReason.GOAL_PAUSED
+    )
     session.commit()
     return serialize_goal(goal)
 

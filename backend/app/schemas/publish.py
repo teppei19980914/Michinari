@@ -35,7 +35,6 @@ class PublishTargetRead(BaseModel):
     local_id: int
     goal_id: int
     label: str
-    is_work_goal: bool
     is_published: bool
     is_stale: bool
     last_published_at: datetime | None
