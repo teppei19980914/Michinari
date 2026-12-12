@@ -330,7 +330,9 @@ def test_completing_goal_unpublishes_with_history(seeded_session, client, connec
     seeded_session.add(subject)
     seeded_session.flush()
     seeded_session.add(
-        ExamResult(subject_id=subject.id, taken_date=dt.date(2026, 3, 1), result=ExamResultType.PASS)
+        ExamResult(
+            subject_id=subject.id, taken_date=dt.date(2026, 3, 1), result=ExamResultType.PASS
+        )
     )
     seeded_session.flush()
     client.post(
@@ -396,7 +398,9 @@ def test_publishing_non_exam_goal_is_rejected(seeded_session, client, connected,
     assert response.json()["error"]["code"] == "PUBLISH_TARGET_NOT_ELIGIBLE"
 
 
-def test_publishing_non_active_exam_goal_is_rejected(seeded_session, client, connected, fake_client):
+def test_publishing_non_active_exam_goal_is_rejected(
+    seeded_session, client, connected, fake_client
+):
     goal = make_goal(seeded_session, name="資格A", status=GoalStatus.PAUSED)
     make_schedule(seeded_session, goal)
 

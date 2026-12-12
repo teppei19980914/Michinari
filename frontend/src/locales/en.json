@@ -617,7 +617,7 @@
     "pause": {
       "title": "Pause this goal?",
       "body": "This pauses the goal. Your records so far are kept. It becomes read-only until you resume it.",
-      "confirmButton": "Pause"
+      "confirmButton": "Yes, pause it"
     },
     "end": {
       "complete": {

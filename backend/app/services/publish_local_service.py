@@ -160,9 +160,7 @@ def list_publish_targets(session: Session) -> list[PublishTargetView]:
         views.append(_build_view(session, PublishTargetType.GANTT, goal.id, goal.id, goal.name))
     for goal in goals:
         for deck in vocab_service.list_decks_for_goal(session, goal.id):
-            views.append(
-                _build_view(session, PublishTargetType.VOCAB, deck.id, goal.id, deck.name)
-            )
+            views.append(_build_view(session, PublishTargetType.VOCAB, deck.id, goal.id, deck.name))
     return views
 
 

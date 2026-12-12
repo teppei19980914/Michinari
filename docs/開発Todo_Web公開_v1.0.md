@@ -15,6 +15,7 @@
 | v1.10 | 2026-12-06 | 単位8のソースコード実装を反映（PR #164で`main`へマージ済み）：`GET /healthz`新設、DB接続プール設定の外部化（`PUBLISH_DB_POOL_*`）、プーリング/直接接続の2環境変数化と`resolve_migration_database_url()`の切り出し（Alembicが使用）、起動維持ワークフロー（`.github/workflows/publish-server-keepalive.yml`）新規作成、`docs/INFRASTRUCTURE.md` v2.1改訂。実装後のdry-reviewer／secret-reviewer／test-coverage-reviewerレビューで発見した指摘を反映：(1) **CRITICAL**（secret-reviewer）：本リポジトリはPublicのため、未作成のバックアップワークフローの設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し平文`pg_dump`のartifact保存を回避する方針へ見直し（D-37、6章・11章手順8）。(2) DRY（dry-reviewer）：プール設定のモジュール定数直書きを`Settings`フィールドへ外部化し、Alembicの接続先解決ロジックを`resolve_migration_database_url()`として切り出し重複を解消。(3) テストカバレッジ（test-coverage-reviewer）：上記2点に対する直接テストを追加（このDRY修正分のみで`test_config.py`に3件追加。初回実装分の2件と合わせた`test_config.py`全体の新規数は後述の単位8節の内訳〈計5件〉参照）。11章の利用者作業手順書に、GitHub Actions Secrets登録（バックアップ用）の手順が欠落していたため手順8として追加し、以降を再採番（旧8〜11→新9〜12）。publish_server既存182件＋新規11件＝193件すべて合格、カバレッジ100%。`.github/workflows/publish-server-backup.yml`は自動化ツールの権限判定により本セッションでは作成できず、利用者対応待ち |
 | v1.11 | 2026-12-06 | バックアップ設計の最終補強（secret-reviewer再レビューMEDIUM2件反映、PR #167）に続き、単位8の全変更に対し`dry-reviewer`・`test-coverage-reviewer`の最終レビューを実施。(1) DRY（dry-reviewer・MEDIUM）：`/health`・`/healthz`のパス文字列が`app/api/health.py`（ルート定義）と`app/middleware/security_headers.py`（CSP判定）の2箇所に直書きされ、片方だけ変更した場合の追従漏れリスクがあったため、`app/constants/paths.py`に`HEALTH_PATH`・`HEALTHZ_PATH`を追加し両方から参照する形に統一。(2) テストカバレッジ（test-coverage-reviewer・HIGH）：`app/database.py`のプール設定を`Settings`から動的に読む変更（単位8実装時）に`tests/test_database.py`が追従しておらず、`max_overflow`の配線が未検証、かつ既存テストの既定値が「設定を無視して元のハードコード値に戻す誤修正」でも通り続けてしまう穴があったため、`max_overflow`の直接assertと、環境変数で既定値と異なる値を与えて動的反映を確認する新規テストを追加。publish_server既存182件＋新規12件＝194件すべて合格、カバレッジ100%。ソースコードの実質的な変更はパス定数化のみ（挙動変更なし） |
 | v1.12 | 2026-12-07 | 前回セッションで自動化ツールの権限判定（Sensitive Information Leakage／Undermining Oversight）により作成できなかった`.github/workflows/publish-server-backup.yml`を、利用者の明示的な指示を受けて新しいセッションで作成。内容はこれまでドキュメントへ提示していたGPG対称暗号化付きの設計のまま（`docker run -e`での接続文字列渡し・`--no-password`オプション・Docker/PostgreSQL公式ドキュメントの引用コメントも含む）。`docs/INFRASTRUCTURE.md` 6章・`docs/開発Todo_Web公開_v1.0.md`（本節・11章手順8）・`docs/OPERATIONS/07_デプロイ/7.7`の「未作成」状態表記をすべて「作成済み」へ更新。これにより単位8のソースコード・ワークフロー実装はすべて完了し、残る作業は利用者によるGitHub Secrets登録・デプロイ・動作確認（11章手順1〜13）のみとなった |
+| v1.14 | 2026-12-11 | D-04・D-27の追加改訂を実装。利用者から「PMP試験目標でガントチャートだけ公開されていない」との報告を受けて調査した結果、原因は不具合ではなくUIの不備（GANTT/VOCABが同じ目標名の行として並列表示され判別できない）と判明。これを機に利用者と設計を協議し、(1) D-04改訂：公開機能を**EXAM×ACTIVE限定**に変更（仕事目標・読書目標・非ACTIVEのEXAM目標は候補一覧にすら含めない。境界検証として`PUBLISH_TARGET_NOT_ELIGIBLE`をバックエンドにも新設）、(2) D-27改訂：自動公開停止のトリガーに**一時停止**を追加（ACTIVE限定〈D-04改訂〉と整合させるため）。公開停止は「個別のチェックを外した状態で公開する」操作では発生しないため、個別の「公開停止」ボタンは維持。一時停止・完了・中断いずれも、対象目標にWeb公開中のデータがある場合は確認ダイアログに公開停止＋Web上のデータの物理削除を警告する文言を重ねて表示する（新規共通ロケール`goals.publishCascadeWarning`、一時停止には新規`PauseConfirmModal`を追加）。フロントエンドは目標一覧→目標ごとの詳細設定（ガント・単語帳が既定で両方選択済み）→確認→公開の2階層UIへ再設計（`PublishTargetsSection`・`usePublishTargets`／`usePublishTargetMutations`・`PublishGoalRow`・`publishTargetKey.ts`の`groupTargetsByGoal`等）。本セッション中に発生したインシデント（作業ブランチ`dev/2026-11-11`が`origin/main`から213コミット遅れていたまま放置されていた）を受け、「作業着手前に`origin/main`の最新性を確認し、確認できなければ開発しない」旨をCLAUDE.md・OPERATIONS.mdへ標準ルールとして追記した上で、最新の`main`から本ブランチ（`dev/2026-12-11`）を作り直して本改訂を実装した。影響範囲（`is_work_goal`フィールド除去に伴うフロントエンド型・テストの追従、OpenAPI型再生成、ロケールキー整理）を確認し、backend・frontend双方の既存テストが全件合格することを確認済み（新規テスト追加分を含む）。詳細は6.21（SC-23）参照 |
 | v1.13 | 2026-12-07 | 11章手順9（動作確認）の実施中、利用者がログイン情報の登録でWeb接続に失敗する不具合が発生。`michinari.log`の調査により、`backend/app/services/publish_url_validation.py`のSSRF対策（`validate_server_url`）が原因と判明（D-40）。修正をPR #170で`main`へマージ済み。マージ後のコミット前チェックで、本修正とは無関係な既存バグ2件（`test_api_schedule_revision.py`6件・`test_publish_client_service.py`の`ruff F811`重複定義2件、D-41）を発見し、backend全体の`ruff check .`→`pytest`を合格させるため両方修正（固定日付リテラルを動的日付へ統一／重複テストの削除）。11章手順9の実施者（利用者）は本修正後に再度動作確認を行う |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
@@ -61,7 +62,7 @@
 | D-01 | 公開対象はローカルの選択済みデータの**スナップショット（コピー）**のみ。日次報告・目標相談・`ai_log`・PAT・振り返り（テーマ）由来の問題は送らない | 利用者決定事項 |
 | D-02 | Web側からNewtonXを一切呼ばない。問題はローカルで生成済みのものだけを公開。PATはPCの外に出さない | 利用者決定事項 |
 | D-03 | 公開する問題は`quiz_question.vocab_card_id`が入っている行のみ。`theme_id`由来は対象外 | `app/models/quiz.py:28-31`のCHECK制約`ck_quiz_question_single_source`で両カラムは排他的（`(theme_id IS NOT NULL) <> (vocab_card_id IS NOT NULL)`）であることを確認済み。`vocab_card_id IS NOT NULL`で一意に絞り込める |
-| D-04 | ガントは目標単位で公開対象を選ぶ。仕事目標は既定で対象外、選ぶと注意文を表示 | 利用者決定事項 |
+| D-04 | ~~ガントは目標単位で公開対象を選ぶ。仕事目標は既定で対象外、選ぶと注意文を表示~~ → **2026-12-11利用者確認済み（単位9）：公開機能を資格試験（EXAM）かつ進行中（ACTIVE）の目標に限定する。仕事目標・読書目標・非ACTIVEのEXAM目標は選択肢にすら出さない（候補一覧から完全除外）。社外に見せる想定の無い業務情報を誤って選べる状態そのものがリスクであるとの利用者判断による** | 利用者決定事項。改訂の経緯は単位9節参照 |
 | D-05 | 祝日の土日色分け算出は「同じロジックを二重実装しない」を最優先。曜日（土日）判定と色分け合成（`computeDayTypeRuns`）はフロント側で、公開ビューアも同じ関数を再利用する（`packages/schedule-gantt-shared/`、単位3実装）。**祝日の個別日付は、当初「公開ビューアがローカルと同じ`GET /holidays`相当を叩く」としていたが、publish_serverには祝日データの取得元が無いため実現できないと単位3着手時に判明し、公開時にスナップショットへ同梱する方式へ変更した**（`published_gantt_snapshot.holidays_json`、2026-11-29利用者確認済み） | バックエンド・フロントエンド両エージェントの調査で一致（曜日判定部分）。祝日データの持たせ方は単位3着手時に変更 |
 | D-06 | Webは閲覧・回答専用。**Web画面上でガントチャート・単語帳の内容を編集する機能は作らない**（双方向同期なしの意味は編集UIを作らないことであり、解答実績のデータ連携を禁じるものではない。2026-11-29利用者確認済み、単位4拡張着手時に誤解を解消） | 利用者決定事項 |
 | D-07 | 正誤判定はpublish_serverで実施。回答前のレスポンスに正解番号・解説を含めない | 利用者決定事項。単位2のテストで情報漏洩チェックを必須化 |
@@ -84,7 +85,7 @@
 | D-24 | publish_server側のエラーコード体系は、既存`app/api/errors.py`の`_STATUS_AND_CODE`パターン（ドメイン例外→HTTPステータス・コードへの一元変換）と同じ設計思想で、**別実装として**新設する（publish_serverは別ディレクトリ配置のため既存モジュールを直接importしない） | CODING_RULES.md「サービス層でのHTTP例外送出禁止」の方針をpublish_serverにも適用 |
 | D-25 | 公開ビューアの画面文言は既存`frontend/src/locales/ja.json`の命名パターン（`<機能>.<画面>.<項目>`）に従い新規キー（`publish.*`等）を追加。`en.json`にも同時追加 | 既存命名規則（`CODING_RULES.md`「命名規則」表）の横展開 |
 | D-26 | publish_server用APIにも`openapi-typescript`による型自動生成を適用する | 既存の`generate:api-types`スクリプト（`frontend/package.json:13-14`）と同じ仕組みをpublish_server用に新設 |
-| D-27 | ~~目標の削除・アーカイブが公開済みデータに連動するかは要確認（既定は非連動＝利用者が明示的に「公開停止」する）~~ → **2026-11-29利用者確認済み：削除（物理削除）・完了（CLOSED_WITH_RESULT）・中断（CLOSED_WITHOUT_RESULT）の3つは連動して公開停止する。アーカイブ（論理削除）は連動しない。** 削除は履歴を残さない（ローカルの元データ自体が消え復元できないため、削除確認ダイアログで明示的に警告する）。完了・中断・手動停止の3経路は軽量な履行ログ（`publish_unpublish_history`）を残す（スナップショット本体は保存せず、再公開時は現在のローカルデータから作り直す） | 7章「未確定事項」参照。具体的な実装は単位4節参照 |
+| D-27 | ~~目標の削除・アーカイブが公開済みデータに連動するかは要確認（既定は非連動＝利用者が明示的に「公開停止」する）~~ → **2026-11-29利用者確認済み：削除（物理削除）・完了（CLOSED_WITH_RESULT）・中断（CLOSED_WITHOUT_RESULT）の3つは連動して公開停止する。アーカイブ（論理削除）は連動しない。** 削除は履歴を残さない（ローカルの元データ自体が消え復元できないため、削除確認ダイアログで明示的に警告する）。完了・中断・手動停止の3経路は軽量な履行ログ（`publish_unpublish_history`）を残す（スナップショット本体は保存せず、再公開時は現在のローカルデータから作り直す）。→ **2026-12-11利用者確認済み（単位9、D-04改訂に伴う追加）：一時停止（PAUSED）も連動して公開停止する（履行ログを残す。理由はGOAL_PAUSED）。PAUSEDはACTIVEではない状態であり、公開対象はEXAM×ACTIVE限定〈D-04改訂〉のため整合させる必要がある。削除・完了・中断・一時停止のいずれも、対象目標にWeb公開中のデータがある場合は確認ダイアログに「公開を停止し、Web上のデータも完全に削除される。再開・再公開すれば再度公開できる」旨の警告を重ねて表示する** | 7章「未確定事項」参照。具体的な実装は単位4・単位9節参照 |
 | D-28 | 単語帳デッキ単体の削除（目標自体は削除しない、`DELETE /vocab-decks/{deck_id}`）でも、そのデッキに紐づくVOCAB公開対象を連動して公開停止する | `publish_target.local_id`（deck_id）にはFK制約を付けていない（GANTT/VOCABで参照先テーブルが異なるため）ため、目標の物理削除時のON DELETE CASCADEには乗らない。単位4実装レビュー時に発覚した設計漏れ（孤立した`publish_target`行が残り続ける不具合）への対応として追加した |
 | D-29 | ローカルの解答実績（単語帳由来の問題のみ、D-03と同じ対象）をpublish_serverへアップロードし、Web側の表示（正誤件数）に反映する機能を追加する（「同期」ボタン） | 2026-11-29利用者確認済み。D-08・10章7節の前提変更に伴う追加。`quiz_answer_record.local_question_id`・`published_quiz_question.local_question_id`は元から単位5のローカル取込用に用意されていたキーで、対称的にローカル→Web方向でも同じキーで実現できた（作り直し不要）。ローカルの`QuizAnswerLog`は選択した選択肢（`chosen_index`）を保存していないため、アップロード時に正解/不正解から再構成する（正解時は`correct_choice_index`、不正解時は`(correct_choice_index + 1) % 4`。Web側は正誤件数の集計表示にしか使わないため実害がない簡略化） |
 | D-30 | 公開ビューアは**既定でpublish_server自身が同一オリジンで配信する**（単位3時点の「別オリジンの静的サイトとして分離デプロイする」構成〈D-14〉は、独自ドメインを持つ利用者向けの代替構成として維持する） | 2026-12-02実際のデプロイ作業で判明・利用者確認済み。D-14の別オリジン構成は、publish_serverのセッションCookieが`SameSite=Strict`（D-18）であるため、両者が同一の登録可能ドメイン（eTLD+1）の別サブドメインである必要があった。しかし無料ホスティング（Render等）の既定ドメイン（`*.onrender.com`等）はPublic Suffix Listに登録されており、同じ親ドメイン配下でも別サイト扱いになるため、**独自ドメインを持たない利用者はログイン後の閲覧・回答が一切できなかった**（ログイン自体は成功するが、後続のCookie送信がSameSite=Strictによりブロックされ401になる）。利用者から「ドメイン取得はしない・コストは極力かけない・セキュリティは最優先」という条件が示されたため、同一オリジン配信（追加コスト・ドメイン不要）を既定の構成として単位7で追加した |
@@ -962,6 +963,29 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 **完了条件（未達成）**：上記実装・テスト・ドキュメント更新完了、デプロイ後に起動維持アクセス中もNeonのコンピュートが自動停止すること（アイドル時にIdleになること）を確認、数日後にNeonのCU時間使用量とRenderの無料インスタンス残時間を確認
 
 **デグレ確認項目**：既存`/health`・既存の全API・既存テストに影響がないこと。同一オリジン配信（D-30）・既存のセキュリティ実装（Argon2id・CSRF・CSP・ボディサイズ上限・ログイン試行制限）が後退しないこと
+
+---
+
+### 単位9：公開対象の絞り込みと自動公開停止の拡大（D-04・D-27改訂）
+
+**状況（2026-12-11 実装完了）**：利用者から「PMP試験目標（資格試験目標）でスケジュールと単語帳を設定し公開したが、単語帳は公開されたがスケジュールが公開されていない」との報告を受けて調査した結果、原因は不具合ではなく、既存の「Web公開設定」画面がGANTT・VOCABの2対象を同じ目標名のフラットな行として並列表示していたため、利用者が単語帳の行だけチェックして公開していたことが判明した（両者を見分ける手段が画面上に無かった）。
+
+この報告を起点に利用者とUI再設計を協議し、以下を確定した：
+- 画面を「目標一覧→目標ごとの詳細設定（ガント・単語帳が既定で両方選択済み）→確認→公開」の2階層へ再設計する（目標一覧のクリックで詳細設定画面へ遷移）
+- 公開機能の対象を資格試験（EXAM）かつ進行中（ACTIVE）の目標に限定する（仕事目標は公開対象外。D-04改訂）
+- チェックを外した状態で「公開する」を押しても公開停止にはならないため、個別の「公開停止」ボタンは維持する
+- 一時停止もACTIVEではない状態であるため、自動公開停止のトリガーに追加する（D-27改訂）。削除・完了・中断・一時停止のいずれも、対象目標にWeb公開中のデータがある場合は確認ダイアログに「公開を停止し、Web上のデータも完全に削除される。再開・再公開すれば再度公開できる」旨の警告を重ねて表示する
+
+**実装内容**：
+- バックエンド：`publish_local_service.list_publish_targets()`をEXAM×ACTIVE目標のみに絞り込み、`publish_targets()`にも同じ制約の境界検証を追加（新規`PublishTargetNotEligibleError`→`PUBLISH_TARGET_NOT_ELIGIBLE`、`app/api/errors.py`）。`PublishTargetView`・`PublishTargetRead`から`is_work_goal`フィールドを削除（WORK目標が候補に出ない以上不要）。`PublishUnpublishReason`に`GOAL_PAUSED`を追加し、`POST /goals/{goal_id}/pause`から`unpublish_goal_targets_best_effort`を呼ぶよう変更（`app/api/goals.py`、既存の削除・完了・中断と同じ「状態変更のコミットを先に確定させ、後処理の失敗で本体操作を失敗させない」慣用句）
+- フロントエンド：`PublishTargetsSection`を目標一覧→詳細→確認の3モードへ再構成（状態管理は`usePublishTargets`、ミューテーションは複雑度対策で`usePublishTargetMutations`へ分離）。目標単位のグルーピングは`publishTargetKey.ts`の`groupTargetsByGoal`に集約（DRY、target-level判定と同じファイル）。行の表示名は目標名・デッキ名ではなく種別固定の文言（`publish.targets.ganttLabel`／`vocabLabel`）にし、元の不具合の再発を防止。`DeleteGoalModal`が既に備えていた`hasPublishedTargetsForGoal`問い合わせの仕組みを`GoalEndModal`（完了・中断）と新規`PauseConfirmModal`（一時停止、確認モーダルを新設）にも適用し、共通ロケール`goals.publishCascadeWarning`で警告文を重複定義しない
+- OpenAPI型（`frontend/src/types/api.d.ts`）を再生成し、`is_work_goal`除去・`GOAL_PAUSED`追加を反映。ロケール（`ja.json`／`en.json`）の不要キー（`workGoalWarning`・`confirmWorkGoalNotice`）を削除し、新規キーを追加
+
+**セッション中の付帯対応（本単位と並行）**：作業ブランチ`dev/2026-11-11`が、マージ済みのPRに後から加わった1件の自動コミットにより`origin/main`からの到達性判定が狂い、約1ヶ月分（213コミット）遅れたまま放置されていたインシデントが発覚（`docs/OPERATIONS/03_Git_ブランチ運用.md`に原因・経緯を記録）。利用者の指示により、「作業着手前に`origin/main`の最新性を確認し、確認できなければ開発しない」旨をCLAUDE.md「開発開始時」項目6として標準ルール化した上で、最新の`main`から本ブランチ（`dev/2026-12-11`）を作り直し、本単位を実装した。
+
+**テスト**：`backend/tests/test_publish_local_service.py`・`test_api_publish.py`に、EXAM×ACTIVE限定の絞り込み・境界検証・一時停止の自動公開停止を検証するテストを追加。既存の完了・中断・削除の自動公開停止テストはEXAM×ACTIVE前提に合わせて更新（READING/WORK固定データから作り直し）。フロントエンドは`PublishTargetsSection`・`PublishTargetRow`・`PublishConfirmList`・`GoalEndModal`・新規`PauseConfirmModal`・`GoalDetailPage`のテストを更新・追加。backend全体`pytest`・frontend全体`vitest`・`tsc --noEmit`・`oxlint`がいずれも既存の無関係な警告1件（`DayTypeDefaultsCard`の関数行数、本単位と無関係）を除き合格することを確認済み。
+
+**デグレ確認項目**：READING・WORK目標が候補一覧・公開APIのいずれからも一切選べないこと、既存の削除時カスケード削除（D-27・D-28）・同期（`sync_all_published`）・Web回答取込（`import_remote_answers`）の挙動が変わらないこと。
 
 ---
 

@@ -1,95 +1,35 @@
-/** `PublishTargetsSection`の状態・ミューテーションをまとめるフック（目標一覧→目標ごとの
- * 詳細設定（選択→確認→公開）、公開停止、同期）。CODING_RULES.md「保守性（複雑度）」の
- * 1関数100行の目安に収めるためコンポーネント本体から分離した
- * （`useExamGoalWizard.ts`と同じ考え方）。
+/** `PublishTargetsSection`の状態をまとめるフック（目標一覧→目標ごとの詳細設定
+ * （選択→確認→公開）、公開停止、同期）。ミューテーションは`usePublishTargetMutations`に
+ * 分離した（CODING_RULES.md「保守性（複雑度）」の1関数100行の目安に収めるため、
+ * `useExamGoalWizard.ts`と同じ考え方）。
  */
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { t } from '../../locales/t'
 import { useToast } from '../../components/toastContext'
-import {
-  importRemoteAnswers,
-  publishTargets,
-  syncAllPublished,
-  unpublishTarget,
-  type PublishTargetRead,
-  type PublishTargetType,
-} from '../../api/publish'
-import { QUERY_KEYS } from '../../constants/queryKeys'
-import { groupTargetsByGoal, keyForTarget, publishTargetKey } from './publishTargetKey'
+import type { PublishTargetRead } from '../../api/publish'
+import { groupTargetsByGoal, keyForTarget } from './publishTargetKey'
+import { usePublishTargetMutations } from './usePublishTargetMutations'
 
 type Mode = 'list' | 'detail' | 'confirm'
 
 export function usePublishTargets(targets: PublishTargetRead[]) {
-  const queryClient = useQueryClient()
-  const { showToast, showApiError } = useToast()
+  const { showToast } = useToast()
   const [mode, setMode] = useState<Mode>('list')
   const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null)
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
-  const [stoppingKey, setStoppingKey] = useState<string | null>(null)
 
   const goals = groupTargetsByGoal(targets)
   const selectedGoal = goals.find((goal) => goal.goalId === selectedGoalId) ?? null
   const detailTargets = selectedGoal?.targets ?? []
   const selectedTargets = detailTargets.filter((target) => selectedKeys.has(keyForTarget(target)))
 
-  const invalidateTargets = () =>
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publishTargets() })
+  function resetToList() {
+    setSelectedGoalId(null)
+    setSelectedKeys(new Set())
+    setMode('list')
+  }
 
-  const publishMutation = useMutation({
-    mutationFn: () =>
-      publishTargets(
-        selectedTargets.map((target) => ({
-          target_type: target.target_type,
-          local_id: target.local_id,
-        })),
-      ),
-    meta: { overlay: 'saving' },
-    onSuccess: () => {
-      invalidateTargets()
-      setSelectedKeys(new Set())
-      setSelectedGoalId(null)
-      setMode('list')
-      showToast(t('publish.targets.publishSucceeded'))
-    },
-    onError: showApiError,
-  })
-
-  const stopMutation = useMutation({
-    mutationFn: (target: { targetType: PublishTargetType; localId: number }) =>
-      unpublishTarget(target.targetType, target.localId),
-    onMutate: (target) => setStoppingKey(publishTargetKey(target.targetType, target.localId)),
-    onSettled: () => setStoppingKey(null),
-    onSuccess: () => {
-      invalidateTargets()
-      showToast(t('publish.targets.stopSucceeded'))
-    },
-    onError: showApiError,
-  })
-
-  const syncMutation = useMutation({
-    mutationFn: syncAllPublished,
-    meta: { overlay: 'saving' },
-    onSuccess: () => {
-      invalidateTargets()
-      showToast(t('publish.targets.syncSucceeded'))
-    },
-    onError: showApiError,
-  })
-
-  const importAnswersMutation = useMutation({
-    mutationFn: importRemoteAnswers,
-    meta: { overlay: 'saving' },
-    onSuccess: (result) => {
-      showToast(
-        t('publish.targets.importAnswersSucceeded', {
-          importedCount: result.imported_count,
-          skippedCount: result.skipped_count,
-        }),
-      )
-    },
-    onError: showApiError,
-  })
+  const mutations = usePublishTargetMutations({ selectedTargets, onPublished: resetToList })
 
   function toggle(target: PublishTargetRead, checked: boolean) {
     const key = keyForTarget(target)
@@ -113,12 +53,6 @@ export function usePublishTargets(targets: PublishTargetRead[]) {
     setMode('detail')
   }
 
-  function backToList() {
-    setSelectedGoalId(null)
-    setSelectedKeys(new Set())
-    setMode('list')
-  }
-
   function goToConfirm() {
     if (selectedTargets.length === 0) {
       showToast(t('publish.targets.noSelection'), 'error')
@@ -140,13 +74,9 @@ export function usePublishTargets(targets: PublishTargetRead[]) {
     selectedTargets,
     toggle,
     openGoalDetail,
-    backToList,
+    backToList: resetToList,
     goToConfirm,
     backToDetail,
-    stoppingKey,
-    publishMutation,
-    stopMutation,
-    syncMutation,
-    importAnswersMutation,
+    ...mutations,
   }
 }
