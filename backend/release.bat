@@ -22,8 +22,30 @@ rem visible to users. The tag and the zip are attached to the draft already, so
 rem step 4 is the only manual work left.
 rem
 rem See build.bat for why "uv sync" is retried (OneDrive file locking) and why
-rem every check below uses the single-line "if COND goto label" form.
+rem every check below uses the single-line "if COND goto label" form, and for
+rem why we wait on / hold the git-automation lock below (SessionStart hook
+rem checkout race, 2026-12-12, OPERATIONS.md 7.4).
 cd /d "%~dp0"
+
+set GIT_DIR=%~dp0..\.git
+set CHECKOUT_LOCK=%GIT_DIR%\git-automation-checkout.lock
+set BUILD_LOCK=%GIT_DIR%\build-in-progress.lock
+set CHECKOUT_WAIT=0
+
+:checkout_wait
+if not exist "%CHECKOUT_LOCK%" goto checkout_clear
+set /a CHECKOUT_WAIT+=1
+if %CHECKOUT_WAIT% GEQ 20 goto checkout_clear
+echo.
+echo [git-automation] A session start branch switch seems to be in progress.
+echo Waiting briefly (%CHECKOUT_WAIT%/20)...
+rem "ping" instead of "timeout /nobreak": see build.bat.
+ping -n 2 127.0.0.1 >nul
+goto checkout_wait
+
+:checkout_clear
+for /f %%T in ('powershell -NoProfile -Command "[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()"') do set BUILD_LOCK_TS=%%T
+>"%BUILD_LOCK%" echo %BUILD_LOCK_TS%
 
 set SYNC_ATTEMPTS=0
 
@@ -49,6 +71,7 @@ echo run "uv cache clean" once and try again. See OPERATIONS.md 7.4.
 echo If it shows "dns error" / "os error 11001", pypi.org could not be
 echo reached: check the network connection and run release.bat again.
 echo.
+del /f /q "%BUILD_LOCK%" >nul 2>&1
 pause
 exit /b 1
 
@@ -61,4 +84,5 @@ if %errorlevel% neq 0 (
     echo.
     echo Draft release is ready. Write the notes on GitHub, then publish.
 )
+del /f /q "%BUILD_LOCK%" >nul 2>&1
 pause

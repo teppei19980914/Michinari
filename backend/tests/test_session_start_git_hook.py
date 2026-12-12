@@ -14,31 +14,17 @@ push・PRの確認/作成・削除（B）は起動の完了を待たせず裏で
 
 import datetime
 import os
-import shutil
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from _git_hook_test_support import BASH, git, lock_path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HOOK = REPO_ROOT / ".claude" / "hooks" / "session-start-git.sh"
 
-
-def _find_bash() -> str | None:
-    """フックを実行する bash を返す。Windows では PATH 先頭の System32\\bash.exe（WSL の起動器）が
-    見つかることがあり、ディストリビューション未導入だと起動できないため、Git for Windows の
-    bash を git の場所から優先して探す（フックは Git Bash 前提で書かれている）。"""
-    git = shutil.which("git")
-    if git:
-        candidate = Path(git).resolve().parents[1] / "bin" / "bash.exe"
-        if candidate.exists():
-            return str(candidate)
-    return shutil.which("bash")
-
-
-BASH = _find_bash()
 PREV_BRANCH = "dev/2000-01-01"
 PREV_BRANCH_2 = "dev/2000-01-02"
 TODAY = datetime.date.today().isoformat()
@@ -67,13 +53,6 @@ class Workspace:
     push_log: Path
 
 
-def git(repo: Path, *args: str) -> str:
-    result = subprocess.run(
-        ["git", *args], cwd=repo, check=True, capture_output=True, text=True, encoding="utf-8"
-    )
-    return result.stdout.strip()
-
-
 def current_branch(repo: Path) -> str:
     return git(repo, "branch", "--show-current")
 
@@ -92,15 +71,6 @@ def make_branch(repo: Path, name: str, *, push: bool = False) -> None:
     git(repo, "branch", name)
     if push:
         git(repo, "push", "-q", "-u", "origin", name)
-
-
-def git_dir(repo: Path) -> Path:
-    return Path(git(repo, "rev-parse", "--git-dir"))
-
-
-def lock_path(repo: Path) -> Path:
-    d = git_dir(repo)
-    return d if d.is_absolute() else repo / d
 
 
 @pytest.fixture
@@ -388,3 +358,52 @@ def test_proceeds_with_local_branch_management_when_gh_is_unusable(ws: Workspace
     assert "gh が使えないため" in result.stdout
     assert current_branch(ws.work) == PREV_BRANCH
     assert not ws.gh_log.exists()
+
+
+def test_checkout_lock_is_cleared_after_checkout(ws: Workspace) -> None:
+    """checkout中に一時的に作る CHECKOUT_LOCK_FILE は、フック終了後には残らない
+    （build.bat/release.bat 側が待ち続けないようにするため）。"""
+    make_branch(ws.work, PREV_BRANCH)
+
+    run_hook(ws, FAKE_PR_STATE="OPEN")
+
+    assert not (lock_path(ws.work) / "git-automation-checkout.lock").exists()
+
+
+def test_waits_briefly_when_build_lock_is_held(ws: Workspace) -> None:
+    """build.bat/release.bat が作業ツリーを読んでいる間（build-in-progress.lock）は、
+    checkout を少し待つ。放置された残骸ではなく「現在進行中」とみなせる新しいロックの場合。
+    待っても解放されなければ、ブロックしたままにはせず進む（セッション開始が永久に
+    止まらないようにする）。2026-12-12、逆方向（checkout中にbuild.batが読む）の競合で
+    「指定されたファイルが見つかりません」が実際に発生した事象の再発防止。"""
+    make_branch(ws.work, PREV_BRANCH)
+    build_lock = lock_path(ws.work) / "build-in-progress.lock"
+    build_lock.write_text(f"{int(time.time())}\n", encoding="utf-8")
+
+    start = time.monotonic()
+    result = run_hook(ws, FAKE_PR_STATE="OPEN", CHECKOUT_WAIT_SECONDS="1")
+    elapsed = time.monotonic() - start
+
+    assert "実行中のようです" in result.stdout
+    assert elapsed >= 1.0
+    # 待っても解放されなければ、ブロックせずに進む
+    assert current_branch(ws.work) == PREV_BRANCH
+
+
+def test_does_not_wait_for_a_stale_build_lock(ws: Workspace) -> None:
+    """build-in-progress.lock が既定の失効時間より古ければ、前回の異常終了の残骸とみなして
+    待たずに進む（build.bat/release.bat が削除に失敗してロックを残したまま終わった場合に、
+    その後のセッション開始を永久に遅らせないため）。"""
+    make_branch(ws.work, PREV_BRANCH)
+    build_lock = lock_path(ws.work) / "build-in-progress.lock"
+    build_lock.write_text("0\n", encoding="utf-8")  # epoch 0 = 確実に期限切れ
+
+    start = time.monotonic()
+    result = run_hook(
+        ws, FAKE_PR_STATE="OPEN", CHECKOUT_WAIT_SECONDS="30", BUILD_LOCK_STALE_SECONDS="60"
+    )
+    elapsed = time.monotonic() - start
+
+    assert "実行中のようです" not in result.stdout
+    assert elapsed < 10
+    assert current_branch(ws.work) == PREV_BRANCH

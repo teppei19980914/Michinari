@@ -76,6 +76,15 @@ LOCK_STALE_SECONDS="${LOCK_STALE_SECONDS:-600}"
 AUTH_CACHE_FILE="$GIT_DIR/git-automation-auth-ok"
 AUTH_CACHE_SECONDS="${AUTH_CACHE_SECONDS:-86400}"
 CLEANUP_LOG="$GIT_DIR/git-automation-cleanup.log"
+# checkout は作業ツリーの全ファイルを書き換えうるため、backend/build.bat・release.bat の
+# uv sync / pytest と同じ作業ツリーを同時に読むと競合する（2026-12-12、newtonx_adk汚染済み
+# ブランチへのcheckout中にbuild.batのuv syncが「指定されたファイルが見つかりません」で
+# 失敗。docs/OPERATIONS/07_デプロイ/7.4_配布パッケージのビルド.md参照）。双方がこのロックを
+# 見るので、どちらが先でも相手の完了を待つ（短時間のみ。放置された残骸では止まらない）。
+CHECKOUT_LOCK_FILE="$GIT_DIR/git-automation-checkout.lock"
+BUILD_LOCK_FILE="$GIT_DIR/build-in-progress.lock"
+BUILD_LOCK_STALE_SECONDS="${BUILD_LOCK_STALE_SECONDS:-1800}"
+CHECKOUT_WAIT_SECONDS="${CHECKOUT_WAIT_SECONDS:-15}"
 # マージ済みと確認できたが、今チェックアウト中のため削除できなかったブランチの印。
 # 無ければ永久に削除できない（次回もまた「作業中」として同じブランチに留まり続け、
 # 常に「今チェックアウト中」になってしまうため）。次回の前景は、ここに印のある
@@ -117,6 +126,9 @@ finish() {
 # ========================================
 release_lock() {
   rm -f "$LOCK_FILE" 2>/dev/null || true
+  # 異常終了で checkout_if_needed 内の削除まで到達しなかった場合の保険（通常経路では
+  # checkout_if_needed がその場で削除済みのため、ここでは既に無い）。
+  rm -f "$CHECKOUT_LOCK_FILE" 2>/dev/null || true
 }
 
 acquire_lock() {
@@ -386,12 +398,33 @@ fi
 # ========================================
 # Step 3: 作業ブランチの決定（切り替えは起動につき最大1回）
 # ========================================
+# build.bat/release.bat が作業ツリーを読んでいる間（BUILD_LOCK_FILEを保持）は、checkoutに
+# よるファイル書き換えと競合する。起動を長く止めないよう、待つのは短時間のみ（放置された
+# 古いロックは前回の異常終了の残骸とみなし待たない）。
+wait_for_build_lock() {
+  [ -f "$BUILD_LOCK_FILE" ] || return 0
+  local waited=0 held_at=0
+  read -r held_at < "$BUILD_LOCK_FILE" 2>/dev/null || held_at=0
+  held_at="${held_at%$'\r'}"
+  if [[ "$held_at" =~ ^[0-9]+$ ]] && [ $(( EPOCHSECONDS - held_at )) -ge "$BUILD_LOCK_STALE_SECONDS" ]; then
+    return 0
+  fi
+  echo "[git-automation] build.bat/release.bat 実行中のようです。チェックアウトを少し待ちます..."
+  while [ -f "$BUILD_LOCK_FILE" ] && [ "$waited" -lt "$CHECKOUT_WAIT_SECONDS" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+}
+
 # 現在のブランチは ORIG_BRANCH から追跡する（checkout のたびに git へ問い合わせ直さない）。
 CURRENT_BRANCH="$ORIG_BRANCH"
 checkout_if_needed() {
   local target="$1"
   if [ "$CURRENT_BRANCH" != "$target" ]; then
+    wait_for_build_lock
+    printf '%s\n' "$EPOCHSECONDS" > "$CHECKOUT_LOCK_FILE" 2>/dev/null || true
     git checkout "$target" >/dev/null 2>&1 || true
+    rm -f "$CHECKOUT_LOCK_FILE" 2>/dev/null || true
     CURRENT_BRANCH="$target"
   fi
 }

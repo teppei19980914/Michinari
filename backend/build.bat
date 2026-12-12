@@ -15,6 +15,37 @@ rem link-mode = "copy" in pyproject.toml ([tool.uv]). See OPERATIONS.md 7.4.
 rem NOTE: every check below uses the single-line "if COND goto label" form.
 rem "goto" inside a parenthesized if-block can corrupt cmd.exe's parser and
 rem make the whole script abort silently, so no goto ever appears inside ( ).
+
+rem A Claude Code session's SessionStart hook can run "git checkout" on this
+rem same shared working tree (daily branch automation). That checkout rewrites
+rem files, and if it races with this script reading them, you get a transient
+rem "file not found" (not an OneDrive lock) -- this actually happened on
+rem 2026-12-12 with the newtonx_adk path dependency. The hook and this script
+rem share a lock file under .git/ to avoid that; wait briefly for it to clear,
+rem then hold our own lock for the rest of this script so the hook waits too.
+rem See OPERATIONS.md 7.4.
+set GIT_DIR=%~dp0..\.git
+set CHECKOUT_LOCK=%GIT_DIR%\git-automation-checkout.lock
+set BUILD_LOCK=%GIT_DIR%\build-in-progress.lock
+set CHECKOUT_WAIT=0
+
+:checkout_wait
+if not exist "%CHECKOUT_LOCK%" goto checkout_clear
+set /a CHECKOUT_WAIT+=1
+if %CHECKOUT_WAIT% GEQ 20 goto checkout_clear
+echo.
+echo [git-automation] A session start branch switch seems to be in progress.
+echo Waiting briefly (%CHECKOUT_WAIT%/20)...
+rem "ping" instead of "timeout /nobreak": timeout.exe refuses to run at all
+rem ("Input redirection is not supported") when stdin is not a real console,
+rem which breaks this wait if build.bat is ever launched non-interactively.
+ping -n 2 127.0.0.1 >nul
+goto checkout_wait
+
+:checkout_clear
+for /f %%T in ('powershell -NoProfile -Command "[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()"') do set BUILD_LOCK_TS=%%T
+>"%BUILD_LOCK%" echo %BUILD_LOCK_TS%
+
 set SYNC_ATTEMPTS=0
 
 :sync_retry
@@ -39,6 +70,7 @@ echo run "uv cache clean" once and try again. See OPERATIONS.md 7.4.
 echo If it shows "dns error" / "os error 11001", pypi.org could not be
 echo reached: check the network connection and run build.bat again.
 echo.
+del /f /q "%BUILD_LOCK%" >nul 2>&1
 pause
 exit /b 1
 
@@ -51,4 +83,5 @@ if %errorlevel% neq 0 (
     echo.
     echo Build completed successfully.
 )
+del /f /q "%BUILD_LOCK%" >nul 2>&1
 pause

@@ -91,7 +91,13 @@ fi
 # ========================================
 # Step 4: コミット & プッシュ
 # ========================================
-git add -A
+# newtonx_adk/ はIP保護のため.gitignoreで常に除外する対象だが、.gitignoreへその除外を
+# 追加する前(2026-11-28)から分岐した古い未マージブランチでは記載が無く、git add -A が
+# 無視せず誤って追跡してしまう(dev/2026-11-11で2026-12-11に実際に発生。47ファイルの
+# 誤コミットが後日SessionStart Hookのcheckoutでbuild.batのuv syncと競合し
+# 「指定されたファイルが見つかりません」エラーを引き起こした)。ブランチの.gitignoreの
+# 内容に関わらず、この既知の外部ベンダーディレクトリだけは明示的に除外する。
+git add -A -- . ':(exclude)newtonx_adk'
 
 COMMIT_MSG="chore(wip): auto-commit $(date +%Y-%m-%d\ %H:%M)"
 if git commit -m "$COMMIT_MSG" >/dev/null 2>&1; then
