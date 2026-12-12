@@ -28,6 +28,7 @@ import { WorkAssignmentTab } from '../features/goal/WorkAssignmentTab'
 import { WorkReportTab } from '../features/goal/WorkReportTab'
 import { WorkEvaluationReportTab } from '../features/goal/WorkEvaluationReportTab'
 import { GoalEndModal, type GoalEndKind } from '../features/goal/GoalEndModal'
+import { PauseConfirmModal } from '../features/goal/PauseConfirmModal'
 import { ScheduleTab } from '../features/schedule/ScheduleTab'
 import { ERROR_CODES } from '../constants/errorCodes'
 import { resolveByGoalCategory } from '../features/goal/goalCategoryVariant'
@@ -236,6 +237,7 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
   const { showApiErrorWithTitle } = useToast()
   const [resumeErrorModalOpen, setResumeErrorModalOpen] = useState(false)
   const [resumeWarnings, setResumeWarnings] = useState<string[]>([])
+  const [pauseModalOpen, setPauseModalOpen] = useState(false)
   const goalId = goal.id
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.goal(goalId) })
@@ -251,7 +253,10 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
   const pauseMutation = useMutation({
     mutationFn: () => pauseGoal(goalId),
     meta: { overlay: 'saving' },
-    onSuccess: invalidate,
+    onSuccess: () => {
+      setPauseModalOpen(false)
+      invalidate()
+    },
     onError: (error) => showApiErrorWithTitle(t('goals.detail.action.pause'), error),
   })
   const resumeMutation = useMutation({
@@ -287,11 +292,7 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
           </Button>
         )}
         {canPause && (
-          <Button
-            variant="secondary"
-            disabled={pauseMutation.isPending}
-            onClick={() => pauseMutation.mutate()}
-          >
+          <Button variant="secondary" onClick={() => setPauseModalOpen(true)}>
             {t('goals.detail.action.pause')}
           </Button>
         )}
@@ -321,6 +322,15 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
           </Button>
         </div>
       </Modal>
+      {pauseModalOpen && (
+        <PauseConfirmModal
+          goalId={goalId}
+          open
+          onClose={() => setPauseModalOpen(false)}
+          onConfirm={() => pauseMutation.mutate()}
+          isPending={pauseMutation.isPending}
+        />
+      )}
     </div>
   )
 }

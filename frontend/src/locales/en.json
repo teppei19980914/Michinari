@@ -613,6 +613,12 @@
       "publishWarning": "This goal has data currently published on the web. Deleting it will permanently delete the published data as well, and it cannot be restored.",
       "confirmButton": "Delete"
     },
+    "publishCascadeWarning": "This will stop publishing and permanently delete the data on the web. You can publish again after resuming and republishing the goal.",
+    "pause": {
+      "title": "Pause this goal?",
+      "body": "This pauses the goal. Your records so far are kept. It becomes read-only until you resume it.",
+      "confirmButton": "Yes, pause it"
+    },
     "end": {
       "complete": {
         "confirmButton": "Mark as complete",
@@ -1035,13 +1041,17 @@
     "targets": {
       "title": "Publish targets",
       "emptyList": "There is nothing available to publish",
-      "workGoalWarning": "This is a work goal. Please check that nothing here should stay internal",
       "statusNotPublished": "Not published",
       "statusPublished": "Published",
+      "goalStatusPartiallyPublished": "Partially published",
       "statusStale": "Unpublished changes",
       "statusSyncError": "The last sync failed",
       "lastPublishedAtLabel": "Last published: {{datetime}}",
-      "selectPrompt": "Select what to publish",
+      "selectGoalPrompt": "Select a goal to configure publishing for",
+      "ganttLabel": "Schedule (Gantt chart)",
+      "vocabLabel": "Vocabulary deck",
+      "detailTitle": "Publish settings for {{goalName}}",
+      "detailBackButton": "Back to goal list",
       "nextButton": "Next (review)",
       "backButton": "Back to selection",
       "publishButton": "Publish",
@@ -1053,9 +1063,8 @@
       "stopSucceeded": "Publishing stopped",
       "syncSucceeded": "Synced",
       "importAnswersSucceeded": "Imported {{importedCount}} (skipped {{skippedCount}})",
-      "confirmTitle": "Review what will be published",
-      "confirmDescription": "The following will be published to the web. Any previously published version of the same target will be overwritten.",
-      "confirmWorkGoalNotice": "A work goal is included. Please double-check that nothing here should stay internal before publishing."
+      "confirmTitle": "Review what will be published for {{goalName}}",
+      "confirmDescription": "The following will be published to the web. Any previously published version of the same target will be overwritten."
     },
     "history": {
       "title": "Unpublish history",
@@ -1064,7 +1073,8 @@
       "reason": {
         "MANUAL_UNPUBLISH": "Manually unpublished",
         "GOAL_COMPLETED": "Unpublished when the goal was completed",
-        "GOAL_ABANDONED": "Unpublished when the goal was abandoned"
+        "GOAL_ABANDONED": "Unpublished when the goal was abandoned",
+        "GOAL_PAUSED": "Unpublished when the goal was paused"
       }
     }
   },
@@ -1991,6 +2001,7 @@
     "PUBLISH_VALIDATION_ERROR": "The publish server rejected the request. Please check that the content does not exceed the allowed limits",
     "PUBLISH_SERVER_ERROR": "An error occurred on the publish server. Please wait a moment and try again",
     "PUBLISH_NOT_CONNECTED": "Not connected to the publish server. Please connect an account from the Publish settings page",
+    "PUBLISH_TARGET_NOT_ELIGIBLE": "This goal is not currently eligible for web publishing (only active exam-prep goals can be published)",
     "default": "An error occurred. Please wait a moment and try again",
     "reasons": {
       "MATERIAL_HAS_LOGS": "This material can't be deleted because it has recorded results. Delete the results first, or edit the material instead",
