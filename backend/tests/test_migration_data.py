@@ -431,7 +431,11 @@ def test_slot_allocation_migration_converts_ratio_into_per_slot_minutes(tmp_path
     finally:
         connection.close()
 
-    migration_helpers.upgrade_to("head")
+    # 本テストはこの移行（比率→スロット単位の分数への転記）自体の計算を検証する。
+    # headまで進めると後続の移行（2026-12、資格目標のスロット配分撤廃）がEXAM分の
+    # goal_slot_allocationを削除してしまい、本テストの検証対象と無関係に結果が変わるため、
+    # 本移行の直後で止める。
+    migration_helpers.upgrade_to("f2b7c4a91d3e")  # スロット単位化（本テストの対象）
 
     connection = sqlite3.connect(db_path)
     try:
@@ -467,7 +471,9 @@ def test_slot_allocation_migration_without_slots_keeps_allocation_empty(tmp_path
     finally:
         connection.close()
 
-    migration_helpers.upgrade_to("head")
+    # 後続の移行（2026-12、資格目標のスロット配分撤廃）と無関係に本移行自体の挙動を
+    # 検証するため、本移行の直後で止める（上記テストと同じ理由）。
+    migration_helpers.upgrade_to("f2b7c4a91d3e")  # スロット単位化（本テストの対象）
 
     connection = sqlite3.connect(db_path)
     try:
@@ -517,7 +523,10 @@ def test_slot_allocation_migration_preserves_existing_study_log_minutes(tmp_path
     finally:
         connection.close()
 
-    migration_helpers.upgrade_to("head")
+    # study_log_slot_timeテーブル自体は後続の移行（2026-12、資格目標のスロット配分撤廃）で
+    # 削除されるため、本移行自体の挙動を検証するには本移行の直後で止める必要がある
+    # （上記2テストと同じ理由。テーブル削除後の挙動はtest_remove_exam_slot_allocation系で検証）。
+    migration_helpers.upgrade_to("f2b7c4a91d3e")  # スロット単位化（本テストの対象）
 
     connection = sqlite3.connect(db_path)
     try:
@@ -1275,3 +1284,102 @@ def test_schedule_tables_migration_downgrade_drops_new_tables_only(tmp_path, mon
         "schedule_cell",
         "schedule_item_history",
     }.isdisjoint(table_names)
+
+
+def test_remove_exam_slot_allocation_migration_deletes_only_exam_allocations(tmp_path, monkeypatch):
+    """bb1557fb1c78: 既存のgoal_slot_allocationのうちEXAM目標の行のみを削除し、READING目標の
+    行は残すこと（開発Todo_資格目標スロット撤廃_v1.0、読書目標は引き続きR-64の対象）。"""
+    db_path = tmp_path / "remove_exam_slot_allocation_migration.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("a1f3c9d02b77")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO resource_slot (id, name, start_time, end_time, environment, "
+            "is_active, display_order, updated_at, created_at) "
+            "VALUES (1, '夜', '20:00:00.000000', '22:00:00.000000', 'PC', 1, 1, "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO goal (id, category, name, start_date, status, updated_at, created_at) "
+            "VALUES (1, 'EXAM', '簿記2級', '2026-01-01', 'ACTIVE', "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO goal (id, category, name, start_date, status, updated_at, created_at) "
+            "VALUES (2, 'READING', '読書目標', '2026-01-01', 'ACTIVE', "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO goal_slot_allocation (goal_id, slot_id, minutes, updated_at, created_at) "
+            "VALUES (1, 1, 45, '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO goal_slot_allocation (goal_id, slot_id, minutes, updated_at, created_at) "
+            "VALUES (2, 1, 30, '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        rows = connection.execute(
+            "SELECT goal_id, slot_id, minutes FROM goal_slot_allocation"
+        ).fetchall()
+
+    assert rows == [(2, 1, 30)]
+
+
+def test_remove_exam_slot_allocation_migration_drops_study_log_slot_time_table(
+    tmp_path, monkeypatch
+):
+    """bb1557fb1c78: study_log_slot_time（EXAM専用の時間枠別内訳）を削除し、
+    study_log.minutes_spent列自体は既存値のまま引き継がれること。"""
+    db_path = tmp_path / "remove_exam_slot_allocation_migration_study_log.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("a1f3c9d02b77")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO goal (id, category, name, start_date, status, updated_at, created_at) "
+            "VALUES (1, 'EXAM', '簿記2級', '2026-01-01', 'ACTIVE', "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO material (id, goal_id, name, unit_label, total_amount, "
+            "planned_cycles, start_date, due_date, due_date_is_manual, "
+            "required_environment, quality_metric_type, is_active, display_order, "
+            "updated_at, created_at) "
+            "VALUES (1, 1, '過去問集', '問', 100, 1, '2026-01-01', '2026-03-01', 0, 'ANY', "
+            "'NONE', 1, 1, '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO daily_record (id, record_date, created_at) "
+            "VALUES (1, '2026-02-01', '2026-02-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO study_log (id, daily_record_id, material_id, minutes_spent, "
+            "amount_completed, cycle_number, created_at) "
+            "VALUES (1, 1, 1, 90, 30, 1, '2026-02-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO study_log_slot_time (id, study_log_id, slot_id, minutes) "
+            "VALUES (1, 1, NULL, 90)"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        minutes = connection.execute("SELECT minutes_spent FROM study_log WHERE id = 1").fetchone()[
+            0
+        ]
+        table_names = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+
+    assert minutes == 90
+    assert "study_log_slot_time" not in table_names
