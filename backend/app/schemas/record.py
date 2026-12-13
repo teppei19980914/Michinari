@@ -26,14 +26,6 @@ class SlotMinutesInput(BaseModel):
     minutes: int = Field(ge=0)
 
 
-class SlotDefaultMinutesRead(BaseModel):
-    """日次報告の時間枠別入力欄の既定値（9.2の按分結果）。"""
-
-    slot_id: int
-    slot_name: str
-    minutes: int
-
-
 class SlotMinutesRead(BaseModel):
     """投下時間の時間枠別内訳。`slot_id` が NULL の行は、記録後に時間枠が削除されたもの。"""
 
@@ -44,8 +36,8 @@ class SlotMinutesRead(BaseModel):
 
 class StudyLogInput(BaseModel):
     material_id: int
-    #: 時間枠ごとの投下時間。教材の投下時間はこの合計とする（R-14）。
-    slot_minutes: list[SlotMinutesInput] = Field(default_factory=list)
+    #: 教材ごとの合計作業時間（分）。未入力可（投下時間は任意、8.4）。
+    minutes: int | None = Field(default=None, ge=0)
     amount_completed: float = Field(ge=0)
     cycle_number: int | None = Field(default=None, ge=1)
     quality_value: float | None = None
@@ -54,9 +46,8 @@ class StudyLogInput(BaseModel):
 class StudyLogRead(BaseModel):
     id: int
     material_id: int
-    #: 時間枠別入力の合計。1件も入力が無い場合はNone（0ではない、8.4）。
+    #: 教材ごとの合計作業時間（分）。1件も入力が無い場合はNone（0ではない、8.4）。
     minutes_spent: int | None
-    slot_minutes: list[SlotMinutesRead]
     amount_completed: float
     cycle_number: int
     quality_value: float | None
@@ -267,8 +258,6 @@ class QuotaItemRead(BaseModel):
     quality_metric_type: QualityMetricType
     goal_id: int
     goal_name: str
-    #: 時間枠ごとの投下時間入力欄の既定値（配分済みの枠のみ。仕様書6.5「初期値」）。
-    slot_defaults: list[SlotDefaultMinutesRead]
 
 
 class ChatRequest(BaseModel):

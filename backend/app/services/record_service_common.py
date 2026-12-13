@@ -43,7 +43,6 @@ from app.models.record import (
     ReadingLog,
     ReadingLogSlotTime,
     RecordComment,
-    StudyLogSlotTime,
     WorkLog,
 )
 from app.models.resource import ResourceSlot
@@ -147,6 +146,7 @@ def append_feedback_turn(
 
 
 #: 時間枠別の投下時間（slot_id → 分）。仕様書6.5「時間枠ごとの投下時間の入力」。
+#: 読書記録（ReadingLog）専用（2026-12、資格目標はスロット配分の対象外へ変更）。
 SlotMinutes = dict[int, int]
 
 
@@ -176,12 +176,12 @@ def _total_minutes(slot_minutes: SlotMinutes) -> int | None:
 
 def _replace_slot_times(
     session: Session,
-    model: type[StudyLogSlotTime] | type[ReadingLogSlotTime],
+    model: type[ReadingLogSlotTime],
     owner_column: InstrumentedAttribute,
     owner_id: int,
     slot_minutes: SlotMinutes,
 ) -> None:
-    """時間枠別の内訳を入れ替える（学習実績・読書記録で共通、CLAUDE.md DRYの原則）。
+    """時間枠別の内訳を入れ替える（読書記録専用、2026-12に資格目標の内訳を撤廃）。
 
     合計（minutes_spent）の更新経路を呼び出し元のupsert1箇所に限定することで、内訳との
     不整合を防ぐ（データ構造編5.4）。

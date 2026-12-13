@@ -1,10 +1,13 @@
 /** 資格ウィザード（ExamGoalWizardPage）の状態とAPI呼び出しをまとめるフック。
  *
- * 各ステップの重い処理（科目・教材の作り直し、スロットの新規作成・配分）は
- * examWizardSubmit.ts の純粋に近い関数へ切り出し、ここでは状態の更新と
- * エラー表示（トースト）の配線に徹する（CODING_RULES.md「保守性（複雑度）」）。
- * 状態宣言（useExamWizardState）とクエリ（useExamWizardQueries）も、1関数100行の
- * 上限（CODING_RULES.md「保守性（複雑度）」）に収めるため別関数へ切り出してある。 */
+ * 各ステップの重い処理（科目・教材の作り直し）は examWizardSubmit.ts の純粋に近い
+ * 関数へ切り出し、ここでは状態の更新とエラー表示（トースト）の配線に徹する
+ * （CODING_RULES.md「保守性（複雑度）」）。
+ * 状態宣言（useExamWizardState）も、1関数100行の上限（CODING_RULES.md「保守性
+ * （複雑度）」）に収めるため別関数へ切り出してある。
+ *
+ * 学習時間の入力は日次報告での直接入力に一本化したため（2026-12、EXAM目標のスロット
+ * 配分撤廃）、ウィザードに時間枠配分のステップは無い（4ステップ構成）。 */
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,23 +15,17 @@ import { ROUTES } from '../../../constants/routes'
 import { QUERY_KEYS } from '../../../constants/queryKeys'
 import { useToast } from '../../../components/toastContext'
 import { listExamTemplates, type ExamTemplateRead } from '../../../api/examTemplates'
-import { activateGoal, createGoal, listSlotAllocations, updateSlotAllocations } from '../../../api/goals'
-import { listSlots } from '../../../api/resources'
+import { activateGoal, createGoal } from '../../../api/goals'
 import { getToday } from '../../../api/records'
-import {
-  initSlotAllocationValues,
-  buildSlotAllocationPayload,
-  type SlotAllocationFormValues,
-} from '../slotAllocationForm'
 import {
   materialDraftFromTemplate,
   subjectDraftFromTemplate,
   type ExamMaterialDraft,
   type ExamSubjectDraft,
 } from './examWizardDrafts'
-import { createAndAllocateSimpleSlots, replaceMaterials, replaceSubjects } from './examWizardSubmit'
+import { replaceMaterials, replaceSubjects } from './examWizardSubmit'
 
-export type WizardStep = 1 | 2 | 3 | 4 | 5
+export type WizardStep = 1 | 2 | 3 | 4
 
 async function runStep(
   setIsSubmitting: (value: boolean) => void,
@@ -54,9 +51,6 @@ function useExamWizardState() {
   const [goalId, setGoalId] = useState<number | null>(null)
   const [subjectIds, setSubjectIds] = useState<number[]>([])
   const [materialIds, setMaterialIds] = useState<number[]>([])
-  const [weekdayHours, setWeekdayHours] = useState('')
-  const [weekendHours, setWeekendHours] = useState('')
-  const [slotEdits, setSlotEdits] = useState<SlotAllocationFormValues>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   return {
     step,
@@ -75,28 +69,9 @@ function useExamWizardState() {
     setSubjectIds,
     materialIds,
     setMaterialIds,
-    weekdayHours,
-    setWeekdayHours,
-    weekendHours,
-    setWeekendHours,
-    slotEdits,
-    setSlotEdits,
     isSubmitting,
     setIsSubmitting,
   }
-}
-
-function useExamWizardQueries(goalId: number | null, step: WizardStep) {
-  const templatesQuery = useQuery({ queryKey: QUERY_KEYS.examTemplates(), queryFn: listExamTemplates })
-  const todayQuery = useQuery({ queryKey: QUERY_KEYS.today(), queryFn: getToday })
-  const slotsQuery = useQuery({ queryKey: QUERY_KEYS.resourceSlots(), queryFn: listSlots })
-  const hasExistingSlots = (slotsQuery.data?.length ?? 0) > 0
-  const slotAllocationsQuery = useQuery({
-    queryKey: QUERY_KEYS.goalSlotAllocations(goalId ?? -1),
-    queryFn: () => listSlotAllocations(goalId as number),
-    enabled: goalId !== null && hasExistingSlots && step === 4,
-  })
-  return { templatesQuery, todayQuery, hasExistingSlots, slotRows: slotAllocationsQuery.data ?? [] }
 }
 
 export function useExamGoalWizard() {
@@ -104,8 +79,8 @@ export function useExamGoalWizard() {
   const queryClient = useQueryClient()
   const { showApiError } = useToast()
   const s = useExamWizardState()
-  const { templatesQuery, todayQuery, hasExistingSlots, slotRows } = useExamWizardQueries(s.goalId, s.step)
-  const slotValues: SlotAllocationFormValues = { ...initSlotAllocationValues(slotRows), ...s.slotEdits }
+  const templatesQuery = useQuery({ queryKey: QUERY_KEYS.examTemplates(), queryFn: listExamTemplates })
+  const todayQuery = useQuery({ queryKey: QUERY_KEYS.today(), queryFn: getToday })
 
   function selectTemplate(template: ExamTemplateRead) {
     s.setSelection(template.id)
@@ -151,18 +126,6 @@ export function useExamGoalWizard() {
       s.setStep(4)
     })
 
-  const goToStep5 = () =>
-    runStep(s.setIsSubmitting, showApiError, async () => {
-      if (s.goalId === null) return
-      if (hasExistingSlots) {
-        await updateSlotAllocations(s.goalId, buildSlotAllocationPayload(slotRows, slotValues))
-      } else {
-        await createAndAllocateSimpleSlots(s.goalId, Number(s.weekdayHours) || 0, Number(s.weekendHours) || 0)
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.resourceSlots() })
-      }
-      s.setStep(5)
-    })
-
   const activate = () =>
     runStep(s.setIsSubmitting, showApiError, async () => {
       if (s.goalId === null) return
@@ -181,15 +144,6 @@ export function useExamGoalWizard() {
     setSubjects: s.setSubjects,
     materials: s.materials,
     setMaterials: s.setMaterials,
-    weekdayHours: s.weekdayHours,
-    setWeekdayHours: s.setWeekdayHours,
-    weekendHours: s.weekendHours,
-    setWeekendHours: s.setWeekendHours,
-    slotRows,
-    slotValues,
-    setSlotMinutes: (slotId: number, minutes: string) =>
-      s.setSlotEdits((current) => ({ ...current, [slotId]: minutes })),
-    hasExistingSlots,
     isSubmitting: s.isSubmitting,
     templatesQuery,
     selectTemplate,
@@ -197,7 +151,6 @@ export function useExamGoalWizard() {
     goToStep2,
     goToStep3,
     goToStep4,
-    goToStep5,
     activate,
   }
 }

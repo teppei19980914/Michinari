@@ -107,7 +107,6 @@ class DailyFeedbackContext:
     goal_summary: str
     exam_results: str
     material_entries: list[MaterialStatusEntry]
-    slot_summary: str
     buffer_usage_rate: str
     today_logs: str
     diary_body: str
@@ -214,7 +213,6 @@ def build_daily_feedback(
             "goal_summary": context.goal_summary,
             "exam_results": context.exam_results,
             "material_status": _format_materials(materials, collapsed_count),
-            "slot_summary": context.slot_summary,
             "buffer_usage_rate": context.buffer_usage_rate,
             "today_logs": context.today_logs,
             "diary_body": context.diary_body,

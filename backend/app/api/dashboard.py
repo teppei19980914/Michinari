@@ -102,9 +102,7 @@ def _build_goal_card_and_stats(
         for m in materials
     }
     forecasts = {
-        m.id: speed_service.compute_forecast_date(
-            session, goal, m, materials, today, treat_holiday_as_buffer
-        )
+        m.id: speed_service.compute_forecast_date(session, goal, m, today, treat_holiday_as_buffer)
         for m in materials
     }
     for material in materials:

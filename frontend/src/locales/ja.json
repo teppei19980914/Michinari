@@ -221,18 +221,6 @@
         "unnamedSubject": "（科目名未入力）",
         "addMaterial": "教材を追加"
       },
-      "step4": {
-        "description": "学習時間を設定してください。曜日ごとの時間枠は後から細かく設定できます。",
-        "existingSlotsDescription": "登録済みの時間枠に、この目標への配分時間を設定してください。",
-        "weekdayHoursLabel": "平日は何時間",
-        "weekendHoursLabel": "休日は何時間",
-        "weekdayPreview": "平日の学習時間: {{start}} 〜 {{end}}",
-        "weekendPreview": "休日の学習時間: {{start}} 〜 {{end}}",
-        "timeDisclaimer": "時刻は目安です",
-        "laterNotice": "時間枠の詳細設定はあとで細かく設定できます",
-        "weekdaySlotName": "平日の学習時間",
-        "weekendSlotName": "休日の学習時間"
-      },
       "step5": {
         "cyclesUnit": "周",
         "advancedSettingsNotice": "負荷係数・必要連続時間・環境タグ・品質指標の方式は既定値のまま作成します。目標詳細画面から後で変更できます。"
@@ -488,7 +476,6 @@
       "cycleLabel": "{{current}}周目 / 全{{planned}}周",
       "cycleProgress": "周回進捗",
       "overallProgress": "全体進捗",
-      "slotInsufficientWarning": "この教材の必要連続時間・必要環境を満たす時間枠が不足しています",
       "deactivate": "この教材を無効化する"
     },
     "resourceAllocation": {
@@ -1877,7 +1864,6 @@
     "VALIDATION_ERROR": "入力内容に誤りがあります。エラーが表示されている項目を確認し、入力し直してください",
     "EXAM_SUBJECT_REQUIRED": "この目標を始めるには試験科目の登録が必要です。「試験科目」タブで1件以上登録してください",
     "MATERIAL_REQUIRED": "この目標を始めるには教材の登録が必要です。「教材」タブで1件以上登録してください",
-    "RESOURCE_ALLOCATION_REQUIRED": "この目標を始めるには学習時間の割り当てが必要です。「リソース配分」タブで時間を設定してください",
     "RESOURCE_EXCEEDED": "選んだ時間帯に、確保されている時間より多くの予定を入れています。配分する時間を減らすか、他の時間帯に移してください",
     "CYCLE_CONFLICT": "予定の周回数を、すでに終えた周回数より少なくすることはできません。周回数を見直してください",
     "BOOK_ALREADY_EXISTS": "この目標にはすでに書籍が登録されています。登録できる書籍は1冊までです",

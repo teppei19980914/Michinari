@@ -159,7 +159,7 @@ def get_forecast_analytics(
     materials_out = []
     for material in materials:
         forecast = speed_service.compute_forecast_date(
-            session, goal, material, materials, today, treat_holiday_as_buffer
+            session, goal, material, today, treat_holiday_as_buffer
         )
         materials_out.append(
             ForecastEntryRead(

@@ -81,18 +81,6 @@ class MaterialRequiredError(DomainError):
         super().__init__("At least one material must be registered")
 
 
-class ResourceAllocationRequiredError(DomainError):
-    """資格試験目標の開始・再開時にリソース配分が未設定（どのスロットにも1分以上の配分が
-    無い）の場合（仕様書7.1）。
-
-    試験科目未登録・教材未登録と画面上で判別できるよう、VALIDATION_ERRORとは
-    別のエラーコードを持つ専用例外とする。読書目標は配分が任意のため対象外（R-64）。
-    """
-
-    def __init__(self) -> None:
-        super().__init__("Resource allocation must be configured")
-
-
 class ResourceAllocationExceededError(DomainError):
     """あるスロットへの配分時間の合計が、そのスロットの連続時間を超える場合
     （データ構造編5.2、仕様書NT-04）。"""

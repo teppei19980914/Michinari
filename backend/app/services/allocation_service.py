@@ -2,8 +2,10 @@
 仕様書6.2「リソース配分タブ」、要件定義書R-07・R-84〜R-87）。
 
 配分の上限はスロット単位で判定する（あるスロットについて、ACTIVEな目標の配分分数の合計が
-そのスロットの連続時間を超えないこと）。合計計算に含めるのは EXAM・READING の目標であり、
-WORK は対象外とする（配分の要否は「自由な時間に行う活動か否か」で決まる。R-64・R-74）。
+そのスロットの連続時間を超えないこと）。合計計算に含めるのは READING の目標のみであり、
+EXAM・WORK は対象外とする（EXAMは2026-12にスロット配分を撤廃し日次報告での直接入力に
+一本化、WORKは元々配分の要否は「自由な時間に行う活動か否か」で決まるため対象外。
+R-64・R-74）。
 """
 
 from dataclasses import dataclass
@@ -16,8 +18,8 @@ from app.models.resource import GoalSlotAllocation, ResourceSlot
 from app.services import slot_service
 from app.services.exceptions import ResourceAllocationExceededError, ValidationError
 
-#: リソース配分を持てない目標種別（要件定義書R-74）。
-_UNSUPPORTED_CATEGORIES = (GoalCategory.WORK,)
+#: リソース配分を持てない目標種別（要件定義書R-74。EXAMは2026-12のスロット撤廃で追加）。
+_UNSUPPORTED_CATEGORIES = (GoalCategory.WORK, GoalCategory.EXAM)
 
 #: 配分の合計計算に算入する目標の状態（PAUSED・CLOSEDは解放済みとして算入しない。仕様書7.1）。
 _COUNTED_STATUSES = (GoalStatus.ACTIVE,)
@@ -48,9 +50,9 @@ class SlotAllocationView:
 
 
 def ensure_allocatable(goal: Goal) -> None:
-    """リソース配分を設定できる目標かを検証する（WORKのみ不可）。"""
+    """リソース配分を設定できる目標かを検証する（READINGのみ可、EXAM・WORKは不可）。"""
     if goal.category in _UNSUPPORTED_CATEGORIES:
-        raise ValidationError("Resource allocation cannot be set for WORK goals")
+        raise ValidationError("Resource allocation cannot be set for this goal category")
 
 
 def get_allocation_minutes(session: Session, goal_id: int) -> dict[int, int]:

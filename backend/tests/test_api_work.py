@@ -257,37 +257,29 @@ def test_work_goal_cannot_set_slot_allocation(client):
 def test_work_goal_does_not_count_toward_slot_capacity(client):
     """仕事目標はスロット容量の合計計算に算入されない（要件定義書R-74）。
 
-    資格試験目標が枠を使い切っていても、仕事目標のactivateは配分超過にならない
-    （仕事はそもそも配分を持たないため）。
+    他の目標（読書）が枠を使い切っていても、仕事目標のactivateは配分超過にならない
+    （仕事はそもそも配分を持たないため）。資格試験目標は2026-12にスロット配分を撤廃した
+    ため、もはや配分を持つ側の例にはならない。
     """
     slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    exam_goal = _create_exam_goal(client)
-    client.put(
-        f"/api/v1/goals/{exam_goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 120}]},
-    )
-    subject = client.post(
-        f"/api/v1/goals/{exam_goal['id']}/subjects",
-        json={
-            "name": "科目A",
-            "exam_date_type": "RANGE",
-            "exam_date_from": "2026-06-01",
-            "exam_date_to": "2026-06-10",
-        },
+    reading_goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "読書目標A", "start_date": "2026-01-01"},
     ).json()
     client.post(
-        f"/api/v1/goals/{exam_goal['id']}/materials",
+        f"/api/v1/goals/{reading_goal['id']}/book",
         json={
-            "name": "教材A",
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
-            "subject_ids": [subject["id"]],
+            "title": "書籍A",
+            "total_pages": 300,
             "start_date": "2026-01-01",
-            "due_date_is_manual": False,
+            "due_date": "2026-12-31",
         },
     )
-    assert client.post(f"/api/v1/goals/{exam_goal['id']}/activate").status_code == 200
+    client.put(
+        f"/api/v1/goals/{reading_goal['id']}/slot-allocations",
+        json={"allocations": [{"slot_id": slot["id"], "minutes": 120}]},
+    )
+    assert client.post(f"/api/v1/goals/{reading_goal['id']}/activate").status_code == 200
 
     work_goal = _make_activatable_work_goal(client)
     response = client.post(f"/api/v1/goals/{work_goal['id']}/activate")

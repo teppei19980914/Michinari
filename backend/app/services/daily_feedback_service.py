@@ -179,7 +179,6 @@ def send_daily_feedback(
         material_entries=ai_context_exam.build_material_status_entries(
             session, active_materials, target_date, treat_holiday_as_buffer
         ),
-        slot_summary=ai_context_exam.build_slot_summary(session, active_materials, target_date),
         buffer_usage_rate=ai_context_exam.build_buffer_usage_rate_text(
             session, active_goals, target_date, treat_holiday_as_buffer
         ),

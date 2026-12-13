@@ -184,15 +184,6 @@ def test_deactivate_material(client):
     assert response.json()["is_active"] is False
 
 
-def test_slot_check_endpoint(client):
-    goal, subject_id = _create_goal_with_subject(client)
-    material = _create_material(client, goal["id"], [subject_id])
-
-    response = client.get(f"/api/v1/materials/{material['id']}/slot-check")
-    assert response.status_code == 200
-    assert response.json() == {"sufficient": False}
-
-
 def test_cycle_progress_endpoint(client, seeded_session):
     goal, subject_id = _create_goal_with_subject(client)
     material = _create_material(

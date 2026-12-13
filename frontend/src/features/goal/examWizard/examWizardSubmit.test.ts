@@ -1,21 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAndAllocateSimpleSlots, replaceMaterials, replaceSubjects } from './examWizardSubmit'
+import { replaceMaterials, replaceSubjects } from './examWizardSubmit'
 
 const createSubject = vi.hoisted(() => vi.fn())
 const deleteSubject = vi.hoisted(() => vi.fn())
 const createMaterial = vi.hoisted(() => vi.fn())
 const deleteMaterial = vi.hoisted(() => vi.fn())
-const updateSlotAllocations = vi.hoisted(() => vi.fn())
 vi.mock('../../../api/goals', () => ({
   createSubject,
   deleteSubject,
   createMaterial,
   deleteMaterial,
-  updateSlotAllocations,
 }))
-
-const createSlot = vi.hoisted(() => vi.fn())
-vi.mock('../../../api/resources', () => ({ createSlot }))
 
 const GOAL_ID = 5
 
@@ -77,49 +72,5 @@ describe('replaceMaterials', () => {
       required_environment: 'ANY',
       quality_metric_type: 'NONE',
     })
-  })
-})
-
-describe('createAndAllocateSimpleSlots', () => {
-  it('creates only a weekday slot and allocates its full duration when weekend hours are 0', async () => {
-    createSlot.mockResolvedValue({ id: 501 })
-
-    await createAndAllocateSimpleSlots(GOAL_ID, 2, 0)
-
-    expect(createSlot).toHaveBeenCalledOnce()
-    expect(createSlot).toHaveBeenCalledWith(
-      // environment はスロット自体の性質を表す列であり、`ANY`（制約なし）を許容しない
-      // （実機確認済み、resource_service._validate_slot_fields）。
-      expect.objectContaining({
-        start_time: '20:00',
-        end_time: '22:00',
-        environment: 'PC',
-        weekdays: [0, 1, 2, 3, 4],
-      }),
-    )
-    expect(updateSlotAllocations).toHaveBeenCalledWith(GOAL_ID, {
-      allocations: [{ slot_id: 501, minutes: 120 }],
-    })
-  })
-
-  it('creates both slots when both hours are entered', async () => {
-    createSlot.mockResolvedValueOnce({ id: 501 }).mockResolvedValueOnce({ id: 502 })
-
-    await createAndAllocateSimpleSlots(GOAL_ID, 2, 3)
-
-    expect(createSlot).toHaveBeenCalledTimes(2)
-    expect(updateSlotAllocations).toHaveBeenCalledWith(GOAL_ID, {
-      allocations: [
-        { slot_id: 501, minutes: 120 },
-        { slot_id: 502, minutes: 180 },
-      ],
-    })
-  })
-
-  it('does nothing when both hours are 0', async () => {
-    await createAndAllocateSimpleSlots(GOAL_ID, 0, 0)
-
-    expect(createSlot).not.toHaveBeenCalled()
-    expect(updateSlotAllocations).not.toHaveBeenCalled()
   })
 })

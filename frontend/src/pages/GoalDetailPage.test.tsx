@@ -153,6 +153,8 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.book')).toBeNull()
     expect(tabButton('goals.detail.tabs.workAssignment')).toBeNull()
+    // 資格試験目標は2026-12にスロット配分を撤廃したため配分タブを持たない。
+    expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()
   })
 
   it('shows the reading tabs for a reading goal', async () => {

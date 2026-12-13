@@ -468,16 +468,13 @@ def test_resume_stamps_the_resume_date_and_keeps_the_start_date(seeded_session):
 
 
 @pytest.fixture
-def exam_goal_with_material(seeded_session, monkeypatch):
-    """資格試験の目標（一時停止中・教材あり）。資源配分の検証は本テストの対象外のため通す。"""
+def exam_goal_with_material(seeded_session):
+    """資格試験の目標（一時停止中・教材あり）。資格試験目標は2026-12にスロット配分を
+    撤廃したため、resume_goalはリソース配分の検証を行わない（READING専用）。"""
     goal = make_exam_goal(seeded_session, status=GoalStatus.ACTIVE)
     _make_material(seeded_session, goal)
     goal.status = GoalStatus.PAUSED
     seeded_session.flush()
-    monkeypatch.setattr(
-        goal_service_lifecycle.allocation_service, "sum_allocated_minutes", lambda s, gid: 60
-    )
-    monkeypatch.setattr(goal_service_lifecycle, "_validate_allocation_capacity", lambda s, g: None)
     return goal
 
 

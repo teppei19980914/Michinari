@@ -42,7 +42,6 @@ export const QUERY_KEYS = {
    * Queryのキャッシュを経由せず都度取得するため（useMilestoneCelebrationQueue）、
    * 対応するキーは無い。 */
   goalMilestones: (goalId: number) => ['goal-milestones', goalId] as const,
-  materialSlotCheck: (materialId: number) => ['material-slot-check', materialId] as const,
   examTemplates: () => ['exam-templates'] as const,
   /** スケジュールタブ（開発Todo_スケジュール・ガントチャート_v1.1、単位3）。 */
   schedule: (goalId: number) => ['schedule', goalId] as const,

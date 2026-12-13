@@ -5,7 +5,6 @@ import pytest
 from app.ai import client as ai_client
 from app.ai import rate_limiter
 from app.services import export_progress, export_service_common
-from tests import api_allocation_helpers
 
 
 @pytest.fixture(autouse=True)
@@ -20,9 +19,7 @@ def _export_dir(monkeypatch, tmp_path):
 
 
 def _create_goal(client, name="目標A"):
-    goal = client.post("/api/v1/goals", json={"name": name, "start_date": "2026-01-01"}).json()
-    api_allocation_helpers.allocate(client, goal["id"])
-    return goal
+    return client.post("/api/v1/goals", json={"name": name, "start_date": "2026-01-01"}).json()
 
 
 def test_preview_returns_data_and_markdown(client):

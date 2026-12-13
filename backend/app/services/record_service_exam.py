@@ -4,7 +4,7 @@
 """
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -18,36 +18,18 @@ from app.constants.enums import (
 from app.constants.goal_transitions import GoalOperation
 from app.models.goal import Goal
 from app.models.material import Material
-from app.models.record import (
-    DailyGoalDiary,
-    DailyRecord,
-    StudyLog,
-    StudyLogSlotTime,
-    diary_text_expr,
-)
+from app.models.record import DailyGoalDiary, DailyRecord, StudyLog, diary_text_expr
 from app.schemas.schedule import ScheduleItemUpdateInput
-from app.services import (
-    allocation_service,
-    cycle_service,
-    goal_service,
-    quota_service,
-    schedule_service,
-    slot_service,
-    speed_service,
-)
+from app.services import cycle_service, goal_service, quota_service, schedule_service
 from app.services.exceptions import NotFoundError, ValidationError
 from app.services.record_service_common import (
     PreviousEntry,
-    SlotMinutes,
     _create_record,
     _ensure_category_not_reported,
     _ensure_finalizable_date,
     _get_category_state,
     _get_previous_entry,
-    _replace_slot_times,
     _set_category_state,
-    _total_minutes,
-    _validate_slot_minutes,
     get_daily_record,
     upsert_mood,
 )
@@ -105,16 +87,16 @@ def _load_goals(session: Session, goal_ids: set[int]) -> dict[int, Goal]:
 class StudyLogItem:
     """学習実績の登録入力（API層のスキーマから変換して渡す）。
 
-    投下時間は時間枠ごとに入力され（slot_minutes）、教材の minutes_spent はその合計として
-    サービス層が設定する（データ構造編5.4、仕様書6.5）。
+    投下時間は教材ごとの合計作業時間（分）を直接入力する（2026-12、スロット別内訳を撤廃）。
     """
 
     material_id: int
     amount_completed: float
     cycle_number: int | None
     quality_value: float | None
-    #: 時間枠が未入力の実績も成立する（投下時間は任意。ロジック・プロンプト編8.4）。
-    slot_minutes: SlotMinutes = field(default_factory=dict)
+    #: 未入力の実績も成立する（投下時間は任意。ロジック・プロンプト編8.4）。
+    #: 0はNoneと同じ「未入力」として扱う（実効速度の算出対象から除外するため、8.4）。
+    minutes: int | None = None
 
 
 def _upsert_study_log(
@@ -134,15 +116,11 @@ def _upsert_study_log(
     if study_log is None:
         study_log = StudyLog(daily_record_id=daily_record.id, material_id=material.id)
         session.add(study_log)
-    slot_minutes = _validate_slot_minutes(session, item.slot_minutes)
-    study_log.minutes_spent = _total_minutes(slot_minutes)
+    study_log.minutes_spent = item.minutes or None
     study_log.amount_completed = item.amount_completed
     study_log.cycle_number = cycle_number
     study_log.quality_value = quality
     session.flush()
-    _replace_slot_times(
-        session, StudyLogSlotTime, StudyLogSlotTime.study_log_id, study_log.id, slot_minutes
-    )
     return study_log
 
 
@@ -290,19 +268,6 @@ def finalize_record(
 
 
 @dataclass(frozen=True)
-class SlotDefaultMinutes:
-    """日次報告の時間枠別入力欄1つ分の既定値（仕様書6.5「初期値」）。
-
-    9.2の按分結果（計画上その時間枠でその教材に割り当たる分数）をそのまま初期値として
-    提示し、実績が異なる場合のみ利用者が上書きする。
-    """
-
-    slot_id: int
-    slot_name: str
-    minutes: int
-
-
-@dataclass(frozen=True)
 class QuotaItem:
     """指定日の教材別日次ノルマ（データ構造編6.2 GET /records/{date}/quota）。
 
@@ -319,8 +284,6 @@ class QuotaItem:
     quality_metric_type: QualityMetricType
     goal_id: int
     goal_name: str
-    #: 時間枠ごとの投下時間入力欄の既定値（配分済みの枠のみ。仕様書6.5）。
-    slot_defaults: list[SlotDefaultMinutes] = field(default_factory=list)
 
 
 def compute_daily_quota(session: Session, target_date: dt.date) -> list[QuotaItem]:
@@ -342,7 +305,6 @@ def compute_daily_quota(session: Session, target_date: dt.date) -> list[QuotaIte
         )
         .all()
     )
-    slot_defaults = _compute_slot_defaults(session, materials, target_date)
     results = []
     for material in materials:
         progress = cycle_service.get_material_progress(session, material)
@@ -360,48 +322,9 @@ def compute_daily_quota(session: Session, target_date: dt.date) -> list[QuotaIte
                 quality_metric_type=material.quality_metric_type,
                 goal_id=material.goal_id,
                 goal_name=material.goal.name,
-                slot_defaults=slot_defaults.get(material.id, []),
             )
         )
     return results
-
-
-def _compute_slot_defaults(
-    session: Session, materials: list[Material], target_date: dt.date
-) -> dict[int, list[SlotDefaultMinutes]]:
-    """material_id → 時間枠別入力欄の既定値（ロジック・プロンプト編9.2の按分結果）。
-
-    目標ごとに1回だけ按分を算出する（教材ごとに呼ぶとN+1になる。CLAUDE.md
-    パフォーマンスチェック）。
-    """
-    slots = slot_service.get_active_slots(session)
-    slot_names = {slot.id: slot.name for slot in slots}
-    slots_by_weekday = slot_service.group_slots_by_weekday(slots)
-
-    by_goal: dict[int, list[Material]] = {}
-    for material in materials:
-        by_goal.setdefault(material.goal_id, []).append(material)
-
-    defaults: dict[int, list[SlotDefaultMinutes]] = {}
-    for goal_id, goal_materials in by_goal.items():
-        weights = speed_service.compute_weights(session, goal_materials)
-        allocation = slot_service.allocate_day(
-            weights,
-            slots_by_weekday,
-            target_date,
-            allocation_service.get_allocation_minutes(session, goal_id),
-        )
-        for slot_id in sorted(allocation):
-            for material_id, minutes in allocation[slot_id].items():
-                rounded = int(minutes)
-                if rounded <= 0:
-                    continue
-                defaults.setdefault(material_id, []).append(
-                    SlotDefaultMinutes(
-                        slot_id=slot_id, slot_name=slot_names[slot_id], minutes=rounded
-                    )
-                )
-    return defaults
 
 
 def get_previous_diary_entry(

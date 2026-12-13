@@ -90,12 +90,16 @@
       "Bash(.venv/Scripts/python.exe -m ruff check . --fix)",
       "PowerShell(Get-Process node -ErrorAction SilentlyContinue)",
       "PowerShell(Get-CimInstance Win32_OperatingSystem)",
-      "Bash(python -c \"import ruff\")"
+      "Bash(python -c \"import ruff\")",
+      "Bash(pwd && python -c \" *)",
+      "Bash([ -f C:\\\\\\\\Users\\\\\\\\teppe\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\claude\\\\\\\\6a1bb08a99bc5d67\\\\\\\\96470426-f49f-45fa-a439-27a94aae8900\\\\\\\\tasks\\\\\\\\bh860wv4v.output ])",
+      "Bash(tail -n 0 -f C:\\\\\\\\Users\\\\\\\\teppe\\\\\\\\AppData\\\\\\\\Local\\\\\\\\Temp\\\\\\\\claude\\\\\\\\6a1bb08a99bc5d67\\\\\\\\96470426-f49f-45fa-a439-27a94aae8900\\\\\\\\tasks\\\\\\\\bh860wv4v.output)"
     ],
     "additionalDirectories": [
       "C:\\Users\\teppe\\AppData\\Local\\Temp\\claude\\c--Users-teppe-OneDrive-PersonalFolder-GitHubRepository-teppei19980914-Michinari\\de041801-f76b-4e1e-8ad4-0528604378b9\\scratchpad\\smoke_db",
       "C:\\Users\\teppe\\AppData\\Local\\Temp\\claude\\c--Users-teppe-OneDrive-PersonalFolder-GitHubRepository-teppei19980914-Michinari\\de041801-f76b-4e1e-8ad4-0528604378b9\\scratchpad",
-      "C:\\Users\\teppe\\OneDrive\\PersonalFolder\\GitHubRepository_teppei19980914\\Michinari-main-verify"
+      "C:\\Users\\teppe\\OneDrive\\PersonalFolder\\GitHubRepository_teppei19980914\\Michinari-main-verify",
+      "\\tmp"
     ]
   },
   "hooks": {

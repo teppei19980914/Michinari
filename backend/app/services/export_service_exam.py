@@ -55,10 +55,8 @@ from app.models.record import (
     DailyGoalDiary,
     DailyRecord,
     StudyLog,
-    StudyLogSlotTime,
     WeeklySummary,
 )
-from app.models.resource import ResourceSlot
 from app.services import (
     baseline_service,
     cycle_service,
@@ -155,10 +153,9 @@ def _build_summary(
 
 
 def _build_daily_records(session: Session, goal: Goal) -> list[dict]:
-    """実績推移（データ構造編7.1 daily_records）。
-
-    投下時間は教材ごとの合計（minutes）に加え、時間枠別の内訳（slot_minutes）も出力する
-    （schema_version 1.1）。時間枠が削除済みの内訳は名称を持たないため slot を null とする。
+    """実績推移（データ構造編7.1 daily_records）。投下時間は教材ごとの合計分数（minutes）を
+    直接入力した値をそのまま出力する（2026-12、EXAM目標のスロット内訳撤廃に伴い
+    slot_minutesの出力を廃止）。
     """
     material_ids = [material.id for material in goal.materials]
     if not material_ids:
@@ -167,7 +164,6 @@ def _build_daily_records(session: Session, goal: Goal) -> list[dict]:
     rows = (
         session.query(
             DailyRecord.record_date,
-            StudyLog.id,
             StudyLog.material_id,
             StudyLog.minutes_spent,
             StudyLog.amount_completed,
@@ -179,42 +175,17 @@ def _build_daily_records(session: Session, goal: Goal) -> list[dict]:
         .order_by(DailyRecord.record_date)
         .all()
     )
-    breakdown = _build_slot_minutes_by_study_log(session, [row[1] for row in rows])
     return [
         {
             "date": record_date.isoformat(),
             "material": material_names[material_id],
             "minutes": minutes,
-            "slot_minutes": breakdown.get(study_log_id, []),
             "amount": amount,
             "cycle": cycle,
             "quality": quality,
         }
-        for record_date, study_log_id, material_id, minutes, amount, cycle, quality in rows
+        for record_date, material_id, minutes, amount, cycle, quality in rows
     ]
-
-
-def _build_slot_minutes_by_study_log(
-    session: Session, study_log_ids: list[int]
-) -> dict[int, list[dict]]:
-    """study_log_id → 時間枠別内訳。1回のクエリでまとめて引く（N+1禁止）。"""
-    if not study_log_ids:
-        return {}
-    rows = (
-        session.query(
-            StudyLogSlotTime.study_log_id,
-            StudyLogSlotTime.minutes,
-            ResourceSlot.name,
-        )
-        .outerjoin(ResourceSlot, ResourceSlot.id == StudyLogSlotTime.slot_id)
-        .filter(StudyLogSlotTime.study_log_id.in_(study_log_ids))
-        .order_by(StudyLogSlotTime.study_log_id, StudyLogSlotTime.id)
-        .all()
-    )
-    result: dict[int, list[dict]] = {}
-    for study_log_id, minutes, slot_name in rows:
-        result.setdefault(study_log_id, []).append({"slot": slot_name, "minutes": minutes})
-    return result
 
 
 def _build_quality_trend(session: Session, materials: list[Material]) -> list[dict]:

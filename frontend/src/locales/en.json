@@ -257,18 +257,6 @@
         "unnamedSubject": "(Subject name not entered)",
         "addMaterial": "Add material"
       },
-      "step4": {
-        "description": "Set your study hours. You can fine-tune time slots for each day of the week later.",
-        "existingSlotsDescription": "Set the time to allocate to this goal within your registered time slots.",
-        "weekdayHoursLabel": "Hours on weekdays",
-        "weekendHoursLabel": "Hours on weekends",
-        "weekdayPreview": "Weekday study time: {{start}} – {{end}}",
-        "weekendPreview": "Weekend study time: {{start}} – {{end}}",
-        "timeDisclaimer": "Times are approximate",
-        "laterNotice": "You can fine-tune time slot details later",
-        "weekdaySlotName": "Weekday study time",
-        "weekendSlotName": "Weekend study time"
-      },
       "step5": {
         "cyclesUnit": "cycle(s)",
         "advancedSettingsNotice": "The load coefficient, required continuous time, environment tags, and quality metric method are created with their defaults. You can change them later from the goal details screen."
@@ -530,7 +518,6 @@
       "cycleLabel": "Cycle {{current}} of {{planned}}",
       "cycleProgress": "Cycle progress",
       "overallProgress": "Overall progress",
-      "slotInsufficientWarning": "No time slot satisfies this material's required continuous time and environment",
       "deactivate": "Deactivate this material"
     },
     "resourceAllocation": {
@@ -1964,7 +1951,6 @@
     "VALIDATION_ERROR": "There's an error in your input. Please check the fields showing an error and try again",
     "EXAM_SUBJECT_REQUIRED": "You need to register an exam subject to start this goal. Please register at least one on the \"Subjects\" tab",
     "MATERIAL_REQUIRED": "You need to register a material to start this goal. Please register at least one on the \"Materials\" tab",
-    "RESOURCE_ALLOCATION_REQUIRED": "You need to allocate study time to start this goal. Please set it on the \"Resource allocation\" tab",
     "RESOURCE_EXCEEDED": "You've scheduled more than the secured time in the selected time range. Please reduce the allocated time or move it to a different time range",
     "CYCLE_CONFLICT": "The planned cycle count can't be set below the number of cycles already completed. Please review the cycle count",
     "BOOK_ALREADY_EXISTS": "A book is already registered for this goal. Only 1 book can be registered",

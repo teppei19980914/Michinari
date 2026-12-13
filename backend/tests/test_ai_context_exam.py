@@ -10,7 +10,6 @@ import datetime as dt
 
 from app.constants.enums import (
     BaselineReason,
-    Environment,
     ExamDateType,
     ExamResultType,
     GoalCategory,
@@ -21,10 +20,9 @@ from app.constants.enums import (
 from app.models.goal import ExamSubject, Goal
 from app.models.material import Material, PlanBaseline
 from app.models.record import DailyGoalDiary, DailyRecord, ExamResult, StudyLog
-from app.models.resource import ResourceSlot, ResourceSlotWeekday
 from app.services import ai_context_exam, settings_service
 from app.services.record_service_exam import DiaryEntryItem, StudyLogItem
-from tests import ai_context_helpers, allocation_helpers
+from tests import ai_context_helpers
 
 
 def _make_goal(session, name="目標A", status=GoalStatus.ACTIVE):
@@ -63,22 +61,6 @@ def _make_material(session, goal, **overrides):
     session.add(material)
     session.flush()
     return material
-
-
-def _make_slot(session, start_time, end_time, weekdays, environment=Environment.ANY):
-    slot = ResourceSlot(
-        name="スロット",
-        start_time=start_time,
-        end_time=end_time,
-        environment=environment,
-        display_order=1,
-    )
-    session.add(slot)
-    session.flush()
-    for weekday in weekdays:
-        session.add(ResourceSlotWeekday(slot_id=slot.id, weekday=weekday))
-    session.flush()
-    return slot
 
 
 def _make_daily_record(session, record_date, state=RecordState.REPORTED, **overrides):
@@ -258,69 +240,12 @@ def test_build_material_status_entries_includes_forecast_when_computable(seeded_
         record = _make_daily_record(seeded_session, dt.date(2026, 8, day))
         _make_study_log(seeded_session, record, material, amount_completed=10.0, minutes_spent=60)
     monday = dt.date(2026, 8, 24)
-    slot = _make_slot(seeded_session, dt.time(19, 0), dt.time(21, 0), weekdays=list(range(7)))
-    allocation_helpers.allocate_full(seeded_session, goal.id, slot)
 
     entries = ai_context_exam.build_material_status_entries(
         seeded_session, [material], today=monday, treat_holiday_as_buffer=True
     )
 
     assert "完了予測日 2026-" in entries[0].text
-
-
-# --- build_slot_summary ---
-
-
-def test_build_slot_summary_reports_no_slots_when_none_active(seeded_session):
-    goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-
-    text = ai_context_exam.build_slot_summary(
-        seeded_session, [material], today=dt.date(2026, 8, 24)
-    )
-
-    assert "本日利用可能なスロットはありません" in text
-
-
-def test_build_slot_summary_allocates_hours_to_material(seeded_session):
-    goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-    monday = dt.date(2026, 8, 24)  # 2026-08-24は月曜日
-    slot = _make_slot(seeded_session, dt.time(20, 0), dt.time(22, 0), weekdays=[monday.weekday()])
-    allocation_helpers.allocate_full(seeded_session, goal.id, slot)
-
-    text = ai_context_exam.build_slot_summary(seeded_session, [material], today=monday)
-
-    assert "総利用可能時間: 2.0時間" in text
-    assert material.name in text
-
-
-def test_build_slot_summary_omits_material_with_no_allocated_hours(seeded_session):
-    goal = _make_goal(seeded_session)
-    matched = _make_material(
-        seeded_session, goal, name="PC教材", required_environment=Environment.PC
-    )
-    unmatched = _make_material(
-        seeded_session,
-        goal,
-        name="モバイル教材",
-        required_environment=Environment.MOBILE,
-        display_order=2,
-    )
-    monday = dt.date(2026, 8, 24)
-    slot = _make_slot(
-        seeded_session,
-        dt.time(20, 0),
-        dt.time(22, 0),
-        weekdays=[monday.weekday()],
-        environment=Environment.PC,
-    )
-    allocation_helpers.allocate_full(seeded_session, goal.id, slot)
-
-    text = ai_context_exam.build_slot_summary(seeded_session, [matched, unmatched], today=monday)
-
-    assert matched.name in text
-    assert unmatched.name not in text
 
 
 # --- build_buffer_usage_rate_text ---
@@ -352,7 +277,7 @@ def test_build_today_logs_text_formats_each_entry(seeded_session):
     items = [
         StudyLogItem(
             material_id=material.id,
-            slot_minutes={1: 45},
+            minutes=45,
             amount_completed=12.5,
             cycle_number=2,
             quality_value=80.0,
@@ -371,6 +296,25 @@ def test_build_today_logs_text_formats_each_entry(seeded_session):
 def test_build_today_logs_text_empty_when_no_items():
     text = ai_context_exam.build_today_logs_text([], {})
     assert "本日の実績入力はまだありません" in text
+
+
+def test_build_today_logs_text_reports_unentered_minutes(seeded_session):
+    goal = _make_goal(seeded_session)
+    material = _make_material(seeded_session, goal)
+    items = [
+        StudyLogItem(
+            material_id=material.id,
+            minutes=None,
+            amount_completed=5.0,
+            cycle_number=1,
+            quality_value=None,
+        )
+    ]
+    materials_by_id = {material.id: material}
+
+    text = ai_context_exam.build_today_logs_text(items, materials_by_id)
+
+    assert "時間未入力" in text
 
 
 # --- build_progress_summary / build_recent_activity_text ---

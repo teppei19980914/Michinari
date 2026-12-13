@@ -172,6 +172,13 @@ class TestFindShrunkTables:
         assert len(failures) == 1
         assert "goal" in failures[0]
 
+    def test_does_not_report_an_intentionally_dropped_table(self) -> None:
+        """設計変更で意図的に削除したテーブル（study_log_slot_time、2026-12の
+        資格試験目標スロット配分撤廃）は、消失しても異常として報告しない。"""
+        failures = find_shrunk_tables({"study_log_slot_time": 0}, {})
+
+        assert failures == []
+
 
 class TestVerifyMigration:
     """実データベースを壊さないことと、既存データを保ったまま適用できることを確かめる。"""

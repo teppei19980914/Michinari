@@ -16,7 +16,6 @@ import pytest
 
 from app.ai import client as ai_client
 from app.ai import rate_limiter
-from tests import api_allocation_helpers
 
 
 def _create_goal_with_subject(
@@ -56,7 +55,6 @@ def _create_material(client, goal_id, subject_ids, **overrides):
 def _make_active_goal_with_material(client, goal_name="目標A", **material_overrides):
     goal, subject_id = _create_goal_with_subject(client, name=goal_name)
     material = _create_material(client, goal["id"], [subject_id], **material_overrides)
-    api_allocation_helpers.allocate(client, goal["id"])
     activated = client.post(f"/api/v1/goals/{goal['id']}/activate")
     assert activated.status_code == 200, activated.text
     return goal, material
@@ -75,7 +73,7 @@ def test_register_progress_endpoint_creates_progress_only_record(client):
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ]
@@ -87,6 +85,8 @@ def test_register_progress_endpoint_creates_progress_only_record(client):
     assert body["exam_record_state"] == "PROGRESS_ONLY"
     assert len(body["study_logs"]) == 1
     assert body["study_logs"][0]["cycle_number"] == 1
+    # 投下時間は教材ごとの合計分数を直接入力する（2026-12、スロット別内訳を撤廃）。
+    assert body["study_logs"][0]["minutes_spent"] == 30
 
 
 def test_register_progress_endpoint_rejects_future_date(client):
@@ -99,7 +99,7 @@ def test_register_progress_endpoint_rejects_future_date(client):
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ]
@@ -135,7 +135,7 @@ def test_finalize_endpoint_marks_reported_and_reflects_in_today(client):
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ],
@@ -318,7 +318,7 @@ def test_finalize_endpoint_rejects_study_logs_together_with_invalid_schedule_ite
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ],
@@ -348,7 +348,7 @@ def test_progress_endpoint_rejects_update_after_reported(client):
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ]
@@ -544,59 +544,6 @@ def test_chat_endpoint_maps_ai_auth_required_error(client, monkeypatch):
 
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "AI_AUTH_REQUIRED"
-
-
-def test_quota_returns_slot_defaults_from_allocation(client):
-    """日次報告の時間枠別入力欄の既定値が、9.2の按分結果として返ること（仕様書6.5「初期値」）。"""
-    goal, material = _make_active_goal_with_material(client)
-    slot = api_allocation_helpers.ensure_slot(client)
-    target = dt.date.today().isoformat()
-
-    items = client.get(f"/api/v1/records/{target}/quota").json()
-
-    item = next(row for row in items if row["material_id"] == material["id"])
-    assert item["slot_defaults"] == [
-        {
-            "slot_id": slot["id"],
-            "slot_name": slot["name"],
-            "minutes": api_allocation_helpers.DEFAULT_ALLOCATION_MINUTES,
-        }
-    ]
-
-
-def test_quota_returns_no_slot_defaults_without_allocation(client):
-    """配分していない時間枠は既定値に現れないこと（9.2 手順0）。"""
-    goal, material = _make_active_goal_with_material(client)
-    api_allocation_helpers.create_slot(
-        client, name="未配分の枠", start_time="06:00:00", end_time="07:00:00"
-    )
-    target = dt.date.today().isoformat()
-
-    items = client.get(f"/api/v1/records/{target}/quota").json()
-
-    item = next(row for row in items if row["material_id"] == material["id"])
-    assert [default["slot_name"] for default in item["slot_defaults"]] == ["テスト用時間枠"]
-
-
-def test_quota_omits_slot_default_rounded_down_to_zero(client):
-    """按分結果が1分未満になる教材は既定値に現れないこと（0分の欄を並べない）。
-
-    1分の配分を2教材で分け合うと各0.5分となり、切り捨てで0分になる。
-    """
-    goal, first = _make_active_goal_with_material(client)
-    subject_id = client.get(f"/api/v1/goals/{goal['id']}").json()["exam_subjects"][0]["id"]
-    _create_material(client, goal["id"], [subject_id], name="教材B")
-    slot = api_allocation_helpers.ensure_slot(client)
-    client.put(
-        f"/api/v1/goals/{goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 1}]},
-    )
-    target = dt.date.today().isoformat()
-
-    items = client.get(f"/api/v1/records/{target}/quota").json()
-
-    assert all(item["slot_defaults"] == [] for item in items)
-    assert {item["material_id"] for item in items} >= {first["id"]}
 
 
 # --- 前回の記録ヒント（記録画面改善タスク2026-09-17） ---

@@ -12,7 +12,9 @@ from app.services import allocation_service, resource_service
 from app.services.exceptions import ResourceAllocationExceededError, ValidationError
 
 
-def _make_goal(session, category=GoalCategory.EXAM, status=GoalStatus.DRAFT, name="目標A") -> Goal:
+def _make_goal(
+    session, category=GoalCategory.READING, status=GoalStatus.DRAFT, name="目標A"
+) -> Goal:
     goal = Goal(category=category, name=name, start_date=dt.date(2026, 1, 1), status=status)
     session.add(goal)
     session.flush()
@@ -84,6 +86,16 @@ def test_replace_allocations_rejects_work_goal(db_session):
     """仕事目標は配分の対象外（要件定義書R-74）。"""
     slot = _make_slot(db_session)
     goal = _make_goal(db_session, category=GoalCategory.WORK)
+
+    with pytest.raises(ValidationError):
+        allocation_service.replace_allocations(db_session, goal, {slot.id: 30})
+
+
+def test_replace_allocations_rejects_exam_goal(db_session):
+    """資格試験目標は2026-12にスロット配分を撤廃したため対象外（日次報告での直接入力に
+    一本化）。"""
+    slot = _make_slot(db_session)
+    goal = _make_goal(db_session, category=GoalCategory.EXAM)
 
     with pytest.raises(ValidationError):
         allocation_service.replace_allocations(db_session, goal, {slot.id: 30})

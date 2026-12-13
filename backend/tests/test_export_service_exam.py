@@ -11,7 +11,6 @@ import pytest
 from app.ai import client as ai_client
 from app.ai import rate_limiter
 from app.constants.enums import (
-    Environment,
     ExamResultType,
     GoalStatus,
     PassingScoreType,
@@ -25,10 +24,8 @@ from app.models.record import (
     DailyRecord,
     ExamResult,
     StudyLog,
-    StudyLogSlotTime,
     WeeklySummary,
 )
-from app.models.resource import ResourceSlot
 from app.services import export_progress, export_service_common
 from app.services.export_service_common import ExportSelection
 
@@ -720,29 +717,14 @@ def test_execute_export_with_anonymize_records_progress_while_running(
     assert all(p.total == 2 for p in observed)
 
 
-def test_build_export_data_includes_slot_minutes_breakdown(seeded_session):
-    """実績推移に投下時間の時間枠別内訳が含まれること（データ構造編7.1、schema_version 1.1）。
-
-    時間枠が記録後に削除された内訳は名称を持たないため slot=None として出力される
-    （study_log_slot_time.slot_id は ON DELETE SET NULL）。
+def test_build_export_data_daily_records_use_the_directly_input_minutes(seeded_session):
+    """実績推移の投下時間は、教材ごとに直接入力された合計分数（minutes_spent）をそのまま
+    出力すること（2026-12、EXAM目標のスロット内訳撤廃により時間枠別の内訳は持たない）。
     """
     goal = _make_goal(seeded_session)
     _make_subject(seeded_session, goal)
     material = _make_material(seeded_session, goal)
-    _add_study_log(seeded_session, material, dt.date(2026, 1, 5))
-    study_log = seeded_session.query(StudyLog).filter_by(material_id=material.id).one()
-    slot = ResourceSlot(
-        name="夜",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.PC,
-        display_order=1,
-    )
-    seeded_session.add(slot)
-    seeded_session.flush()
-    seeded_session.add(StudyLogSlotTime(study_log_id=study_log.id, slot_id=slot.id, minutes=20))
-    seeded_session.add(StudyLogSlotTime(study_log_id=study_log.id, slot_id=None, minutes=10))
-    seeded_session.flush()
+    _add_study_log(seeded_session, material, dt.date(2026, 1, 5), minutes_spent=45)
 
     data = export_service_common.build_export_data(
         seeded_session,
@@ -754,7 +736,5 @@ def test_build_export_data_includes_slot_minutes_breakdown(seeded_session):
     )
 
     record = next(r for r in data["daily_records"] if r["date"] == "2026-01-05")
-    assert record["slot_minutes"] == [
-        {"slot": "夜", "minutes": 20},
-        {"slot": None, "minutes": 10},
-    ]
+    assert record["minutes"] == 45
+    assert "slot_minutes" not in record

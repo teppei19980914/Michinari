@@ -22,10 +22,8 @@ from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyGoalDiary, DailyRecord, StudyLog
 from app.services import (
-    allocation_service,
     baseline_service,
     cycle_service,
-    duration,
     goal_service,
     material_service,
     metrics_service,
@@ -33,7 +31,6 @@ from app.services import (
     setting_reader,
     speed_service,
 )
-from app.services import slot_service as slot_service_module
 from app.services.ai_context_common import _format_days_remaining
 from app.services.record_service_exam import DiaryEntryItem, StudyLogItem
 
@@ -211,7 +208,6 @@ def build_material_status_entries(
     entries: list[MaterialStatusEntry] = []
     for goal_materials in by_goal.values():
         goal = goal_materials[0].goal
-        contention = [m for m in goal.materials if m.is_active]
         for material in goal_materials:
             if today < material.start_date:
                 continue
@@ -220,13 +216,13 @@ def build_material_status_entries(
                 session, goal, material, today, treat_holiday_as_buffer
             )
             required_speed = speed_service.compute_required_speed(
-                session, goal, material, contention, today, treat_holiday_as_buffer
+                session, goal, material, today, treat_holiday_as_buffer
             )
             effective_speed = speed_service.compute_effective_speed(
                 session, material, progress.current_cycle
             )
             forecast = speed_service.compute_forecast_date(
-                session, goal, material, contention, today, treat_holiday_as_buffer
+                session, goal, material, today, treat_holiday_as_buffer
             )
             required_speed_text = (
                 f"{required_speed:.2f}{material.unit_label}/時間"
@@ -262,41 +258,6 @@ def build_material_status_entries(
     return entries
 
 
-def build_slot_summary(session: Session, materials: list[Material], today: dt.date) -> str:
-    """{{slot_summary}}: 本日利用可能なスロットと教材への割当（17.2）。
-
-    スロットごとの配分分数と、その内訳としての教材別割当を出力する。時間表示は
-    仕様書6.3の切り捨て規則に従う（duration.to_display_hours）。
-    """
-    slots = slot_service_module.get_active_slots(session)
-    slots_by_weekday = slot_service_module.group_slots_by_weekday(slots)
-    total_minutes = slot_service_module.compute_total_minutes_for_date(slots_by_weekday, today)
-    if total_minutes <= 0:
-        return "（本日利用可能なスロットはありません）"
-
-    slot_names = {slot.id: slot.name for slot in slots}
-    lines = [f"本日の総利用可能時間: {duration.to_display_hours(total_minutes)}時間"]
-    by_goal = _group_materials_by_goal(materials)
-
-    for goal_materials in by_goal.values():
-        goal = goal_materials[0].goal
-        weights = speed_service.compute_weights(session, goal_materials)
-        allocation = slot_service_module.allocate_day(
-            weights,
-            slots_by_weekday,
-            today,
-            allocation_service.get_allocation_minutes(session, goal.id),
-        )
-        for slot_id in sorted(allocation):
-            for material in goal_materials:
-                minutes = allocation[slot_id].get(material.id, 0.0)
-                if minutes > 0:
-                    lines.append(
-                        f"  ・{slot_names.get(slot_id, '時間枠')}／{material.name}: {minutes:.0f}分"
-                    )
-    return "\n".join(lines)
-
-
 def build_buffer_usage_rate_text(
     session: Session, goals: list[Goal], today: dt.date, treat_holiday_as_buffer: bool
 ) -> str:
@@ -320,8 +281,7 @@ def build_today_logs_text(items: list[StudyLogItem], materials_by_id: dict[int, 
     lines = []
     for item in items:
         material = materials_by_id[item.material_id]
-        total_minutes = sum(item.slot_minutes.values())
-        minutes_text = f"{total_minutes}分" if total_minutes else "時間未入力"
+        minutes_text = f"{item.minutes}分" if item.minutes else "時間未入力"
         cycle_text = f"{item.cycle_number}周目" if item.cycle_number is not None else "周回未指定"
         quality_text = f"、品質指標 {item.quality_value}" if item.quality_value is not None else ""
         lines.append(

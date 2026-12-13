@@ -1,15 +1,13 @@
 import { t } from '../locales/t'
 import { Button } from '../components/Button'
-import { totalMinutes } from '../features/goal/slotAllocationForm'
 import { Step1SelectTemplate } from '../features/goal/examWizard/Step1SelectTemplate'
 import { Step2SubjectsAndDates } from '../features/goal/examWizard/Step2SubjectsAndDates'
 import { Step3Materials } from '../features/goal/examWizard/Step3Materials'
-import { Step4TimeSlots } from '../features/goal/examWizard/Step4TimeSlots'
 import { Step5Confirm } from '../features/goal/examWizard/Step5Confirm'
 import { canProceedFromMaterials, canProceedFromSubjects } from '../features/goal/examWizard/examWizardValidation'
 import { useExamGoalWizard, type WizardStep } from '../features/goal/examWizard/useExamGoalWizard'
 
-const TOTAL_STEPS = 5
+const TOTAL_STEPS = 4
 
 function renderWizardStep(wizard: ReturnType<typeof useExamGoalWizard>) {
   switch (wizard.step) {
@@ -37,18 +35,6 @@ function renderWizardStep(wizard: ReturnType<typeof useExamGoalWizard>) {
       )
     case 4:
       return (
-        <Step4TimeSlots
-          rows={wizard.slotRows}
-          values={wizard.slotValues}
-          onChangeMinutes={wizard.setSlotMinutes}
-          weekdayHours={wizard.weekdayHours}
-          weekendHours={wizard.weekendHours}
-          onChangeWeekdayHours={wizard.setWeekdayHours}
-          onChangeWeekendHours={wizard.setWeekendHours}
-        />
-      )
-    case 5:
-      return (
         <Step5Confirm examName={wizard.examName} subjects={wizard.subjects} materials={wizard.materials} />
       )
   }
@@ -63,10 +49,6 @@ function canProceedFromCurrentStep(wizard: ReturnType<typeof useExamGoalWizard>)
     case 3:
       return canProceedFromMaterials(wizard.materials)
     case 4:
-      return wizard.hasExistingSlots
-        ? totalMinutes(wizard.slotValues) > 0
-        : (Number(wizard.weekdayHours) || 0) > 0 || (Number(wizard.weekendHours) || 0) > 0
-    case 5:
       return true
   }
 }
@@ -80,7 +62,6 @@ export function ExamGoalWizardPage() {
     1: wizard.goToStep2,
     2: wizard.goToStep3,
     3: wizard.goToStep4,
-    4: wizard.goToStep5,
   } as const
 
   return (
@@ -101,7 +82,7 @@ export function ExamGoalWizardPage() {
         >
           {t('common.action.back')}
         </Button>
-        {wizard.step === 5 ? (
+        {wizard.step === 4 ? (
           <Button disabled={wizard.isSubmitting} onClick={wizard.activate}>
             {t('goals.examWizard.startButton')}
           </Button>

@@ -318,47 +318,28 @@ def test_reading_goal_activates_without_allocation(client):
     assert response.json()["status"] == "ACTIVE"
 
 
-def test_reading_goal_competes_with_exam_for_slot_capacity(client):
-    """読書目標の配分も資格試験目標と同じスロット容量を奪い合う（R-64）。
+def test_reading_goal_competes_with_other_reading_goal_for_slot_capacity(client):
+    """読書目標の配分は他の読書目標と同じスロット容量を奪い合う（R-64）。
 
-    仕事目標（R-74）とは扱いが異なり、合計計算に算入される。
+    資格試験目標は2026-12にスロット配分を撤廃したため、もはや配分を奪い合う相手には
+    ならない（EXAM_TABSからresourceAllocationを除外、allocation_service._UNSUPPORTED_CATEGORIES
+    へEXAMを追加）。
     """
     slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    exam_goal = _create_exam_goal(client)
+    first_goal = _make_activatable_reading_goal(client)
     client.put(
-        f"/api/v1/goals/{exam_goal['id']}/slot-allocations",
+        f"/api/v1/goals/{first_goal['id']}/slot-allocations",
         json={"allocations": [{"slot_id": slot["id"], "minutes": 90}]},
     )
-    subject = client.post(
-        f"/api/v1/goals/{exam_goal['id']}/subjects",
-        json={
-            "name": "科目A",
-            "exam_date_type": "RANGE",
-            "exam_date_from": "2026-06-01",
-            "exam_date_to": "2026-06-10",
-        },
-    ).json()
-    client.post(
-        f"/api/v1/goals/{exam_goal['id']}/materials",
-        json={
-            "name": "教材A",
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
-            "subject_ids": [subject["id"]],
-            "start_date": "2026-01-01",
-            "due_date_is_manual": False,
-        },
-    )
-    assert client.post(f"/api/v1/goals/{exam_goal['id']}/activate").status_code == 200
+    assert client.post(f"/api/v1/goals/{first_goal['id']}/activate").status_code == 200
 
-    reading_goal = _make_activatable_reading_goal(client)
+    second_goal = _make_activatable_reading_goal(client)
     client.put(
-        f"/api/v1/goals/{reading_goal['id']}/slot-allocations",
+        f"/api/v1/goals/{second_goal['id']}/slot-allocations",
         json={"allocations": [{"slot_id": slot["id"], "minutes": 60}]},
     )
 
-    response = client.post(f"/api/v1/goals/{reading_goal['id']}/activate")
+    response = client.post(f"/api/v1/goals/{second_goal['id']}/activate")
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "RESOURCE_EXCEEDED"

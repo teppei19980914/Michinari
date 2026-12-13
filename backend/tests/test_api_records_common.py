@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 
 from app.constants.domain import CONTEXT_CATEGORIES_BY_PURPOSE
-from tests import api_allocation_helpers
 
 
 def _create_goal_with_subject(
@@ -50,7 +49,6 @@ def _create_material(client, goal_id, subject_ids, **overrides):
 def _make_active_goal_with_material(client, goal_name="目標A", **material_overrides):
     goal, subject_id = _create_goal_with_subject(client, name=goal_name)
     material = _create_material(client, goal["id"], [subject_id], **material_overrides)
-    api_allocation_helpers.allocate(client, goal["id"])
     activated = client.post(f"/api/v1/goals/{goal['id']}/activate")
     assert activated.status_code == 200, activated.text
     return goal, material
@@ -301,7 +299,7 @@ def test_finalize_reading_endpoint_does_not_block_exam_finalize(client):
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ],
@@ -353,7 +351,7 @@ def test_finalize_work_endpoint_does_not_block_exam_and_reading_finalize(client)
             "study_logs": [
                 {
                     "material_id": material["id"],
-                    "slot_minutes": api_allocation_helpers.slot_minutes_payload(client, 30),
+                    "minutes": 30,
                     "amount_completed": 10,
                 }
             ],

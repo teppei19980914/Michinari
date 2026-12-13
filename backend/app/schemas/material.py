@@ -72,7 +72,3 @@ class MaterialCycleProgressRead(BaseModel):
     speed: float | None
     sample_count: int
     quality_average: float | None
-
-
-class SlotCheckRead(BaseModel):
-    sufficient: bool
