@@ -54,7 +54,7 @@ def _make_material(session, goal, **overrides):
 def _log(material_id, **overrides):
     defaults = dict(
         material_id=material_id,
-        slot_minutes={},
+        minutes=None,
         amount_completed=10,
         cycle_number=1,
         quality_value=None,

@@ -303,7 +303,7 @@ def test_study_log_is_rejected_unless_goal_is_active(seeded_session, status):
             [
                 StudyLogItem(
                     material_id=material.id,
-                    slot_minutes={},
+                    minutes=0,
                     amount_completed=1,
                     cycle_number=1,
                     quality_value=None,
@@ -368,7 +368,7 @@ def test_active_goal_still_accepts_records(seeded_session):
         [
             StudyLogItem(
                 material_id=material.id,
-                slot_minutes={},
+                minutes=0,
                 amount_completed=1,
                 cycle_number=1,
                 quality_value=None,

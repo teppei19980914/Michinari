@@ -12,7 +12,6 @@ import datetime as dt
 import pytest
 
 from app.constants.enums import (
-    Environment,
     GoalCategory,
     GoalStatus,
     QualityMetricType,
@@ -20,7 +19,6 @@ from app.constants.enums import (
 )
 from app.models.material import Material
 from app.models.record import DailyRecord, WeeklySummary
-from app.models.resource import ResourceSlot
 from app.services import cycle_service, record_service_common, record_service_exam
 from app.services.exceptions import (
     BackdateLimitExceededError,
@@ -54,28 +52,10 @@ def _make_material(session, goal, **overrides):
     return material
 
 
-def _make_slot(session) -> ResourceSlot:
-    """時間枠を1件用意する。
-
-    投下時間は時間枠ごとに入力する仕様（仕様書6.5）になったため、実績の登録には登録済みの
-    時間枠が必要になる。
-    """
-    slot = ResourceSlot(
-        name="夜",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.PC,
-        display_order=1,
-    )
-    session.add(slot)
-    session.flush()
-    return slot
-
-
 def _log(material_id, **overrides):
     defaults = dict(
         material_id=material_id,
-        slot_minutes={},
+        minutes=None,
         amount_completed=10,
         cycle_number=1,
         quality_value=None,
@@ -106,21 +86,17 @@ def test_register_progress_updates_existing_study_log_for_same_material(seeded_s
     material = _make_material(seeded_session, goal)
     today = dt.date(2026, 3, 10)
 
-    slot = _make_slot(seeded_session)
-
     record_service_common.register_progress(seeded_session, today, [_log(material.id)], today)
     record = record_service_common.register_progress(
         seeded_session,
         today,
-        [_log(material.id, slot_minutes={slot.id: 45}, amount_completed=15)],
+        [_log(material.id, minutes=45, amount_completed=15)],
         today,
     )
 
     assert len(record.study_logs) == 1
     assert record.study_logs[0].amount_completed == 15
     assert record.study_logs[0].minutes_spent == 45
-    slot_times = record.study_logs[0].slot_times
-    assert [(row.slot_id, row.minutes) for row in slot_times] == [(slot.id, 45)]
 
 
 def test_register_progress_rejects_unknown_material(seeded_session):
@@ -156,17 +132,16 @@ def test_finalize_record_duplicate_goal_in_diary_entries_last_one_wins(seeded_se
 
 
 def test_register_progress_time_not_entered_is_excluded_from_speed_by_design(seeded_session):
-    """時間枠の入力が1件も無くても登録自体は成立し、投下時間はNULL（0ではない）となる
+    """投下時間の入力が無くても登録自体は成立し、投下時間はNULL（0ではない）となる
     （実効速度算出からの除外はspeed_service側の責務、ロジック・プロンプト編8.4）。"""
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     today = dt.date(2026, 3, 10)
 
     record = record_service_common.register_progress(
-        seeded_session, today, [_log(material.id, slot_minutes={})], today
+        seeded_session, today, [_log(material.id, minutes=None)], today
     )
     assert record.study_logs[0].minutes_spent is None
-    assert record.study_logs[0].slot_times == []
 
 
 def test_register_progress_cycle_number_override_is_respected(seeded_session):
@@ -570,47 +545,20 @@ def test_get_previous_diary_entry_returns_none_when_no_record_exists(seeded_sess
     assert entry is None
 
 
-# --- 時間枠別入力の検証（資格試験分） ---
+# --- 投下時間の単純入力（資格試験分、2026-12のスロット配分撤廃） ---
 
 
-def test_register_progress_rejects_negative_slot_minutes(seeded_session):
-    """時間枠ごとの投下時間は0以上（仕様書10章「数値範囲」）。"""
+def test_register_progress_treats_zero_minutes_as_not_entered(seeded_session):
+    """0分の入力はNone（未入力）と同じ扱いとなる（ロジック・プロンプト編8.4）。"""
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
-    slot = _make_slot(seeded_session)
-    today = dt.date(2026, 3, 10)
-
-    with pytest.raises(ValidationError):
-        record_service_common.register_progress(
-            seeded_session, today, [_log(material.id, slot_minutes={slot.id: -1})], today
-        )
-
-
-def test_register_progress_skips_zero_slot_minutes(seeded_session):
-    """0分の入力は内訳の行を作らない（データ構造編5.4）。合計も未入力（None）となる。"""
-    goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-    slot = _make_slot(seeded_session)
     today = dt.date(2026, 3, 10)
 
     record = record_service_common.register_progress(
-        seeded_session, today, [_log(material.id, slot_minutes={slot.id: 0})], today
+        seeded_session, today, [_log(material.id, minutes=0)], today
     )
 
-    assert record.study_logs[0].slot_times == []
     assert record.study_logs[0].minutes_spent is None
-
-
-def test_register_progress_rejects_unknown_slot(seeded_session):
-    """存在しない時間枠への投下時間は拒否する。"""
-    goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-    today = dt.date(2026, 3, 10)
-
-    with pytest.raises(ValidationError):
-        record_service_common.register_progress(
-            seeded_session, today, [_log(material.id, slot_minutes={9999: 30})], today
-        )
 
 
 # --- 週次要約の無効化（G4、開発Todo S06） ---
