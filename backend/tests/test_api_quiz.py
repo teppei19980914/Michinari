@@ -142,9 +142,7 @@ def test_get_today_quiz_excludes_other_goals(seeded_session, client):
     goal = make_exam_goal(seeded_session, name="目標A")
     other_goal = make_exam_goal(seeded_session, name="目標B")
     theme = seed_theme(seeded_session, goal, "メール関連", "本文", [dt.date(2026, 3, 9)])
-    other_theme = seed_theme(
-        seeded_session, other_goal, "別テーマ", "本文", [dt.date(2026, 3, 10)]
-    )
+    other_theme = seed_theme(seeded_session, other_goal, "別テーマ", "本文", [dt.date(2026, 3, 10)])
     _make_question(seeded_session, theme)
     _make_question(seeded_session, other_theme)
 

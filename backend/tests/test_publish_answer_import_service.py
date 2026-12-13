@@ -126,8 +126,8 @@ def test_import_remote_answers_applies_nothing_when_fetch_fails(seeded_session, 
 
     with pytest.raises(publish_client_service.PublishServerUnreachableError):
         publish_answer_import_service.import_remote_answers(
-        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
-    )
+            seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
+        )
 
     assert seeded_session.scalars(select(QuizAnswerLog)).all() == []
 
