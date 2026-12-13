@@ -24,9 +24,14 @@ rem 2026-12-12 with the newtonx_adk path dependency. The hook and this script
 rem share a lock file under .git/ to avoid that; wait briefly for it to clear,
 rem then hold our own lock for the rest of this script so the hook waits too.
 rem See OPERATIONS.md 7.4.
-set GIT_DIR=%~dp0..\.git
-set CHECKOUT_LOCK=%GIT_DIR%\git-automation-checkout.lock
-set BUILD_LOCK=%GIT_DIR%\build-in-progress.lock
+rem NOTE: do not name this variable GIT_DIR -- git treats that name as a
+rem git-dir override, so every git subprocess launched later in this process
+rem (uv run -> python -> pytest -> the git commands pytest's fixtures spawn
+rem in throwaway temp repos) would point at this repo's .git instead of
+rem discovering its own, and fail with exit 128. (2026-12-13)
+set REPO_GIT_DIR=%~dp0..\.git
+set CHECKOUT_LOCK=%REPO_GIT_DIR%\git-automation-checkout.lock
+set BUILD_LOCK=%REPO_GIT_DIR%\build-in-progress.lock
 set CHECKOUT_WAIT=0
 
 :checkout_wait

@@ -150,9 +150,7 @@ def upload_gantt(
     _raise_for_error(response)
 
 
-def delete_gantt(
-    base_url: str, api_token: str, local_goal_id: int, timeout_seconds: float
-) -> None:
+def delete_gantt(base_url: str, api_token: str, local_goal_id: int, timeout_seconds: float) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/gantt/{local_goal_id}",
@@ -175,9 +173,7 @@ def upload_vocab(
     _raise_for_error(response)
 
 
-def delete_vocab(
-    base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float
-) -> None:
+def delete_vocab(base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/vocab/{local_deck_id}",
@@ -200,9 +196,7 @@ def upload_quiz(
     _raise_for_error(response)
 
 
-def delete_quiz(
-    base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float
-) -> None:
+def delete_quiz(base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float) -> None:
     response = _request(
         "DELETE",
         f"{base_url}/api/v1/publish/quiz/{local_deck_id}",

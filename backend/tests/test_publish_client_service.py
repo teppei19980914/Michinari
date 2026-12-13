@@ -185,9 +185,7 @@ def test_upload_vocab_and_delete_vocab(monkeypatch):
 def test_upload_quiz_and_delete_quiz(monkeypatch):
     capture = {}
     _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
-    client_service.upload_quiz(
-        _BASE_URL, "api-token-1", 3, {"questions": []}, _TIMEOUT_SECONDS
-    )
+    client_service.upload_quiz(_BASE_URL, "api-token-1", 3, {"questions": []}, _TIMEOUT_SECONDS)
     assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/3"
 
     client_service.delete_quiz(_BASE_URL, "api-token-1", 3, _TIMEOUT_SECONDS)

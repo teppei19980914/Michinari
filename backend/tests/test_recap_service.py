@@ -244,9 +244,7 @@ def test_entry_texts_excludes_assistant_replies(seeded_session):
     day = dt.date(2026, 3, 9)
     finalize_diary(seeded_session, goal, day, diary_learned="日記本文")
     add_user_chat(seeded_session, goal, day, "利用者の発言", sequence=1)
-    add_user_chat(
-        seeded_session, goal, day, "AIの返信", sequence=2, role=ChatRole.ASSISTANT
-    )
+    add_user_chat(seeded_session, goal, day, "AIの返信", sequence=2, role=ChatRole.ASSISTANT)
     pending = recap_service.collect_pending_entries(seeded_session, goal, day, day)
 
     texts = recap_service.entry_texts(seeded_session, pending)
