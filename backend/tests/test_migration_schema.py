@@ -233,12 +233,15 @@ def test_chat_message_has_nullable_goal_id_column(db_session):
 
 
 def test_slot_allocation_migration_creates_tables_and_drops_resource_ratio():
-    """リソース配分のスロット単位化（f2b7c4a91d3e）で、配分・時間枠別内訳の3テーブルが
-    構築され、goal.resource_ratio が削除されていること（実装フェーズ分割計画書Phase28）。"""
+    """リソース配分のスロット単位化（f2b7c4a91d3e）で、配分・時間枠別内訳のテーブルが
+    構築され、goal.resource_ratio が削除されていること（実装フェーズ分割計画書Phase28）。
+    study_log_slot_time（EXAM専用の内訳）は後続のbb1557fb1c78（2026-12、資格目標の
+    スロット配分撤廃）で削除済みのため、headでは存在しないことを別途検証する。"""
     inspector = inspect(engine)
     tables = set(inspector.get_table_names())
 
-    assert {"goal_slot_allocation", "study_log_slot_time", "reading_log_slot_time"} <= tables
+    assert {"goal_slot_allocation", "reading_log_slot_time"} <= tables
+    assert "study_log_slot_time" not in tables
 
     goal_columns = {c["name"] for c in inspector.get_columns("goal")}
     assert "resource_ratio" not in goal_columns
@@ -248,15 +251,12 @@ def test_slot_allocation_migration_creates_tables_and_drops_resource_ratio():
 
 
 def test_slot_allocation_migration_slot_time_slot_id_is_nullable():
-    """時間枠別内訳の slot_id は NULL 許容であること（スロット削除時に ON DELETE SET NULL
-    で実績を残すため。データ構造編5.4、仕様書NT-09）。"""
+    """読書記録の時間枠別内訳の slot_id は NULL 許容であること（スロット削除時に
+    ON DELETE SET NULL で実績を残すため。データ構造編5.4、仕様書NT-09）。
+    study_log_slot_time（EXAM専用）はbb1557fb1c78（2026-12）で削除済みのため対象外。"""
     inspector = inspect(engine)
 
-    for table, log_column in (
-        ("study_log_slot_time", "study_log_id"),
-        ("reading_log_slot_time", "reading_log_id"),
-    ):
-        columns = {c["name"]: c for c in inspector.get_columns(table)}
-        assert columns["slot_id"]["nullable"] is True
-        assert columns[log_column]["nullable"] is False
-        assert columns["minutes"]["nullable"] is False
+    columns = {c["name"]: c for c in inspector.get_columns("reading_log_slot_time")}
+    assert columns["slot_id"]["nullable"] is True
+    assert columns["reading_log_id"]["nullable"] is False
+    assert columns["minutes"]["nullable"] is False
