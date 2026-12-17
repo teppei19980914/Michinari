@@ -170,7 +170,6 @@ function DailyReportSections({
           quotaItems={quota}
           targets={targets}
           draft={draft}
-          slotNames={slotNames}
           actions={actions.exam}
           isReported={reported.isExamReported}
           quickNoteMaxChars={quickNoteMaxChars}

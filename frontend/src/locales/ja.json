@@ -1181,7 +1181,7 @@
         "5": "5: とても良い"
       },
       "finalizeButton": "資格勉強の報告を確定する",
-      "slotMinutesLabel": "時間枠ごとの投下時間",
+      "minutesLabel": "投下時間（分）",
       "slotMinutesTotal": "投下時間の合計: {{minutes}}分",
       "noAllocatedSlots": "本日に該当する配分済みの時間枠はありません",
       "addSlotLabel": "他の時間枠を追加",
@@ -1286,9 +1286,7 @@
       "minutesUnavailable": "未入力",
       "amount": "完了分量",
       "cycle": "周回",
-      "qualityLabel": "品質指標",
-      "slotMinutes": "時間枠別内訳",
-      "slotUnknown": "削除済みの時間枠"
+      "qualityLabel": "品質指標"
     },
     "diary": {
       "title": "日記"

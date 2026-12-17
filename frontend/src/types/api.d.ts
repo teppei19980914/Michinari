@@ -477,23 +477,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/materials/{material_id}/slot-check": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Slot Check */
-        get: operations["get_slot_check_api_v1_materials__material_id__slot_check_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/materials/{material_id}/cycles": {
         parameters: {
             query?: never;
@@ -5211,8 +5194,6 @@ export interface components {
             goal_id: number;
             /** Goal Name */
             goal_name: string;
-            /** Slot Defaults */
-            slot_defaults: components["schemas"]["SlotDefaultMinutesRead"][];
         };
         /**
          * ReadingChatRequest
@@ -5954,23 +5935,6 @@ export interface components {
             /** Allocations */
             allocations?: components["schemas"]["SlotAllocationInput"][];
         };
-        /** SlotCheckRead */
-        SlotCheckRead: {
-            /** Sufficient */
-            sufficient: boolean;
-        };
-        /**
-         * SlotDefaultMinutesRead
-         * @description 日次報告の時間枠別入力欄の既定値（9.2の按分結果）。
-         */
-        SlotDefaultMinutesRead: {
-            /** Slot Id */
-            slot_id: number;
-            /** Slot Name */
-            slot_name: string;
-            /** Minutes */
-            minutes: number;
-        };
         /**
          * SlotMinutesInput
          * @description 時間枠1件分の投下時間（仕様書6.5「時間枠ごとの投下時間の入力」）。
@@ -6025,8 +5989,8 @@ export interface components {
         StudyLogInput: {
             /** Material Id */
             material_id: number;
-            /** Slot Minutes */
-            slot_minutes?: components["schemas"]["SlotMinutesInput"][];
+            /** Minutes */
+            minutes?: number | null;
             /** Amount Completed */
             amount_completed: number;
             /** Cycle Number */
@@ -6042,8 +6006,6 @@ export interface components {
             material_id: number;
             /** Minutes Spent */
             minutes_spent: number | null;
-            /** Slot Minutes */
-            slot_minutes: components["schemas"]["SlotMinutesRead"][];
             /** Amount Completed */
             amount_completed: number;
             /** Cycle Number */
@@ -7937,37 +7899,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaterialRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_slot_check_api_v1_materials__material_id__slot_check_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlotCheckRead"];
                 };
             };
             /** @description Validation Error */

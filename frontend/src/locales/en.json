@@ -1232,7 +1232,7 @@
         "5": "5: Very good"
       },
       "finalizeButton": "Finalize study report",
-      "slotMinutesLabel": "Time spent by time slot",
+      "minutesLabel": "Time spent (minutes)",
       "slotMinutesTotal": {
         "one": "Total time: {{minutes}} minute",
         "other": "Total time: {{minutes}} minutes"
@@ -1343,9 +1343,7 @@
       "minutesUnavailable": "Not entered",
       "amount": "Amount completed",
       "cycle": "Cycle",
-      "qualityLabel": "Quality metric",
-      "slotMinutes": "Breakdown by time slot",
-      "slotUnknown": "Deleted time slot"
+      "qualityLabel": "Quality metric"
     },
     "diary": {
       "title": "Diary"

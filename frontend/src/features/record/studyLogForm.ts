@@ -1,9 +1,4 @@
 import { subjectiveScaleFromNormalized } from './qualityInput'
-import {
-  buildSlotMinutesPayload,
-  initSlotMinutes,
-  type SlotMinutesFormValue,
-} from './slotMinutesForm'
 import type { QuotaItemRead, StudyLogInput } from '../../api/records'
 import type { components } from '../../types/api.d.ts'
 
@@ -11,17 +6,17 @@ type StudyLogRead = components['schemas']['StudyLogRead']
 
 /** 実績入力欄の1教材分の入力状態（文字列で保持し、送信直前に数値へ変換する）。
  *
- * 投下時間は単一の欄ではなく時間枠ごとの入力（slotMinutes）として保持し、教材の投下時間は
- * その合計とする（仕様書6.5、要件定義書R-14）。 */
+ * 投下時間は教材ごとの合計分を1つの欄に入力する単純な積み上げ方式とする
+ * （2026-12、開発Todo_資格目標スロット撤廃_v1.0。時間枠別の内訳はREADING専用として残る）。 */
 export type StudyLogFormValue = {
-  slotMinutes: SlotMinutesFormValue
+  minutes: string
   amountCompleted: string
   cycleNumber: string
   qualityValue: string
 }
 
 const EMPTY_VALUE: StudyLogFormValue = {
-  slotMinutes: {},
+  minutes: '',
   amountCompleted: '',
   cycleNumber: '',
   qualityValue: '',
@@ -45,7 +40,6 @@ export function initStudyLogFormValues(
     if (!existing) {
       result[item.material_id] = {
         ...EMPTY_VALUE,
-        slotMinutes: initSlotMinutes(item.slot_defaults, undefined),
         cycleNumber: String(item.current_cycle),
       }
       continue
@@ -57,7 +51,7 @@ export function initStudyLogFormValues(
           ? String(subjectiveScaleFromNormalized(existing.quality_value) ?? '')
           : String(existing.quality_value)
     result[item.material_id] = {
-      slotMinutes: initSlotMinutes(item.slot_defaults, existing.slot_minutes),
+      minutes: existing.minutes_spent === null ? '' : String(existing.minutes_spent),
       amountCompleted: String(existing.amount_completed),
       cycleNumber: String(existing.cycle_number),
       qualityValue: quality,
@@ -82,7 +76,7 @@ export function buildStudyLogPayload(
     .filter(([, value]) => value.amountCompleted.trim() !== '')
     .map(([materialId, value]) => ({
       material_id: Number(materialId),
-      slot_minutes: buildSlotMinutesPayload(value.slotMinutes),
+      minutes: value.minutes.trim() === '' ? null : Number(value.minutes),
       amount_completed: Number(value.amountCompleted),
       cycle_number: value.cycleNumber.trim() === '' ? null : Number(value.cycleNumber),
       quality_value: value.qualityValue.trim() === '' ? null : Number(value.qualityValue),
