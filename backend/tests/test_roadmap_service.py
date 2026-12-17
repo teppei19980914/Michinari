@@ -63,50 +63,75 @@ def _make_subject(db_session, goal_id, exam_date, name="科目A", display_order=
     return subject
 
 
-def _make_material(
+def _make_schedule_item(
     db_session,
     goal_id,
-    start_date,
-    due_date,
-    total_amount=100.0,
-    planned_cycles=1,
-    name="教材A",
-) -> Material:
-    material = Material(
+    planned_start_date,
+    planned_end_date,
+    *,
+    status=ScheduleItemStatus.NOT_STARTED,
+    display_order=1,
+    title="作業項目A",
+) -> ScheduleItem:
+    item = ScheduleItem(
         goal_id=goal_id,
-        name=name,
-        unit_label="問",
-        total_amount=total_amount,
-        planned_cycles=planned_cycles,
-        start_date=start_date,
-        due_date=due_date,
-        display_order=1,
+        title=title,
+        planned_start_date=planned_start_date,
+        planned_end_date=planned_end_date,
+        status=status,
+        display_order=display_order,
     )
-    db_session.add(material)
+    db_session.add(item)
     db_session.flush()
-    return material
+    return item
 
 
-def _add_baseline(
-    db_session,
-    material_id,
-    effective_from,
-    quota,
-    remaining_at_baseline=100.0,
-    reason=BaselineReason.INITIAL,
-) -> PlanBaseline:
-    baseline = PlanBaseline(
-        material_id=material_id,
-        effective_from=effective_from,
-        baseline_daily_quota=quota,
-        remaining_at_baseline=remaining_at_baseline,
-        plan_days_at_baseline=10,
-        planned_cycles_at_baseline=1,
-        reason=reason,
+def _mark_done(db_session, item: ScheduleItem, done_date: dt.date) -> None:
+    """作業項目をDONEにし、完了件数比率の算出（_schedule_completion_series）が参照する
+    ScheduleItemHistoryを記録する（schedule_service.compute_goal_completion_ratio・
+    roadmap_service._schedule_completion_seriesと同じ前提、D-13・D-14）。"""
+    item.status = ScheduleItemStatus.DONE
+    db_session.add(
+        ScheduleItemHistory(
+            schedule_item_id=item.id,
+            source=ScheduleUpdateSource.DAILY_REPORT,
+            record_date=done_date,
+            status=ScheduleItemStatus.DONE,
+            changed_at=dt.datetime.combine(done_date, dt.time(12, 0), tzinfo=dt.UTC),
+        )
     )
-    db_session.add(baseline)
     db_session.flush()
-    return baseline
+
+
+def _approve_revision(db_session, goal_id, schedule_item_id, decided_at: dt.datetime) -> None:
+    """承認済みのスケジュール修正（roadmap_service._replan_marksが参照する、D-08、
+    PlanBaselineの代替）。"""
+    proposal = ScheduleRevisionProposal(
+        goal_id=goal_id,
+        trigger=ScheduleRevisionTrigger.AUTO,
+        record_date=decided_at.date(),
+        status=ScheduleRevisionProposalStatus.RESOLVED,
+    )
+    db_session.add(proposal)
+    db_session.flush()
+    db_session.add(
+        ScheduleRevisionProposalItem(
+            proposal_id=proposal.id,
+            schedule_item_id=schedule_item_id,
+            kind=ScheduleRevisionItemKind.CHANGE,
+            before_planned_start_date=dt.date(2026, 1, 1),
+            before_planned_end_date=dt.date(2026, 1, 10),
+            before_status=ScheduleItemStatus.NOT_STARTED,
+            proposed_planned_start_date=dt.date(2026, 1, 5),
+            proposed_planned_end_date=dt.date(2026, 1, 15),
+            reason="遅れています",
+            decision=ScheduleRevisionDecision.APPROVED,
+            applied_planned_start_date=dt.date(2026, 1, 5),
+            applied_planned_end_date=dt.date(2026, 1, 15),
+            decided_at=decided_at,
+        )
+    )
+    db_session.flush()
 
 
 def _get_or_create_record(db_session, record_date) -> DailyRecord:
@@ -116,19 +141,6 @@ def _get_or_create_record(db_session, record_date) -> DailyRecord:
         db_session.add(record)
         db_session.flush()
     return record
-
-
-def _add_study_log(db_session, material_id, record_date, amount) -> None:
-    record = _get_or_create_record(db_session, record_date)
-    db_session.add(
-        StudyLog(
-            daily_record_id=record.id,
-            material_id=material_id,
-            amount_completed=amount,
-            cycle_number=1,
-        )
-    )
-    db_session.flush()
 
 
 def _add_feedback_message(
