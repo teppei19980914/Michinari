@@ -84,6 +84,50 @@ def compute_delay_kind(item: ScheduleItem, today: dt.date) -> ScheduleDelayKind 
     return None
 
 
+#: AIプロンプトへ埋め込むスケジュール行の整形（本書13.6 `_format_schedule_rows`と同じ形式）。
+#: schedule_revision_service（AI修正案）・ai_context_exam（日次フィードバック等）の両方が
+#: 同じ形式を使うため、ここへ集約する（CLAUDE.md DRYの原則、開発Todo_資格試験教材分量廃止・
+#: スケジュール統合_v1.0 D-09）。
+NO_SCHEDULE_ROWS_TEXT = "（作業項目がありません）"
+_DELAY_LABEL: dict[ScheduleDelayKind | None, str] = {
+    None: "なし",
+    ScheduleDelayKind.END_DELAY: "終了の遅れ",
+    ScheduleDelayKind.START_DELAY: "開始の遅れ",
+}
+
+
+def list_items_for_goal(session: Session, goal_id: int) -> list[ScheduleItem]:
+    """目標の作業項目を表示順に返す（AI修正案・AIプロンプト向け文脈の組み立てで共通利用）。"""
+    return list(
+        session.scalars(
+            select(ScheduleItem)
+            .where(ScheduleItem.goal_id == goal_id)
+            .order_by(ScheduleItem.display_order)
+        ).all()
+    )
+
+
+def format_schedule_rows_for_prompt(
+    items: list[ScheduleItem], today: dt.date, description_max_chars: int
+) -> str:
+    """スケジュール行をAIプロンプト向けの1行1項目のテキストに整形する（本書13.6）。"""
+    if not items:
+        return NO_SCHEDULE_ROWS_TEXT
+    lines = []
+    for item in items:
+        delay_label = _DELAY_LABEL[compute_delay_kind(item, today)]
+        description = (item.description or "").strip()[:description_max_chars] or "（なし）"
+        actual_start = item.actual_start_date.isoformat() if item.actual_start_date else "なし"
+        actual_end = item.actual_end_date.isoformat() if item.actual_end_date else "なし"
+        lines.append(
+            f"行ID: {item.id} / 作業項目: {item.title} / 作業内容: {description} / "
+            f"予定開始日: {item.planned_start_date.isoformat()} / "
+            f"予定終了日: {item.planned_end_date.isoformat()} / 状況: {item.status.value} / "
+            f"実績開始日: {actual_start} / 実績終了日: {actual_end} / 遅れ: {delay_label}"
+        )
+    return "\n".join(lines)
+
+
 def compute_goal_completion_ratio(session: Session, goal_id: int) -> float:
     """目標に属する作業項目のうち、状況がDONEの件数比率を算出する（0.0〜1.0）。
 

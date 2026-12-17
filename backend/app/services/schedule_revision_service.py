@@ -69,14 +69,8 @@ from app.services.exceptions import (
 
 _NO_WEEKLY_SUMMARIES_TEXT = "（まだ週次要約はありません）"
 _NO_RECENT_LOGS_TEXT = "（週次要約が無い過去日の記録はありません）"
-_NO_SCHEDULE_ROWS_TEXT = "（作業項目がありません）"
 _NO_REJECTIONS_TEXT = "（なし）"
 _NO_DEADLINE_TEXT = "なし"
-_DELAY_LABEL: dict[schedule_service.ScheduleDelayKind | None, str] = {
-    None: "なし",
-    schedule_service.ScheduleDelayKind.END_DELAY: "終了の遅れ",
-    schedule_service.ScheduleDelayKind.START_DELAY: "開始の遅れ",
-}
 
 
 def count_approved_changes(session: Session, goal: Goal) -> int:
@@ -113,16 +107,6 @@ def resolve_goal_due_date(goal: Goal) -> dt.date | None:
     if goal.category == GoalCategory.READING:
         return goal.book.due_date if goal.book is not None else None
     return None
-
-
-def _goal_items(session: Session, goal_id: int) -> list[ScheduleItem]:
-    return list(
-        session.scalars(
-            select(ScheduleItem)
-            .where(ScheduleItem.goal_id == goal_id)
-            .order_by(ScheduleItem.display_order)
-        ).all()
-    )
 
 
 def list_revision_candidate_goal_ids(
@@ -196,26 +180,6 @@ def get_proposal_or_raise(session: Session, proposal_id: int) -> ScheduleRevisio
     if proposal is None:
         raise NotFoundError("ScheduleRevisionProposal", proposal_id)
     return proposal
-
-
-def _format_schedule_rows(
-    items: list[ScheduleItem], today: dt.date, description_max_chars: int
-) -> str:
-    if not items:
-        return _NO_SCHEDULE_ROWS_TEXT
-    lines = []
-    for item in items:
-        delay_label = _DELAY_LABEL[schedule_service.compute_delay_kind(item, today)]
-        description = (item.description or "").strip()[:description_max_chars] or "（なし）"
-        actual_start = item.actual_start_date.isoformat() if item.actual_start_date else "なし"
-        actual_end = item.actual_end_date.isoformat() if item.actual_end_date else "なし"
-        lines.append(
-            f"行ID: {item.id} / 作業項目: {item.title} / 作業内容: {description} / "
-            f"予定開始日: {item.planned_start_date.isoformat()} / "
-            f"予定終了日: {item.planned_end_date.isoformat()} / 状況: {item.status.value} / "
-            f"実績開始日: {actual_start} / 実績終了日: {actual_end} / 遅れ: {delay_label}"
-        )
-    return "\n".join(lines)
 
 
 def _active_items_for_prompt(items: list[ScheduleItem]) -> list[ScheduleItem]:
@@ -329,7 +293,9 @@ def _call_ai(
             "today": today.isoformat(),
             "goal_category": goal.category.value,
             "goal_deadline": deadline.isoformat() if deadline is not None else _NO_DEADLINE_TEXT,
-            "schedule_rows": _format_schedule_rows(items, today, description_max_chars),
+            "schedule_rows": schedule_service.format_schedule_rows_for_prompt(
+                items, today, description_max_chars
+            ),
             "recent_rejections": _format_recent_rejections(session, goal, rejections_limit),
         },
         stages=stages,
@@ -342,8 +308,10 @@ def _call_ai(
         # それでも収まらない場合のみ中止する。
         active_items = _active_items_for_prompt(items)
         if len(active_items) < len(items):
-            context.fixed_variables["schedule_rows"] = _format_schedule_rows(
-                active_items, today, description_max_chars
+            context.fixed_variables["schedule_rows"] = (
+                schedule_service.format_schedule_rows_for_prompt(
+                    active_items, today, description_max_chars
+                )
             )
         if prompt_builder.exceeds_with_entries_emptied(template_body, context, max_chars):
             raise ScheduleRevisionPromptTooLongError(f"prompt exceeds the limit: goal_id={goal.id}")
@@ -538,7 +506,7 @@ def generate_proposal(
     """
     goal_service.ensure_goal_editable(goal)
 
-    items = _goal_items(session, goal.id)
+    items = schedule_service.list_items_for_goal(session, goal.id)
     items_by_id = {item.id: item for item in items}
 
     if trigger == ScheduleRevisionTrigger.AUTO:

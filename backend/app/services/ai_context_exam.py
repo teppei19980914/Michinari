@@ -10,55 +10,30 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.ai.prompt_builder import DatedLogEntry, MaterialStatusEntry
-from app.constants.enums import (
-    BaselineReason,
-    ExamResultType,
-    GoalCategory,
-    GoalStatus,
-    Granularity,
-    RecordState,
-)
+from app.constants.app_setting_keys import SCHEDULE_REVISION_DESCRIPTION_MAX_CHARS_IN_PROMPT
+from app.constants.enums import ExamResultType, GoalCategory, GoalStatus, Granularity, RecordState
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyGoalDiary, DailyRecord, StudyLog
 from app.services import (
-    baseline_service,
-    cycle_service,
     goal_service,
     material_service,
     metrics_service,
-    quota_service,
+    schedule_service,
     setting_reader,
-    speed_service,
 )
 from app.services.ai_context_common import _format_days_remaining
 from app.services.record_service_exam import DiaryEntryItem, StudyLogItem
 
 #: 総括レポート向けの月次集約粒度（ロジック・プロンプト編17.5「{{quality_trend}}:
-#: 品質指標の推移（周回別、月次集約）」）。
+#: 品質指標の推移（記録日別、月次集約）」）。
 _RETROSPECTIVE_QUALITY_GRANULARITY = Granularity.MONTH
 
-#: リプラン契機の表記（AIプロンプトのデータ部分へ差し込む生成テキスト。frontendのja.jsonとは
+#: 受験結果の表記（AIプロンプトのデータ部分へ差し込む生成テキスト。frontendのja.jsonとは
 #: 別）。末尾に追記する応答言語の指示（`orchestration._append_language_directive`）だけでは
 #: この箇所のような列挙型ラベルは翻訳されないため、`display.locale`に応じて辞書ごと切り替える
-#: （2026-10-09の設計検討、日英i18n対応）。この対応は列挙型ラベル（本辞書・
-#: `_EXAM_RESULT_LABELS_*`）のみが対象で、周辺の自由文言（「未登録」「氏名:」等）は
-#: 未対応（既知の制限、スコープ外として確認済み）。
-_BASELINE_REASON_LABELS_JA = {
-    BaselineReason.INITIAL: "初期設定",
-    BaselineReason.REPLAN: "リプラン",
-    BaselineReason.EXAM_DATE_FIXED: "受験日確定",
-    BaselineReason.MATERIAL_CHANGED: "教材変更",
-    BaselineReason.CYCLE_CHANGED: "周回数変更",
-}
-_BASELINE_REASON_LABELS_EN = {
-    BaselineReason.INITIAL: "initial setup",
-    BaselineReason.REPLAN: "replan",
-    BaselineReason.EXAM_DATE_FIXED: "exam date fixed",
-    BaselineReason.MATERIAL_CHANGED: "material changed",
-    BaselineReason.CYCLE_CHANGED: "cycle count changed",
-}
-
+#: （2026-10-09の設計検討、日英i18n対応）。この対応は列挙型ラベル（本辞書）のみが対象で、
+#: 周辺の自由文言（「未登録」「氏名:」等）は未対応（既知の制限、スコープ外として確認済み）。
 _EXAM_RESULT_LABELS_JA = {
     ExamResultType.PASS: "合格",
     ExamResultType.FAIL: "不合格",

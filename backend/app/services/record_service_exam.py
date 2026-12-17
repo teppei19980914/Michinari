@@ -252,66 +252,6 @@ def finalize_record(
     return record
 
 
-@dataclass(frozen=True)
-class QuotaItem:
-    """指定日の教材別日次ノルマ（データ構造編6.2 GET /records/{date}/quota）。
-
-    unit_label・quality_metric_type はSC-06/SC-07の実績入力欄（数量の単位表示、
-    品質指標の入力形式切替）に必要なため保持する（仕様書6.5）。
-    """
-
-    material_id: int
-    material_name: str
-    unit_label: str
-    current_cycle: int
-    planned_cycles: int
-    daily_quota: float
-    quality_metric_type: QualityMetricType
-    goal_id: int
-    goal_name: str
-
-
-def compute_daily_quota(session: Session, target_date: dt.date) -> list[QuotaItem]:
-    """進行中の全教材について、当日が学習期間内（開始日〜締切）の教材の日次ノルマを
-    算出する（仕様書6.5）。開始日前の教材は対象外とする（先行着手した実績は日記欄で
-    記録する運用とし、ノルマ未算出の状態でSC-06/SC-07/SC-01に混在させない）。
-    """
-    treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
-    # material.goal を後段でgoalの参照に使うため joinedload で事前取得する（N+1禁止、CLAUDE.md）。
-    materials = (
-        session.query(Material)
-        .join(Goal, Material.goal_id == Goal.id)
-        .options(joinedload(Material.goal))
-        .filter(
-            Goal.status == GoalStatus.ACTIVE,
-            Material.is_active.is_(True),
-            Material.start_date <= target_date,
-            Material.due_date >= target_date,
-        )
-        .all()
-    )
-    results = []
-    for material in materials:
-        progress = cycle_service.get_material_progress(session, material)
-        daily_quota = quota_service.compute_material_quota(
-            session, material.goal, material, target_date, treat_holiday_as_buffer
-        )
-        results.append(
-            QuotaItem(
-                material_id=material.id,
-                material_name=material.name,
-                unit_label=material.unit_label,
-                current_cycle=progress.current_cycle,
-                planned_cycles=material.planned_cycles,
-                daily_quota=daily_quota,
-                quality_metric_type=material.quality_metric_type,
-                goal_id=material.goal_id,
-                goal_name=material.goal.name,
-            )
-        )
-    return results
-
-
 def get_previous_diary_entry(
     session: Session, goal_id: int, before_date: dt.date
 ) -> PreviousEntry | None:
