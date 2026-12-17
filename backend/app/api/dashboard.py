@@ -1,14 +1,14 @@
 """ダッシュボードのAPI（仕様書6.1 SC-01、実装フェーズ分割計画書Phase6）。
 
-Phase2〜5で実装・テスト済みのサービス（cycle_service・quota_service・speed_service・
-threshold_service・metrics_service・slot_service・calendar_service・material_service）を
-呼び出して組み立てるだけの薄い層。新たな業務ロジックはここに書かない（データ構造編8.1
-「api層: 業務ロジックの記述」禁止）。
+Phase2〜5で実装・テスト済みのサービス（metrics_service・slot_service・calendar_service・
+material_service・schedule_service）を呼び出して組み立てるだけの薄い層。新たな業務ロジックは
+ここに書かない（データ構造編8.1「api層: 業務ロジックの記述」禁止）。
 
-目標単位の集計値（全体進捗率・完了予測日との乖離）は、ロジック・プロンプト編13.2が
-定める「教材ごとの値の平均を目標単位の参考値として表示する」という考え方を、
-完了予測日の乖離にも同様に適用したもの（教材ごとの単位・締切が異なり単純合算できない
-ため）。残日数は目標配下の試験科目のうち最も近い受験日までの日数とする。
+目標単位の全体進捗率は、教材分量の廃止に伴い作業項目（ScheduleItem）の完了件数比率
+（schedule_service.compute_goal_completion_ratio）で算出する（開発Todo_資格試験教材分量
+廃止・スケジュール統合_v1.0 D-11・D-14）。完了予測日との乖離・警告・強制リプランは
+算出根拠（速度・ノルマ）ごと廃止した（D-06）。残日数は目標配下の試験科目のうち
+最も近い受験日までの日数とする。
 """
 
 import datetime as dt
@@ -22,39 +22,32 @@ from app.constants.app_setting_keys import DASHBOARD_REPORT_RATE_WINDOW_DAYS
 from app.constants.enums import GoalCategory
 from app.database import get_db
 from app.models.goal import Goal
-from app.models.material import Material
 from app.models.record import WeeklySummary
 from app.schemas.dashboard import (
     DashboardRead,
     GoalCardRead,
     GoalQuizCountRead,
     GoalStatsRead,
-    MaterialSpeedRead,
     OnThisDayRead,
-    TodayQuotaEntryRead,
+    TodayScheduleItemRead,
     WeeklyDigestRead,
 )
 from app.services import (
     ai_context_common,
     calendar_service,
-    cycle_service,
     goal_service,
     material_service,
     metrics_service,
     on_this_day_service,
     quiz_service,
-    quota_service,
     record_service_common,
-    record_service_exam,
     roadmap_service,
     schedule_revision_service,
+    schedule_service,
     setting_reader,
     settings_service,
     slot_service,
-    speed_service,
-    threshold_service,
 )
-from app.services.speed_service import EffectiveSpeed
 
 router = APIRouter(tags=["dashboard"])
 
@@ -71,8 +64,9 @@ def _resolve_roadmap_summary(
 ) -> tuple[float | None, bool]:
     """道のりマップ縮小版向けの進捗比率・達成フラグ（開発Todo_道のりマップ_v1.0.md §0 U15）。
 
-    新規の重い算出は行わず、既存のprogress_rate（EXAMは教材平均、READINGは書籍の派生値）を
-    再利用する。WORKのみ進捗量の概念が無いため、現評価期間に対する経過日数の割合を使う
+    新規の重い算出は行わず、既存のprogress_rate（EXAMは作業項目の完了件数比率、READINGは
+    書籍の派生値）を再利用する。WORKのみ進捗量の概念が無いため、現評価期間に対する
+    経過日数の割合を使う
     （roadmap_serviceの_work_roadmapと同じ算出、CLAUDE.md DRYの原則）。
     """
     if category == GoalCategory.WORK:
@@ -86,45 +80,21 @@ def _resolve_roadmap_summary(
 def _build_goal_card_and_stats(
     session: Session,
     goal: Goal,
-    materials: list[Material],
     today: dt.date,
-    today_day_type,
     treat_holiday_as_buffer: bool,
     report_rate_window_days: int,
-    effective_speed_by_material: dict[int, EffectiveSpeed | None],
 ) -> tuple[GoalCardRead, GoalStatsRead]:
-    """1目標分の目標カード・統計サマリを組み立てる（材料ごとの計算を1回ずつ行い使い回す、
-    CLAUDE.md パフォーマンスチェック: N+1禁止）。
+    """1目標分の目標カード・統計サマリを組み立てる。
+
+    全体進捗率は作業項目（ScheduleItem）の完了件数比率（D-14と同じ算出、CLAUDE.md DRYの
+    原則）。READING/WORKは呼び出し側でprogress_rateを上書き・対象外にするため、ここでは
+    EXAMのみ算出する（元々READING/WORKはschedule_item自体を持たないため0.0になってしまい
+    「対象外」の意味が失われるのを避ける）。
     """
-    progresses = {m.id: cycle_service.get_material_progress(session, m) for m in materials}
-    quotas = {
-        m.id: quota_service.compute_material_quota(session, goal, m, today, treat_holiday_as_buffer)
-        for m in materials
-    }
-    forecasts = {
-        m.id: speed_service.compute_forecast_date(session, goal, m, today, treat_holiday_as_buffer)
-        for m in materials
-    }
-    for material in materials:
-        effective_speed_by_material[material.id] = speed_service.compute_effective_speed(
-            session, material, progresses[material.id].current_cycle
-        )
-
-    progress_rate = metrics_service.compute_goal_overall_progress_rate(materials, progresses)
-    deviations = [
-        forecast.overrun_days
-        for forecast in forecasts.values()
-        if forecast.overrun_days is not None
-    ]
-    forecast_deviation_days = sum(deviations) / len(deviations) if deviations else None
-
-    has_warning = any(
-        threshold_service.check_warning(session, m.id, today, today_day_type, quotas[m.id])
-        for m in materials
-    )
-    has_forced_replan = any(
-        threshold_service.check_forced_replan(session, forecasts[m.id].overrun_days)
-        for m in materials
+    progress_rate = (
+        schedule_service.compute_goal_completion_ratio(session, goal.id)
+        if goal.category == GoalCategory.EXAM
+        else None
     )
 
     card = GoalCardRead(
@@ -133,27 +103,8 @@ def _build_goal_card_and_stats(
         category=goal.category,
         progress_rate=progress_rate,
         remaining_days=_goal_remaining_days(goal, today),
-        forecast_deviation_days=forecast_deviation_days,
-        has_warning=has_warning,
-        has_forced_replan=has_forced_replan,
-        roadmap_overrun_days=(
-            forecast_deviation_days if goal.category == GoalCategory.EXAM else None
-        ),
     )
 
-    material_speeds = [
-        MaterialSpeedRead(
-            material_id=material.id,
-            material_name=material.name,
-            unit_label=material.unit_label,
-            speed=(
-                effective_speed_by_material[material.id].speed
-                if effective_speed_by_material[material.id] is not None
-                else None
-            ),
-        )
-        for material in materials
-    ]
     stats = GoalStatsRead(
         goal_id=goal.id,
         goal_name=goal.name,
@@ -166,7 +117,6 @@ def _build_goal_card_and_stats(
         buffer_usage_rate=metrics_service.compute_buffer_usage_rate(
             session, goal, today, treat_holiday_as_buffer
         ),
-        material_speeds=material_speeds,
     )
     return card, stats
 
@@ -212,37 +162,34 @@ def _build_weekly_digest(session: Session, goal: Goal, today: dt.date) -> Weekly
     )
 
 
-def _build_today_quota(
-    session: Session,
-    today: dt.date,
-    materials_by_id: dict[int, Material],
-    effective_speed_by_material: dict[int, EffectiveSpeed | None],
-) -> list[TodayQuotaEntryRead]:
-    """材料情報はmaterials_by_id（呼び出し側で目標一覧を辿る際に一括収集済み）から引く。
-    1件ずつDBへ問い合わせない（CLAUDE.md パフォーマンスチェック: N+1禁止）。
+def _build_today_schedule_items(
+    session: Session, today: dt.date, exam_goal_ids: set[int]
+) -> list[TodayScheduleItemRead]:
+    """本日のノルマ（D-03。数量ではなく作業項目のうち本日の報告対象になる行の一覧とする）。
+    判定は`GET /records/{date}/schedule-items`と同じ`list_schedule_items_for_report`を
+    再利用する（CLAUDE.md DRYの原則）。対象は資格試験目標のみ（読書・仕事は書籍・案件カード
+    側で進捗を表示するため対象外、旧compute_daily_quotaと同じ絞り込み）。
     """
+    if not exam_goal_ids:
+        return []
     entries = []
-    for item in record_service_exam.compute_daily_quota(session, today):
-        material = materials_by_id[item.material_id]
-        effective_speed = effective_speed_by_material.get(item.material_id)
-        target_minutes = (
-            item.daily_quota / effective_speed.speed * 60
-            if effective_speed is not None and effective_speed.speed > 0
-            else None
-        )
-        entries.append(
-            TodayQuotaEntryRead(
-                material_id=item.material_id,
-                material_name=item.material_name,
-                current_cycle=item.current_cycle,
-                planned_cycles=item.planned_cycles,
-                daily_quota=item.daily_quota,
-                unit_label=material.unit_label,
-                target_minutes=target_minutes,
-                goal_id=item.goal_id,
-                goal_name=item.goal_name,
+    for goal_items in schedule_service.list_schedule_items_for_report(session, today):
+        if goal_items.goal_id not in exam_goal_ids:
+            continue
+        for item in goal_items.items:
+            if not item.default_visible:
+                continue
+            entries.append(
+                TodayScheduleItemRead(
+                    schedule_item_id=item.id,
+                    title=item.title,
+                    planned_start_date=item.planned_start_date,
+                    planned_end_date=item.planned_end_date,
+                    status=item.status,
+                    goal_id=goal_items.goal_id,
+                    goal_name=goal_items.goal_name,
+                )
             )
-        )
     return entries
 
 
@@ -258,27 +205,19 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
     goal_ids_with_pending_revision = schedule_revision_service.list_goal_ids_with_pending_proposal(
         session, [goal.id for goal in active_goals]
     )
-    effective_speed_by_material: dict[int, EffectiveSpeed | None] = {}
-    materials_by_id: dict[int, Material] = {}
 
     goal_cards: list[GoalCardRead] = []
     goal_stats: list[GoalStatsRead] = []
     for goal in active_goals:
-        materials = material_service.list_active_materials(goal)
-        materials_by_id.update({m.id: m for m in materials})
         card, stats = _build_goal_card_and_stats(
             session,
             goal,
-            materials,
             today,
-            today_day_type,
             treat_holiday_as_buffer,
             report_rate_window_days,
-            effective_speed_by_material,
         )
         if goal.category == GoalCategory.READING and goal.book is not None:
             # 読書目標は残日数・ページ進捗（任意）を書籍の派生値で表示する（要件定義書R-71）。
-            # 完了予測日との乖離・警告・強制リプランは対象外（EXAM専用の計画管理のため）。
             book_read = serialize_book(session, goal.book)
             card = card.model_copy(
                 update={
@@ -321,7 +260,8 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
         if goal.category == GoalCategory.EXAM
     ]
 
-    today_quota = _build_today_quota(session, today, materials_by_id, effective_speed_by_material)
+    exam_goal_ids = {goal.id for goal in active_goals if goal.category == GoalCategory.EXAM}
+    today_schedule_items = _build_today_schedule_items(session, today, exam_goal_ids)
 
     slots_by_weekday = slot_service.group_slots_by_weekday(slot_service.get_active_slots(session))
     available_slot_names = [slot.name for slot in slots_by_weekday.get(today.weekday(), [])]
@@ -348,7 +288,7 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
         report_rate_window_days=report_rate_window_days,
         goal_cards=goal_cards,
         goal_stats=goal_stats,
-        today_quota=today_quota,
+        today_schedule_items=today_schedule_items,
         available_slot_names=available_slot_names,
         has_ever_reported_record=record_service_common.has_any_reported_record(session),
         weekly_digests=weekly_digests,

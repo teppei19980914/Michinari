@@ -17,18 +17,6 @@ class AppSettingNotFoundError(DomainError):
         super().__init__(f"app_setting has no key='{key}'")
 
 
-class PlannedCyclesBelowCompletedError(DomainError):
-    """予定周回数を、既に完了した周回数未満へ変更しようとした場合（ロジック・プロンプト編 6.4）。"""
-
-    def __init__(self, current_cycle: int, new_planned_cycles: int) -> None:
-        self.current_cycle = current_cycle
-        self.new_planned_cycles = new_planned_cycles
-        super().__init__(
-            f"Planned cycles ({new_planned_cycles}) cannot be less than "
-            f"the current cycle ({current_cycle})"
-        )
-
-
 class NotFoundError(DomainError):
     """指定されたIDのエンティティが存在しない場合（API層でNOT_FOUNDへ変換、データ構造編6.3）。"""
 

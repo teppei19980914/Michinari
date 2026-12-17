@@ -10,11 +10,7 @@ import datetime as dt
 import pytest
 
 from app.constants.enums import GoalCategory, GoalStatus
-from app.constants.goal_transitions import (
-    RESUME_WARNING_QUOTA_INCREASED,
-    GoalOperation,
-    is_operation_allowed,
-)
+from app.constants.goal_transitions import GoalOperation, is_operation_allowed
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyRecord, WorkLog
@@ -478,78 +474,12 @@ def exam_goal_with_material(seeded_session):
     return goal
 
 
-def _stub_baselines(monkeypatch, *, previous_quota, new_quota):
-    """停止前の基準値と、再開時に再記録される基準値を差し替える（閾値判定の検証用）。"""
-    from types import SimpleNamespace
-
-    from app.services import baseline_service
-
-    recorded_reasons = []
-    monkeypatch.setattr(
-        baseline_service,
-        "get_current_baseline",
-        lambda s, material_id, today: SimpleNamespace(baseline_daily_quota=previous_quota),
-    )
-
-    def _record(s, material, reason, today, treat):
-        recorded_reasons.append(reason)
-        return SimpleNamespace(baseline_daily_quota=new_quota)
-
-    monkeypatch.setattr(goal_service, "record_baseline_for_material", _record)
-    return recorded_reasons
-
-
-def test_resume_exam_goal_replans_with_reason_resumed_and_warns_when_quota_jumps(
-    seeded_session, monkeypatch, exam_goal_with_material
-):
-    from app.constants.enums import BaselineReason
-
-    reasons = _stub_baselines(monkeypatch, previous_quota=1.0, new_quota=2.0)
-
+def test_resume_exam_goal_never_warns(seeded_session, exam_goal_with_material):
+    """再開時のノルマ急増警告は教材分量エンジンの廃止に伴い廃止した（開発Todo_資格試験
+    教材分量廃止・スケジュール統合_v1.0 D-10）。warningsは常に空のまま返す
+    （APIレスポンス形状の後方互換のため、フィールド自体は残す）。
+    """
     result = goal_service_lifecycle.resume_goal(seeded_session, exam_goal_with_material)
 
-    assert reasons == [BaselineReason.RESUMED]
-    assert result.warnings == [RESUME_WARNING_QUOTA_INCREASED]
+    assert result.warnings == []
     assert exam_goal_with_material.status == GoalStatus.ACTIVE
-
-
-def test_resume_exam_goal_does_not_warn_when_quota_stays_within_the_ratio(
-    seeded_session, monkeypatch, exam_goal_with_material
-):
-    _stub_baselines(monkeypatch, previous_quota=1.0, new_quota=1.2)
-
-    result = goal_service_lifecycle.resume_goal(seeded_session, exam_goal_with_material)
-
-    assert result.warnings == []
-
-
-def test_resume_exam_goal_without_previous_baseline_does_not_warn(
-    seeded_session, monkeypatch, exam_goal_with_material
-):
-    from app.services import baseline_service
-
-    monkeypatch.setattr(baseline_service, "get_current_baseline", lambda s, mid, today: None)
-    monkeypatch.setattr(
-        goal_service,
-        "record_baseline_for_material",
-        lambda s, material, reason, today, treat: type("B", (), {"baseline_daily_quota": 9.0})(),
-    )
-
-    result = goal_service_lifecycle.resume_goal(seeded_session, exam_goal_with_material)
-
-    assert result.warnings == []
-
-
-def test_resume_exam_goal_skips_inactive_materials_when_replanning(
-    seeded_session, monkeypatch, exam_goal_with_material
-):
-    """無効化された教材（終了済みの教材）は再計画の対象外（基準値を新たに記録しない）。"""
-    for material in exam_goal_with_material.materials:
-        material.is_active = False
-    seeded_session.flush()
-    reasons = _stub_baselines(monkeypatch, previous_quota=1.0, new_quota=9.0)
-
-    result = goal_service_lifecycle.resume_goal(seeded_session, exam_goal_with_material)
-
-    assert reasons == []
-    assert result.warnings == []
