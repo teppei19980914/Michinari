@@ -94,8 +94,7 @@ def list_active_materials(goals: list[Goal]) -> list[Material]:
 
 
 def _group_materials_by_goal(materials: list[Material]) -> dict[int, list[Material]]:
-    """教材を所属goal_idごとにグルーピングする（build_material_status_entries・
-    build_slot_summaryで共通利用、DRYの原則）。"""
+    """教材を所属goal_idごとにグルーピングする（build_material_status_entriesで利用）。"""
     by_goal: dict[int, list[Material]] = defaultdict(list)
     for material in materials:
         by_goal[material.goal_id].append(material)

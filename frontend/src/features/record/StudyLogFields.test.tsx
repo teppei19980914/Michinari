@@ -103,8 +103,8 @@ describe('StudyLogFields', () => {
   it('reports the typed minutes for the material it belongs to', async () => {
     const user = userEvent.setup()
     renderFields()
-    await user.type(minutesInput(), '45')
-    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'minutes', '45')
+    await user.type(minutesInput(), '4')
+    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'minutes', '4')
   })
 
   it('reports the typed amount for the material it belongs to', async () => {

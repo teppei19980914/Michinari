@@ -231,10 +231,6 @@ export const HELP_PROMPT_PURPOSES: HelpPromptPurpose[] = [
         descriptionKey: 'help.sections.promptVariables.purposes.dailyFeedback.variables.material_status',
       },
       {
-        name: 'slot_summary',
-        descriptionKey: 'help.sections.promptVariables.purposes.dailyFeedback.variables.slot_summary',
-      },
-      {
         name: 'buffer_usage_rate',
         descriptionKey: 'help.sections.promptVariables.purposes.dailyFeedback.variables.buffer_usage_rate',
       },
