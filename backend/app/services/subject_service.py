@@ -7,7 +7,7 @@ import datetime as dt
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.constants.enums import BaselineReason, ExamDateType, ExamResultType, PassingScoreType
+from app.constants.enums import ExamDateType, ExamResultType, PassingScoreType
 from app.models.base import utcnow
 from app.models.goal import ExamSubject, Goal
 from app.models.record import ExamResult
@@ -159,11 +159,7 @@ def update_subject(
 
     new_effective_date = material_service.effective_exam_date(subject)
     if new_effective_date != old_effective_date:
-        today = goal_service.resolve_today(session)
-        treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
-        material_service.recalculate_due_dates_for_subject(
-            session, subject, BaselineReason.MATERIAL_CHANGED, today, treat_holiday_as_buffer
-        )
+        material_service.recalculate_due_dates_for_subject(session, subject)
     return subject
 
 
@@ -184,11 +180,7 @@ def fix_exam_date(session: Session, subject: ExamSubject, exam_date_fixed: dt.da
     subject.exam_date_fixed = exam_date_fixed
     session.flush()
 
-    today = goal_service.resolve_today(session)
-    treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
-    material_service.recalculate_due_dates_for_subject(
-        session, subject, BaselineReason.EXAM_DATE_FIXED, today, treat_holiday_as_buffer
-    )
+    material_service.recalculate_due_dates_for_subject(session, subject)
     return subject
 
 

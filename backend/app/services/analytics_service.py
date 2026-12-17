@@ -1,8 +1,10 @@
 """分析画面固有の算出（仕様書6.8 SC-09、データ構造編8章、実装フェーズ分割計画書Phase9）。
 
-cycle_service・metrics_service・speed_service・baseline_service等、既存章の算出ロジックは
-それぞれの担当ファイルに置く（12〜14章）。本ファイルには、それらのどの章にも属さない
-分析画面固有の算出（計画線・成長記述の抽出）のみを置く。
+metrics_service等、既存章の算出ロジックはそれぞれの担当ファイルに置く（12〜14章）。
+本ファイルには、それらのどの章にも属さない分析画面固有の算出（成長記述の抽出等）のみを置く。
+教材の計画線（旧compute_plan_line）は、教材分量の廃止（教材分量廃止・スケジュール統合
+D-07）に伴いガントチャート（ANL-04）ごと撤去した。計画との比較はschedule_revision_service
+（ユーザー作成のスケジュールとAIのリプラン提案）に一本化する。
 """
 
 import datetime as dt
@@ -11,16 +13,13 @@ from dataclasses import dataclass
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.constants.enums import AiPurpose, ChatRole, DayType, GoalCategory
+from app.constants.enums import AiPurpose, ChatRole, GoalCategory
 from app.models.book import Book
 from app.models.goal import Goal
-from app.models.material import Material
 from app.models.quiz import QuizAnswerLog
 from app.models.recap import RecapTheme
 from app.models.record import ChatMessage, DailyRecord, DailyRecordMood, ReadingLog, WorkLog
 from app.models.work import WorkAssignment
-from app.services import calendar_service
-from app.services.cycle_service import ProgressPoint
 from app.services.exceptions import NotFoundError, ValidationError
 from app.services.weekly_summary_service import week_start_of
 
@@ -36,44 +35,6 @@ _GROWTH_DESCRIPTION_PURPOSE_BY_CATEGORY = {
 _GROWTH_DESCRIPTION_PURPOSE_BY_CATEGORY_REVERSE = {
     purpose: category for category, purpose in _GROWTH_DESCRIPTION_PURPOSE_BY_CATEGORY.items()
 }
-
-
-def compute_plan_line(
-    session: Session, material: Material, treat_holiday_as_buffer: bool
-) -> list[ProgressPoint]:
-    """計画線（進捗タブで実績と比較する目標到達ペース）を算出する。
-
-    仕様書6.8・設計書のいずれにも計算式の明記がないため、Phase9実装判断として
-    plan_baseline（12章、リプランの都度記録される1日あたりノルマ）をPLAN日に沿って
-    積算する方式を採用した。baseline_daily_quotaはリプラン時点の目標ペースであり、
-    threshold_service.check_warningも同じ値を「目標ペース」として警告判定に使っている
-    （日々変動する負荷係数を含まない、計画としての基準値であるため）。
-    """
-    baselines = sorted(material.plan_baselines, key=lambda b: b.effective_from)
-    if not baselines:
-        return []
-
-    day_types = calendar_service.resolve_day_types(
-        session, material.start_date, material.due_date, treat_holiday_as_buffer
-    )
-
-    points: list[ProgressPoint] = []
-    running_total = 0.0
-    baseline_index = 0
-    current_quota = 0.0
-    current_date = material.start_date
-    while current_date <= material.due_date:
-        while (
-            baseline_index < len(baselines)
-            and baselines[baseline_index].effective_from <= current_date
-        ):
-            current_quota = baselines[baseline_index].baseline_daily_quota
-            baseline_index += 1
-        if day_types.get(current_date) == DayType.PLAN:
-            running_total += current_quota
-        points.append(ProgressPoint(record_date=current_date, cumulative_completed=running_total))
-        current_date += dt.timedelta(days=1)
-    return points
 
 
 @dataclass(frozen=True)

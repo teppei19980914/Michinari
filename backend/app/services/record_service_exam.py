@@ -8,19 +8,13 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.constants.enums import (
-    GoalCategory,
-    GoalStatus,
-    QualityMetricType,
-    RecordState,
-    ScheduleUpdateSource,
-)
+from app.constants.enums import GoalCategory, QualityMetricType, RecordState, ScheduleUpdateSource
 from app.constants.goal_transitions import GoalOperation
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyGoalDiary, DailyRecord, StudyLog, diary_text_expr
 from app.schemas.schedule import ScheduleItemUpdateInput
-from app.services import cycle_service, goal_service, quota_service, schedule_service
+from app.services import goal_service, schedule_service
 from app.services.exceptions import NotFoundError, ValidationError
 from app.services.record_service_common import (
     PreviousEntry,
@@ -88,14 +82,12 @@ class StudyLogItem:
     """学習実績の登録入力（API層のスキーマから変換して渡す）。
 
     投下時間は教材ごとの合計作業時間（分）を直接入力する（2026-12、スロット別内訳を撤廃）。
+    分量・周回番号は廃止済み（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-04）。
     """
 
     material_id: int
-    amount_completed: float
-    cycle_number: int | None
     quality_value: float | None
     #: 未入力の実績も成立する（投下時間は任意。ロジック・プロンプト編8.4）。
-    #: 0はNoneと同じ「未入力」として扱う（実効速度の算出対象から除外するため、8.4）。
     minutes: int | None = None
 
 
@@ -103,10 +95,6 @@ def _upsert_study_log(
     session: Session, daily_record: DailyRecord, material: Material, item: StudyLogItem
 ) -> StudyLog:
     quality = _normalize_quality(material, item.quality_value)
-    cycle_number = item.cycle_number
-    if cycle_number is None:
-        # 周回番号の既定値は算出値（現在周回）とする（Phase4完了条件）。
-        cycle_number = cycle_service.get_material_progress(session, material).current_cycle
 
     study_log = (
         session.query(StudyLog)
@@ -117,8 +105,6 @@ def _upsert_study_log(
         study_log = StudyLog(daily_record_id=daily_record.id, material_id=material.id)
         session.add(study_log)
     study_log.minutes_spent = item.minutes or None
-    study_log.amount_completed = item.amount_completed
-    study_log.cycle_number = cycle_number
     study_log.quality_value = quality
     session.flush()
     return study_log
@@ -209,8 +195,7 @@ def _apply_diary_entries(
 
 
 def get_diary_entries(session: Session, daily_record: DailyRecord) -> list[DiaryEntry]:
-    """日次記録に紐づく目標別の日記を取得する（compute_daily_quotaと同じくjoinedloadで
-    N+1を回避する、CLAUDE.md）。"""
+    """日次記録に紐づく目標別の日記を取得する（joinedloadでN+1を回避する、CLAUDE.md）。"""
     entries = (
         session.query(DailyGoalDiary)
         .options(joinedload(DailyGoalDiary.goal))

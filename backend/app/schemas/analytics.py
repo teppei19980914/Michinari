@@ -1,8 +1,10 @@
 """分析画面のレスポンススキーマ（仕様書6.8 SC-09、実装フェーズ分割計画書Phase9）。
 
-ここで返す値はいずれもDBに保存しない派生値であり、Phase2〜5で実装・テスト済みの
-cycle_service/metrics_service/speed_service/analytics_serviceを組み合わせて都度算出する
-（CLAUDE.md「日次ノルマ・残量・現在周回の保存」禁止と同じ原則）。
+ここで返す値はいずれもDBに保存しない派生値であり、metrics_service/analytics_serviceを
+組み合わせて都度算出する（CLAUDE.md「日次ノルマ・残量・現在周回の保存」禁止と同じ原則）。
+教材の進捗・完了予測・実効速度・ガントチャート（旧ANL-04〜06）は教材分量の廃止
+（教材分量廃止・スケジュール統合 D-06・D-07）に伴い撤去した。計画の可視化は
+スケジュール機能（`ScheduleGanttPanel`）に一本化する。
 """
 
 from __future__ import annotations
@@ -22,18 +24,13 @@ class QualityTrendPointRead(BaseModel):
     sample_count: int
 
 
-class QualityTrendSeriesRead(BaseModel):
-    """周回別に分離された品質指標の系列（14.3）。"""
-
-    cycle_number: int
-    points: list[QualityTrendPointRead]
-
-
 class MaterialQualityTrendRead(BaseModel):
+    """教材の品質指標の推移（D-15、グルーピング単位は周回番号→記録日に変更）。"""
+
     material_id: int
     material_name: str
     passing_score: float | None
-    series: list[QualityTrendSeriesRead]
+    points: list[QualityTrendPointRead]
 
 
 class QualityAnalyticsRead(BaseModel):
@@ -41,90 +38,6 @@ class QualityAnalyticsRead(BaseModel):
 
     granularity: Granularity
     materials: list[MaterialQualityTrendRead]
-
-
-class ProgressPointRead(BaseModel):
-    """累積完了量の1点。実績系列・計画線系列の双方で共通の形状を使う。"""
-
-    record_date: dt.date
-    cumulative_completed: float
-
-
-class CycleBoundaryRead(BaseModel):
-    cycle_number: int
-    record_date: dt.date
-
-
-class MaterialProgressTrendRead(BaseModel):
-    material_id: int
-    material_name: str
-    unit_label: str
-    total_work: float
-    actual_points: list[ProgressPointRead]
-    plan_points: list[ProgressPointRead]
-    cycle_boundaries: list[CycleBoundaryRead]
-
-
-class ProgressAnalyticsRead(BaseModel):
-    """GET /analytics/progress（仕様書6.8「進捗」タブ）。"""
-
-    materials: list[MaterialProgressTrendRead]
-
-
-class ForecastEntryRead(BaseModel):
-    material_id: int
-    material_name: str
-    unit_label: str
-    due_date: dt.date
-    forecast_date: dt.date | None
-    overrun_days: int | None
-    unavailable_reason: str | None
-
-
-class ForecastAnalyticsRead(BaseModel):
-    """GET /analytics/forecast（仕様書6.8「完了予測」タブ、ANL-05）。"""
-
-    materials: list[ForecastEntryRead]
-
-
-class SpeedTrendPointRead(BaseModel):
-    record_date: dt.date
-    speed: float
-
-
-class SpeedTrendSeriesRead(BaseModel):
-    cycle_number: int
-    points: list[SpeedTrendPointRead]
-
-
-class MaterialSpeedTrendRead(BaseModel):
-    material_id: int
-    material_name: str
-    unit_label: str
-    series: list[SpeedTrendSeriesRead]
-
-
-class SpeedAnalyticsRead(BaseModel):
-    """GET /analytics/speed（仕様書6.8「実効速度」タブ、ANL-06）。"""
-
-    materials: list[MaterialSpeedTrendRead]
-
-
-class GanttEntryRead(BaseModel):
-    material_id: int
-    material_name: str
-    start_date: dt.date
-    due_date: dt.date
-    progress_rate: float
-    current_cycle: int
-    planned_cycles: int
-
-
-class GanttAnalyticsRead(BaseModel):
-    """GET /analytics/gantt（仕様書6.8「ガントチャート」タブ、ANL-04）。"""
-
-    today: dt.date
-    materials: list[GanttEntryRead]
 
 
 class GrowthDescriptionEntryRead(BaseModel):
