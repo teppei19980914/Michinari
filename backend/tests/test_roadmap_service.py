@@ -13,17 +13,23 @@ from app.constants.app_setting_keys import (
 )
 from app.constants.enums import (
     AiPurpose,
-    BaselineReason,
     ChatRole,
     DayType,
     ExamDateType,
     GoalCategory,
     GoalStatus,
+    ScheduleItemStatus,
+    ScheduleRevisionDecision,
+    ScheduleRevisionItemKind,
+    ScheduleRevisionProposalStatus,
+    ScheduleRevisionTrigger,
+    ScheduleUpdateSource,
 )
 from app.models.book import Book
 from app.models.goal import ExamSubject, Goal
-from app.models.material import Material, PlanBaseline
-from app.models.record import ChatMessage, DailyRecord, ReadingLog, StudyLog, WorkLog
+from app.models.record import ChatMessage, DailyRecord, ReadingLog, WorkLog
+from app.models.schedule import ScheduleItem, ScheduleItemHistory
+from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
 from app.models.setting import CalendarDayOverride
 from app.models.work import WorkAssignment
 from app.services import roadmap_service
@@ -164,7 +170,10 @@ def _add_feedback_message(
 
 
 def test_exam_roadmap_with_no_subjects_or_materials_does_not_crash(db_session):
-    """境界ケース：記録0件（科目・教材とも未登録の下書き中の目標）。"""
+    """境界ケース：記録0件（科目・作業項目とも未登録の下書き中の目標）。
+    山頂（goal_date）が開始日自体となるため、開始日〜本日の計画線・実績線はクラッシュせず
+    算出される（計画線は常に比率1.0、実績線は作業項目が無いため常に比率0.0）。
+    """
     goal = _make_goal(db_session, status=GoalStatus.DRAFT)
 
     roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 10), True)
@@ -173,8 +182,8 @@ def test_exam_roadmap_with_no_subjects_or_materials_does_not_crash(db_session):
     assert roadmap.goal_date == goal.start_date
     assert roadmap.progress_ratio == 0.0
     assert roadmap.is_achieved is False
-    assert roadmap.planned_points == []
-    assert roadmap.actual_points == []
+    assert all(p.ratio == 1.0 for p in roadmap.planned_points)
+    assert all(p.ratio == 0.0 for p in roadmap.actual_points)
     assert roadmap.footprint_dates == []
     assert roadmap.replan_marks == []
     assert roadmap.buffer_dates == []
@@ -194,11 +203,11 @@ def test_exam_roadmap_summit_date_is_latest_exam_date_across_subjects(db_session
 
 
 def test_exam_roadmap_progress_ratio_reaches_100_percent_and_is_achieved(db_session):
-    """境界ケース：進捗100%（全周回完了）。"""
+    """境界ケース：進捗100%（全作業項目が完了、D-14）。"""
     goal = _make_goal(db_session)
     _make_subject(db_session, goal.id, dt.date(2026, 6, 1))
-    material = _make_material(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 5, 31))
-    _add_study_log(db_session, material.id, dt.date(2026, 1, 5), 100.0)
+    item = _make_schedule_item(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 5))
+    _mark_done(db_session, item, dt.date(2026, 1, 5))
 
     roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 10), True)
 
@@ -206,27 +215,27 @@ def test_exam_roadmap_progress_ratio_reaches_100_percent_and_is_achieved(db_sess
     assert roadmap.is_achieved is True
 
 
-def test_exam_roadmap_replan_marks_exclude_initial_and_include_later_reasons(db_session):
-    """§0 U10：INITIALは「引き直し」ではないため除外。MATERIAL_CHANGED等は目印として含む。"""
+def test_exam_roadmap_replan_marks_include_approved_schedule_revisions(db_session):
+    """§0 U10：承認済みのスケジュール修正（単位5）が目印として含まれる（D-08、
+    PlanBaselineの代替）。"""
     goal = _make_goal(db_session)
     _make_subject(db_session, goal.id, dt.date(2026, 6, 1))
-    material = _make_material(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 5, 31))
-    _add_baseline(
-        db_session, material.id, dt.date(2026, 1, 1), quota=10, remaining_at_baseline=100.0
+    done_item = _make_schedule_item(
+        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 5), display_order=1
     )
-    _add_baseline(
-        db_session,
-        material.id,
-        dt.date(2026, 2, 1),
-        quota=15,
-        remaining_at_baseline=80.0,
-        reason=BaselineReason.MATERIAL_CHANGED,
+    _mark_done(db_session, done_item, dt.date(2026, 1, 20))
+    for order in range(2, 6):
+        _make_schedule_item(
+            db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 5, 31), display_order=order
+        )
+    _approve_revision(
+        db_session, goal.id, done_item.id, dt.datetime(2026, 2, 1, 9, 0, tzinfo=dt.UTC)
     )
 
     roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 3, 1), True)
 
     assert [m.date for m in roadmap.replan_marks] == [dt.date(2026, 2, 1)]
-    assert roadmap.replan_marks[0].ratio == 0.2
+    assert roadmap.replan_marks[0].ratio == 0.2  # 5件中1件完了（1/5）
 
 
 def test_exam_roadmap_buffer_dates_only_include_buffer_day_type(db_session):
@@ -261,11 +270,16 @@ def test_exam_roadmap_has_no_feedback_marks_when_no_history(db_session):
 
 
 def test_exam_roadmap_extends_past_due_date_when_overdue(db_session):
-    """境界ケース：ゴール超過（教材の締切・受験日を過ぎてもクラッシュせず延長する）。"""
+    """境界ケース：ゴール超過（受験日を過ぎてもクラッシュせず延長する）。"""
     goal = _make_goal(db_session)
     _make_subject(db_session, goal.id, dt.date(2026, 1, 10))
-    material = _make_material(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 9))
-    _add_study_log(db_session, material.id, dt.date(2026, 1, 15), 50.0)
+    done_item = _make_schedule_item(
+        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 9), display_order=1
+    )
+    _mark_done(db_session, done_item, dt.date(2026, 1, 15))
+    _make_schedule_item(
+        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 9), display_order=2
+    )
 
     roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 20), True)
 
@@ -273,21 +287,13 @@ def test_exam_roadmap_extends_past_due_date_when_overdue(db_session):
     assert roadmap.actual_points[-1].ratio == 0.5
 
 
-def test_exam_roadmap_replan_marks_skip_material_with_zero_total_work(db_session):
-    """_replan_marksの防御分岐：total_work<=0の教材（量未設定）は目印から除外する。"""
-    goal = _make_goal(db_session)
+def test_exam_roadmap_replan_marks_skip_revision_decided_before_the_displayed_range(db_session):
+    """_replan_marksの防御分岐：道のりの表示範囲（開始日以降）より前に承認された修正案は、
+    series（日次の比率）に該当日が無いため目印から除外する。"""
+    goal = _make_goal(db_session, start_date=dt.date(2026, 2, 1))
     _make_subject(db_session, goal.id, dt.date(2026, 6, 1))
-    material = _make_material(
-        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 5, 31), total_amount=0.0
-    )
-    _add_baseline(
-        db_session,
-        material.id,
-        dt.date(2026, 2, 1),
-        quota=0,
-        remaining_at_baseline=0.0,
-        reason=BaselineReason.MATERIAL_CHANGED,
-    )
+    item = _make_schedule_item(db_session, goal.id, dt.date(2026, 2, 1), dt.date(2026, 5, 31))
+    _approve_revision(db_session, goal.id, item.id, dt.datetime(2026, 1, 1, 9, 0, tzinfo=dt.UTC))
 
     roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 3, 1), True)
 
@@ -620,24 +626,43 @@ def test_date_range_returns_empty_when_from_is_after_to():
     assert roadmap_service._date_range(dt.date(2026, 1, 2), dt.date(2026, 1, 1)) == []
 
 
-def test_ratio_series_returns_empty_when_total_work_is_zero():
-    assert roadmap_service._ratio_series([], 0.0, dt.date(2026, 1, 1), dt.date(2026, 1, 5)) == {}
+def test_schedule_completion_series_all_zero_when_goal_has_no_schedule_items(db_session):
+    """作業項目が1件も無い目標は全日0.0（D-14、旧_ratio_seriesのtotal_work<=0と同じ防御）。"""
+    goal = _make_goal(db_session)
+
+    series = roadmap_service._schedule_completion_series(
+        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 5)
+    )
+
+    assert series == dict.fromkeys(
+        [dt.date(2026, 1, 1 + i) for i in range(5)],
+        0.0,
+    )
 
 
-def test_extend_to_range_pads_zero_before_first_and_holds_after_last():
-    series = {dt.date(2026, 1, 3): 0.5, dt.date(2026, 1, 4): 0.8}
+def test_schedule_completion_series_empty_when_from_is_after_to(db_session):
+    goal = _make_goal(db_session)
 
-    extended = roadmap_service._extend_to_range(series, dt.date(2026, 1, 1), dt.date(2026, 1, 6))
+    series = roadmap_service._schedule_completion_series(
+        db_session, goal.id, dt.date(2026, 1, 2), dt.date(2026, 1, 1)
+    )
 
-    assert extended[dt.date(2026, 1, 1)] == 0.0
-    assert extended[dt.date(2026, 1, 2)] == 0.0
-    assert extended[dt.date(2026, 1, 3)] == 0.5
-    assert extended[dt.date(2026, 1, 4)] == 0.8
-    assert extended[dt.date(2026, 1, 5)] == 0.8
-    assert extended[dt.date(2026, 1, 6)] == 0.8
+    assert series == {}
 
 
-def test_extend_to_range_returns_all_zero_when_series_is_empty():
-    extended = roadmap_service._extend_to_range({}, dt.date(2026, 1, 1), dt.date(2026, 1, 2))
+def test_schedule_completion_series_holds_the_ratio_after_the_done_date(db_session):
+    """完了日以降は比率を保持するステップ関数になること（旧_extend_to_rangeの「最後の値を
+    保持」と同じ考え方）。"""
+    goal = _make_goal(db_session)
+    item = _make_schedule_item(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 3))
+    _mark_done(db_session, item, dt.date(2026, 1, 3))
 
-    assert extended == {dt.date(2026, 1, 1): 0.0, dt.date(2026, 1, 2): 0.0}
+    series = roadmap_service._schedule_completion_series(
+        db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 5)
+    )
+
+    assert series[dt.date(2026, 1, 1)] == 0.0
+    assert series[dt.date(2026, 1, 2)] == 0.0
+    assert series[dt.date(2026, 1, 3)] == 1.0
+    assert series[dt.date(2026, 1, 4)] == 1.0
+    assert series[dt.date(2026, 1, 5)] == 1.0

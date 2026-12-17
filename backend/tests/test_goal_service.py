@@ -5,8 +5,6 @@ import datetime as dt
 import pytest
 
 from app.constants.enums import (
-    BaselineReason,
-    DayType,
     GoalCategory,
     GoalStatus,
     MilestoneType,
@@ -26,7 +24,6 @@ from app.models.record import (
     StudyLog,
     WorkLog,
 )
-from app.models.setting import CalendarDayOverride
 from app.models.vocab import VocabCard, VocabDeck
 from app.models.work import WorkAssignment
 from app.services import goal_service, goal_service_lifecycle
@@ -47,9 +44,6 @@ def _make_material(db_session, goal_id: int, **overrides) -> Material:
     defaults = dict(
         goal_id=goal_id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 1, 10),
         display_order=1,
@@ -59,68 +53,6 @@ def _make_material(db_session, goal_id: int, **overrides) -> Material:
     db_session.add(material)
     db_session.flush()
     return material
-
-
-def _override_all_plan(db_session, date_from: dt.date, date_to: dt.date) -> None:
-    d = date_from
-    while d <= date_to:
-        db_session.add(CalendarDayOverride(target_date=d, day_type=DayType.PLAN))
-        d += dt.timedelta(days=1)
-
-
-def test_record_baseline_for_material_before_start_date_uses_start_date_quota(db_session):
-    """開始日前に基準値を記録する場合、todayではなくstart_date時点のノルマを基準値とする。
-
-    quota_service.compute_material_quotaは today < start_date のとき0を返す（7.1式の
-    S(m)≤T条件）。基準値算出にそのまま today を渡すと baseline_daily_quota が0で固定され、
-    開始日到来後にペースが乱れても check_warning の「baseline<=0なら判定しない」ガードで
-    永久に警告が発火しなくなる（基準値の再設定契機はユーザー操作のみで、開始日到来による
-    自動再設定は存在しないため）。max(today, start_date) を用いることでこれを防ぐ。
-    """
-    goal = _make_goal(db_session)
-    material = _make_material(
-        db_session, goal.id, start_date=dt.date(2026, 1, 5), due_date=dt.date(2026, 1, 10)
-    )
-    _override_all_plan(db_session, dt.date(2026, 1, 1), dt.date(2026, 1, 10))
-
-    baseline = goal_service.record_baseline_for_material(
-        db_session,
-        material,
-        BaselineReason.INITIAL,
-        today=dt.date(2026, 1, 1),
-        treat_holiday_as_buffer=True,
-    )
-
-    # start_date(1/5)〜due_date(1/10)の6日がすべてPLAN、remainingは100のまま
-    assert baseline.baseline_daily_quota == 100 / 6
-    assert baseline.baseline_daily_quota > 0
-    # plan_days_at_baselineもquotaと同じ起点（start_date）で揃え、
-    # baseline_daily_quota * plan_days_at_baseline = remaining_at_baseline の関係を保つ
-    # （quotaだけ起点をずらしplan_daysをtodayのままにすると、この関係が崩れて
-    # リプラン履歴表示・AI向け状況出力の数値が矛盾する）。
-    assert baseline.plan_days_at_baseline == 6
-    assert baseline.baseline_daily_quota * baseline.plan_days_at_baseline == pytest.approx(
-        baseline.remaining_at_baseline
-    )
-
-
-def test_record_baseline_for_material_on_or_after_start_date_uses_today_quota(db_session):
-    """開始日が到来済みの場合は従来どおりtoday時点のノルマを基準値とする（回帰確認）。"""
-    goal = _make_goal(db_session)
-    material = _make_material(
-        db_session, goal.id, start_date=dt.date(2026, 1, 1), due_date=dt.date(2026, 1, 10)
-    )
-    _override_all_plan(db_session, dt.date(2026, 1, 1), dt.date(2026, 1, 10))
-
-    baseline = goal_service.record_baseline_for_material(
-        db_session,
-        material,
-        BaselineReason.INITIAL,
-        today=dt.date(2026, 1, 1),
-        treat_holiday_as_buffer=True,
-    )
-
-    assert baseline.baseline_daily_quota == 100 / 10
 
 
 # --- アーカイブ・完全削除（要件定義書R-61〜R-63、仕様書7.1.1、データ構造編4.2） ---
@@ -135,14 +67,11 @@ def _make_daily_record(db_session, record_date: dt.date, **overrides) -> DailyRe
     return record
 
 
-def _make_study_log(
-    db_session, daily_record_id: int, material_id: int, cycle_number: int = 1
-) -> StudyLog:
+def _make_study_log(db_session, daily_record_id: int, material_id: int) -> StudyLog:
     log = StudyLog(
         daily_record_id=daily_record_id,
         material_id=material_id,
-        amount_completed=1.0,
-        cycle_number=cycle_number,
+        minutes_spent=30,
     )
     db_session.add(log)
     db_session.flush()
