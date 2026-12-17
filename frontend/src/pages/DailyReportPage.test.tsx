@@ -124,7 +124,6 @@ const QUOTA_ITEM: QuotaItemRead = {
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: EXAM_GOAL_NAME,
-  slot_defaults: [{ slot_id: SLOT.id, slot_name: SLOT_NAME, minutes: 0 }],
 }
 
 function buildRecord(overrides: Partial<DailyRecordRead> = {}): DailyRecordRead {
@@ -587,8 +586,8 @@ describe('DailyReportPage', () => {
     ).toBe('12')
   })
 
-  it('keeps the slot minutes typed into the study log', async () => {
-    // 投下時間は時間枠ごとに入力し、教材の投下時間はその合計とする（仕様書6.5、要件定義書R-14）。
+  it('keeps the minutes typed into the study log', async () => {
+    // 投下時間は教材ごとの単一入力欄とする（2026-12、開発Todo_資格目標スロット撤廃_v1.0）。
     const user = userEvent.setup()
     vi.mocked(recordsApi.finalizeRecord).mockResolvedValue(buildRecord())
     renderPage()
@@ -599,18 +598,14 @@ describe('DailyReportPage', () => {
       screen.getByLabelText(t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label })),
       '3',
     )
-    await user.type(screen.getByLabelText(new RegExp(SLOT_NAME)), '45')
+    await user.type(screen.getByLabelText(t('dailyReport.studyLog.minutesLabel')), '45')
     await user.click(screen.getByRole('button', { name: t('dailyReport.studyLog.finalizeButton') }))
 
     await waitFor(() =>
       expect(recordsApi.finalizeRecord).toHaveBeenCalledWith(
         LOGICAL_DATE,
         expect.objectContaining({
-          study_logs: [
-            expect.objectContaining({
-              slot_minutes: [expect.objectContaining({ slot_id: SLOT.id, minutes: 45 })],
-            }),
-          ],
+          study_logs: [expect.objectContaining({ minutes: 45 })],
         }),
       ),
     )

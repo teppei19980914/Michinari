@@ -80,7 +80,6 @@ const QUOTA_ITEM = {
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: 'exam-goal',
-  slot_defaults: [{ slot_id: SLOT.id, slot_name: SLOT_NAME, minutes: 0 }],
 } as unknown as QuotaItemRead
 
 /** 確定済みの資格勉強が持つ保存済み実績。下書きはこの値で初期化される
@@ -92,7 +91,6 @@ const REPORTED_STUDY_LOG = {
   cycle_number: 1,
   quality_value: null,
   minutes_spent: null,
-  slot_minutes: [],
 } as unknown as DailyRecordRead['study_logs'][number]
 
 function buildRecord(overrides: Partial<DailyRecordRead> = {}): DailyRecordRead {
@@ -390,9 +388,10 @@ describe('ProgressOnlyPage（読書・仕事の目標）', () => {
   })
 })
 
-/** 時間枠ごとの時間入力（仕様書6.6「実績入力の構成は6.5と共通」）。 */
-describe('ProgressOnlyPage（時間枠ごとの時間）', () => {
-  it('sends the minutes entered per time slot for a material', async () => {
+/** 投下時間の入力（仕様書6.6「実績入力の構成は6.5と共通」）。資格試験は教材ごとの単一入力欄、
+ * 読書は時間枠ごとの入力（R-64）のまま（2026-12、開発Todo_資格目標スロット撤廃_v1.0）。 */
+describe('ProgressOnlyPage（投下時間の入力）', () => {
+  it('sends the minutes entered for a material', async () => {
     const user = userEvent.setup()
     vi.mocked(recordsApi.registerProgress).mockResolvedValue(buildRecord())
     renderPage()
@@ -404,7 +403,7 @@ describe('ProgressOnlyPage（時間枠ごとの時間）', () => {
       ),
       '5',
     )
-    await user.type(screen.getByLabelText(new RegExp(SLOT_NAME)), '30')
+    await user.type(screen.getByLabelText(t('dailyReport.studyLog.minutesLabel')), '30')
     await user.click(registerButton())
 
     // 全体の並列実行では、入力から送信までが既定の待ち時間（1秒）を超えることがあるため
@@ -414,9 +413,7 @@ describe('ProgressOnlyPage（時間枠ごとの時間）', () => {
         expect(recordsApi.registerProgress).toHaveBeenCalledWith(
           LOGICAL_DATE,
           expect.objectContaining({
-            study_logs: [
-              expect.objectContaining({ slot_minutes: [{ slot_id: SLOT.id, minutes: 30 }] }),
-            ],
+            study_logs: [expect.objectContaining({ minutes: 30 })],
           }),
         ),
       { timeout: 5000 },

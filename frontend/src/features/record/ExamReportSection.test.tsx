@@ -122,7 +122,6 @@ function renderSection(overrides: Partial<ExamReportSectionProps> = {}) {
       quotaItems={[]}
       targets={buildTargets()}
       draft={buildDraft()}
-      slotNames={new Map()}
       actions={buildActions()}
       isReported
       quickNoteMaxChars={200}

@@ -20,7 +20,6 @@ const QUOTA_PERCENT: QuotaItemRead = {
   quality_metric_type: 'OBJECTIVE',
   goal_id: 1,
   goal_name: '目標A',
-  slot_defaults: [{ slot_id: 10, slot_name: '夜', minutes: 45 }],
 }
 
 const QUOTA_SUBJECTIVE: QuotaItemRead = {
@@ -33,14 +32,13 @@ const QUOTA_SUBJECTIVE: QuotaItemRead = {
   quality_metric_type: 'SUBJECTIVE',
   goal_id: 1,
   goal_name: '目標A',
-  slot_defaults: [{ slot_id: 10, slot_name: '夜', minutes: 20 }],
 }
 
 describe('initStudyLogFormValues', () => {
-  it('defaults the cycle number and the per-slot minutes from the allocation', () => {
+  it('defaults the cycle number and leaves minutes blank when there is no existing log', () => {
     const values = initStudyLogFormValues([QUOTA_PERCENT], [])
     expect(values[1]).toEqual({
-      slotMinutes: { 10: '45' },
+      minutes: '',
       amountCompleted: '',
       cycleNumber: '2',
       qualityValue: '',
@@ -52,18 +50,29 @@ describe('initStudyLogFormValues', () => {
       id: 100,
       material_id: 2,
       minutes_spent: 30,
-      slot_minutes: [{ slot_id: 10, slot_name: '夜', minutes: 30 }],
       amount_completed: 5,
       cycle_number: 1,
       quality_value: 80,
     }
     const values = initStudyLogFormValues([QUOTA_SUBJECTIVE], [existing])
     expect(values[2]).toEqual({
-      slotMinutes: { 10: '30' },
+      minutes: '30',
       amountCompleted: '5',
       cycleNumber: '1',
       qualityValue: '4',
     })
+  })
+
+  it('leaves minutes blank when the existing log has no minutes entered', () => {
+    const existing: StudyLogRead = {
+      id: 104,
+      material_id: 1,
+      minutes_spent: null,
+      amount_completed: 8,
+      cycle_number: 2,
+      quality_value: null,
+    }
+    expect(initStudyLogFormValues([QUOTA_PERCENT], [existing])[1].minutes).toBe('')
   })
 
   it('keeps an objective quality value as-is', () => {
@@ -71,7 +80,6 @@ describe('initStudyLogFormValues', () => {
       id: 101,
       material_id: 1,
       minutes_spent: 45,
-      slot_minutes: [{ slot_id: 10, slot_name: '夜', minutes: 45 }],
       amount_completed: 8,
       cycle_number: 2,
       quality_value: 72,
@@ -85,7 +93,6 @@ describe('initStudyLogFormValues', () => {
       id: 102,
       material_id: 1,
       minutes_spent: 45,
-      slot_minutes: [],
       amount_completed: 8,
       cycle_number: 2,
       quality_value: null,
@@ -100,7 +107,6 @@ describe('initStudyLogFormValues', () => {
       id: 103,
       material_id: 2,
       minutes_spent: 30,
-      slot_minutes: [],
       amount_completed: 5,
       cycle_number: 1,
       quality_value: 75,
@@ -112,14 +118,14 @@ describe('initStudyLogFormValues', () => {
 describe('hasAnyStudyLogInput', () => {
   it('is false when every row is untouched', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { slotMinutes: {}, amountCompleted: '', cycleNumber: '2', qualityValue: '' },
+      1: { minutes: '', amountCompleted: '', cycleNumber: '2', qualityValue: '' },
     }
     expect(hasAnyStudyLogInput(values)).toBe(false)
   })
 
   it('is true once a row has an amount', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { slotMinutes: {}, amountCompleted: '3', cycleNumber: '2', qualityValue: '' },
+      1: { minutes: '', amountCompleted: '3', cycleNumber: '2', qualityValue: '' },
     }
     expect(hasAnyStudyLogInput(values)).toBe(true)
   })
@@ -128,13 +134,13 @@ describe('hasAnyStudyLogInput', () => {
 describe('buildStudyLogPayload', () => {
   it('excludes rows with no amount_completed entered', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { slotMinutes: {}, amountCompleted: '', cycleNumber: '2', qualityValue: '' },
-      2: { slotMinutes: { 10: '30' }, amountCompleted: '5', cycleNumber: '1', qualityValue: '4' },
+      1: { minutes: '', amountCompleted: '', cycleNumber: '2', qualityValue: '' },
+      2: { minutes: '30', amountCompleted: '5', cycleNumber: '1', qualityValue: '4' },
     }
     expect(buildStudyLogPayload(values)).toEqual([
       {
         material_id: 2,
-        slot_minutes: [{ slot_id: 10, minutes: 30 }],
+        minutes: 30,
         amount_completed: 5,
         cycle_number: 1,
         quality_value: 4,
@@ -142,14 +148,14 @@ describe('buildStudyLogPayload', () => {
     ])
   })
 
-  it('converts blank optional fields to null and sends no slot minutes when all are blank', () => {
+  it('converts blank optional fields to null, including minutes when blank', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { slotMinutes: { 10: '' }, amountCompleted: '0', cycleNumber: '', qualityValue: '' },
+      1: { minutes: '', amountCompleted: '0', cycleNumber: '', qualityValue: '' },
     }
     expect(buildStudyLogPayload(values)).toEqual([
       {
         material_id: 1,
-        slot_minutes: [],
+        minutes: null,
         amount_completed: 0,
         cycle_number: null,
         quality_value: null,
@@ -157,18 +163,15 @@ describe('buildStudyLogPayload', () => {
     ])
   })
 
-  it('sends minutes per slot when several time slots were used for one material', () => {
+  it('sends the entered minutes for a material', () => {
     const values: Record<number, StudyLogFormValue> = {
       1: {
-        slotMinutes: { 10: '30', 11: '15' },
+        minutes: '45',
         amountCompleted: '8',
         cycleNumber: '1',
         qualityValue: '',
       },
     }
-    expect(buildStudyLogPayload(values)[0].slot_minutes).toEqual([
-      { slot_id: 10, minutes: 30 },
-      { slot_id: 11, minutes: 15 },
-    ])
+    expect(buildStudyLogPayload(values)[0].minutes).toBe(45)
   })
 })

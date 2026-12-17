@@ -62,7 +62,6 @@ const QUOTA_ITEM = {
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: EXAM_GOAL_NAME,
-  slot_defaults: [],
 } as unknown as QuotaItemRead
 
 function buildRecord(overrides: Partial<DailyRecordRead> = {}): DailyRecordRead {
@@ -338,7 +337,6 @@ describe('DailyReportViewPage', () => {
             amount_completed: 5,
             cycle_number: 1,
             minutes_spent: null,
-            slot_minutes: [],
             quality_value: null,
           },
         ],
