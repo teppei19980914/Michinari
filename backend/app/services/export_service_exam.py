@@ -416,14 +416,11 @@ def _render_study_volume_section(data: dict) -> str:
 
 def _render_materials_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {m['name']} | {m['total_amount']}{m['unit']} | {m['planned_cycles']} | "
-        f"{m['completed_cycles']} | {m['due_date']} |"
+        f"| {m['name']} | {m['total_minutes'] / 60:.1f}{EXPORT_UNIT_HOURS} | {m['due_date']} |"
         for m in data["materials"]
     )
     return (
-        f"{EXPORT_HEADING_MATERIALS}\n\n"
-        f"{EXPORT_TABLE_HEAD_MATERIALS}\n| --- | --- | --- | --- | --- |\n"
-        f"{rows}"
+        f"{EXPORT_HEADING_MATERIALS}\n\n{EXPORT_TABLE_HEAD_MATERIALS}\n| --- | --- | --- |\n{rows}"
     )
 
 
@@ -431,7 +428,7 @@ def _render_quality_trend_section(data: dict) -> str:
     lines = []
     for entry in data["quality_trend"]:
         points = "、".join(f"{p['date']}: {p['value']:.1f}" for p in entry["series"])
-        lines.append(f"- {entry['material']} {entry['cycle']}{EXPORT_UNIT_CYCLE}: {points}")
+        lines.append(f"- {entry['material']}: {points}")
     return f"{EXPORT_HEADING_QUALITY_TREND}\n\n" + (
         "\n".join(lines) or EXPORT_PLACEHOLDER_NO_RECORDS
     )
@@ -439,13 +436,12 @@ def _render_quality_trend_section(data: dict) -> str:
 
 def _render_replan_history_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {r['date']} | {r['material']} | {_REASON_LABELS.get(r['reason'], r['reason'])} | "
-        f"{r['quota_before']} → {r['quota_after']} |"
+        f"| {r['date']} | {r['item']} | {r['before_period']} → {r['after_period']} |"
         for r in data["replan_history"]
     )
     return (
         f"{EXPORT_HEADING_REPLAN_HISTORY}\n\n"
-        f"{EXPORT_TABLE_HEAD_REPLAN}\n| --- | --- | --- | --- |\n"
+        f"{EXPORT_TABLE_HEAD_REPLAN}\n| --- | --- | --- |\n"
         f"{rows}"
     )
 
@@ -465,14 +461,14 @@ def _render_recap_themes_section(data: dict) -> str:
 
 def _render_daily_records_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {r['date']} | {r['material']} | {r['minutes'] or '-'} | {r['amount']} | "
-        f"{r['cycle']} | {r['quality'] if r['quality'] is not None else '-'} |"
+        f"| {r['date']} | {r['material']} | {r['minutes'] or '-'} | "
+        f"{r['quality'] if r['quality'] is not None else '-'} |"
         for r in data["daily_records"]
     )
     return (
         f"{EXPORT_HEADING_APPENDIX_DAILY_RECORDS}\n\n"
         f"{EXPORT_TABLE_HEAD_DAILY_RECORDS}\n"
-        "| --- | --- | --- | --- | --- | --- |\n"
+        "| --- | --- | --- | --- |\n"
         f"{rows}"
     )
 
