@@ -16,7 +16,7 @@ import datetime as dt
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.ai import client as ai_client
@@ -77,6 +77,25 @@ _DELAY_LABEL: dict[schedule_service.ScheduleDelayKind | None, str] = {
     schedule_service.ScheduleDelayKind.END_DELAY: "終了の遅れ",
     schedule_service.ScheduleDelayKind.START_DELAY: "開始の遅れ",
 }
+
+
+def count_approved_changes(session: Session, goal: Goal) -> int:
+    """承認済みの修正件数を算出する（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+    D-08。旧`metrics_service.compute_replan_count`〈plan_baselineの件数〉の代替指標）。
+    """
+    return (
+        session.query(func.count(ScheduleRevisionProposalItem.id))
+        .join(
+            ScheduleRevisionProposal,
+            ScheduleRevisionProposalItem.proposal_id == ScheduleRevisionProposal.id,
+        )
+        .filter(
+            ScheduleRevisionProposal.goal_id == goal.id,
+            ScheduleRevisionProposalItem.decision == ScheduleRevisionDecision.APPROVED,
+        )
+        .scalar()
+        or 0
+    )
 
 
 def resolve_goal_due_date(goal: Goal) -> dt.date | None:

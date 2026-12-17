@@ -84,6 +84,27 @@ def compute_delay_kind(item: ScheduleItem, today: dt.date) -> ScheduleDelayKind 
     return None
 
 
+def compute_goal_completion_ratio(session: Session, goal_id: int) -> float:
+    """目標に属する作業項目のうち、状況がDONEの件数比率を算出する（0.0〜1.0）。
+
+    資格試験の節目のお祝い（milestone_service_exam）・道のりマップ（roadmap_service）の
+    両方が同じ指標を進捗率として使うため、ここに集約する（開発Todo_資格試験教材分量廃止・
+    スケジュール統合_v1.0 D-13・D-14、CLAUDE.md DRYの原則）。作業項目が1件も無い目標は
+    0.0とする。
+    """
+    total = session.scalar(
+        select(func.count()).select_from(ScheduleItem).where(ScheduleItem.goal_id == goal_id)
+    )
+    if not total:
+        return 0.0
+    done = session.scalar(
+        select(func.count())
+        .select_from(ScheduleItem)
+        .where(ScheduleItem.goal_id == goal_id, ScheduleItem.status == ScheduleItemStatus.DONE)
+    )
+    return done / total
+
+
 @dataclass(frozen=True)
 class ScheduleView:
     """GET /goals/{goal_id}/schedule の組み立てに使う1目標分のデータ（本書8章）。"""

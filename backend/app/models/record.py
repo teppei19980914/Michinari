@@ -90,13 +90,13 @@ class StudyLog(CreatedAtMixin, Base):
 
     minutes_spent は教材ごとの合計作業時間として利用者が日次報告で直接入力する値
     （データ構造編5.4、仕様書6.5）。時間スロット別の内訳は持たない（2026-12、資格目標の
-    スロット配分撤廃）。更新経路は record_service_exam の実績登録処理1箇所に限定する。
+    スロット配分撤廃）。分量・周回の記録は廃止済み（開発Todo_資格試験教材分量廃止・
+    スケジュール統合_v1.0 D-04）。更新経路は record_service_exam の実績登録処理1箇所に限定する。
     """
 
     __tablename__ = "study_log"
     __table_args__ = (
         UniqueConstraint("material_id", "daily_record_id", name="uq_study_log_material_record"),
-        Index("ix_study_log_material_cycle", "material_id", "cycle_number"),
         Index("ix_study_log_daily_record_id", "daily_record_id"),
     )
 
@@ -106,8 +106,6 @@ class StudyLog(CreatedAtMixin, Base):
     )
     material_id: Mapped[int] = mapped_column(ForeignKey("material.id"), nullable=False)
     minutes_spent: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    amount_completed: Mapped[float] = mapped_column(Float, nullable=False)
-    cycle_number: Mapped[int] = mapped_column(Integer, nullable=False)
     quality_value: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     daily_record: Mapped["DailyRecord"] = relationship(back_populates="study_logs")

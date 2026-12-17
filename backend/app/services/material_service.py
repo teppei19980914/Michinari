@@ -7,21 +7,18 @@ recalculate_due_dates_for_subject を呼び出す一方向依存とし、循環i
 """
 
 import datetime as dt
-from dataclasses import dataclass
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.constants.enums import BaselineReason, Environment, ExamDateType, QualityMetricType
+from app.constants.enums import Environment, ExamDateType, QualityMetricType
 from app.models.goal import ExamSubject, Goal
 from app.models.material import Material, MaterialSubject
 from app.models.record import StudyLog
-from app.services import cycle_service, goal_service, metrics_service, speed_service
+from app.services import goal_service
 from app.services.exceptions import MaterialHasStudyLogsError, NotFoundError, ValidationError
 
 #: 作成・更新の両方で使う検証メッセージ（CLAUDE.md DRYの原則: 値の重複を避ける）。
-_MSG_TOTAL_AMOUNT_NEGATIVE = "Total amount must be 0 or greater"
-_MSG_PLANNED_CYCLES_BELOW_ONE = "Planned cycles must be an integer of 1 or greater"
 _MSG_START_DATE_AFTER_DUE_DATE = "Start date must be before the due date"
 
 

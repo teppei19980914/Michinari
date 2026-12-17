@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import CALENDAR_DAY_BOUNDARY_HOUR
 from app.constants.enums import (
-    BaselineReason,
     DayType,
     GoalCategory,
     Granularity,
@@ -19,10 +18,9 @@ from app.constants.enums import (
 )
 from app.constants.goal_transitions import NON_REPORTING_STATUSES
 from app.models.goal import ExamSubject, Goal, GoalStatusHistory
-from app.models.material import Material, PlanBaseline
+from app.models.material import Material
 from app.models.record import DailyRecord, ReadingLog, StudyLog, WorkLog
 from app.services import calendar_service, record_service_common, setting_reader
-from app.services.cycle_service import MaterialProgress
 
 #: SUBJECTIVE（主観的手応え5段階）の正規化テーブル（14.1）。
 _SUBJECTIVE_NORMALIZATION_TABLE = {1: 20.0, 2: 40.0, 3: 60.0, 4: 80.0, 5: 100.0}
@@ -83,28 +81,6 @@ def compute_buffer_usage_rate(
     if buffer_days == 0:
         return None
     return consumed_days / buffer_days
-
-
-def compute_progress_rate(progress: MaterialProgress) -> float:
-    """教材の全体進捗率 progress_rate(m) を算出する（13.2）。"""
-    if progress.total_work <= 0:
-        return 0.0
-    return progress.completed / progress.total_work
-
-
-def compute_goal_overall_progress_rate(
-    materials: list[Material], progresses: dict[int, MaterialProgress]
-) -> float | None:
-    """資格試験目標の全体進捗率（13.2「教材ごとの値の平均を目標単位の参考値として
-    表示する」）。教材が0件の場合は算出不能（None）。
-
-    `app/api/dashboard.py`のダッシュボードカードと節目のお祝い（開発Todo_節目のお祝い_v1.0
-    M12、`milestone_service_exam.py`）の両方が同じ算出を必要とするため共通化した
-    （CLAUDE.md DRYの原則）。
-    """
-    if not materials:
-        return None
-    return sum(compute_progress_rate(progresses[m.id]) for m in materials) / len(materials)
 
 
 def _logical_date_of_utc(changed_at: dt.datetime, boundary_hour: int) -> dt.date:
@@ -328,17 +304,6 @@ def compute_study_summary(session: Session, material_ids: list[int]) -> StudySum
     return StudySummary(total_minutes=total_minutes, study_days=study_days)
 
 
-def compute_replan_count(session: Session, goal: Goal) -> int:
-    """リプラン回数を算出する（13.5）。INITIAL以外の plan_baseline レコード数。"""
-    return (
-        session.query(func.count(PlanBaseline.id))
-        .join(Material, PlanBaseline.material_id == Material.id)
-        .filter(Material.goal_id == goal.id, PlanBaseline.reason != BaselineReason.INITIAL)
-        .scalar()
-        or 0
-    )
-
-
 def normalize_quality_value(
     metric_type: QualityMetricType, raw_value: float | int | None
 ) -> float | None:
@@ -354,19 +319,6 @@ def normalize_quality_value(
     if score not in _SUBJECTIVE_NORMALIZATION_TABLE:
         raise ValueError(f"Subjective score must be between 1 and 5 (received: {raw_value})")
     return _SUBJECTIVE_NORMALIZATION_TABLE[score]
-
-
-def group_quality_by_cycle(session: Session, material_id: int) -> dict[int, list[float]]:
-    """品質指標を周回別に系列分離する（14.3）。"""
-    rows = (
-        session.query(StudyLog.cycle_number, StudyLog.quality_value)
-        .filter(StudyLog.material_id == material_id, StudyLog.quality_value.isnot(None))
-        .all()
-    )
-    grouped: dict[int, list[float]] = defaultdict(list)
-    for cycle_number, quality_value in rows:
-        grouped[cycle_number].append(quality_value)
-    return dict(grouped)
 
 
 @dataclass(frozen=True)
@@ -389,32 +341,32 @@ def _bucket_start(record_date: dt.date, granularity: Granularity) -> dt.date:
 
 def compute_quality_trend(
     session: Session, material_id: int, granularity: Granularity
-) -> dict[int, list[QualityTrendPoint]]:
-    """品質指標推移を周回別・粒度別に集計する（14.2集約規則、14.3周回別系列分離、
-    分析画面ANL-01・ANL-03）。加重平均ではなく単純平均とする（14.2）。
+) -> list[QualityTrendPoint]:
+    """品質指標推移を粒度別に集計する（14.2集約規則、分析画面ANL-01・ANL-03）。
+    加重平均ではなく単純平均とする（14.2）。周回別の系列分離は、周回概念の廃止に伴い
+    廃止した（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-15。1教材につき
+    1系列のみとする）。
     """
     rows = (
-        session.query(StudyLog.cycle_number, StudyLog.quality_value, DailyRecord.record_date)
+        session.query(StudyLog.quality_value, DailyRecord.record_date)
         .join(DailyRecord, StudyLog.daily_record_id == DailyRecord.id)
         .filter(StudyLog.material_id == material_id, StudyLog.quality_value.isnot(None))
         .all()
     )
-    buckets: dict[tuple[int, dt.date], list[float]] = defaultdict(list)
-    for cycle_number, quality_value, record_date in rows:
-        buckets[(cycle_number, _bucket_start(record_date, granularity))].append(quality_value)
+    buckets: dict[dt.date, list[float]] = defaultdict(list)
+    for quality_value, record_date in rows:
+        buckets[_bucket_start(record_date, granularity)].append(quality_value)
 
-    grouped: dict[int, list[QualityTrendPoint]] = defaultdict(list)
-    for (cycle_number, period_start), values in buckets.items():
-        grouped[cycle_number].append(
-            QualityTrendPoint(
-                period_start=period_start,
-                value=sum(values) / len(values),
-                sample_count=len(values),
-            )
+    series = [
+        QualityTrendPoint(
+            period_start=period_start,
+            value=sum(values) / len(values),
+            sample_count=len(values),
         )
-    for series in grouped.values():
-        series.sort(key=lambda p: p.period_start)
-    return dict(grouped)
+        for period_start, values in buckets.items()
+    ]
+    series.sort(key=lambda p: p.period_start)
+    return series
 
 
 def _normalize_passing_score(subject: ExamSubject) -> float | None:
