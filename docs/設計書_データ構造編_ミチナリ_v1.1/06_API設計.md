@@ -143,7 +143,6 @@
 | PATCH | /materials/{id} | 教材更新 |
 | DELETE | /materials/{id} | 教材削除（実績がある場合は拒否） |
 | POST | /materials/{id}/deactivate | 教材の無効化 |
-| GET | /materials/{id}/slot-check | スロット充足の検証結果 |
 | GET | /materials/{id}/cycles | 周回ごとの進捗、速度、品質の取得 |
 
 **負荷プロファイル**
