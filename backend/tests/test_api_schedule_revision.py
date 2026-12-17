@@ -243,17 +243,17 @@ def test_decide_endpoint_marks_an_invalid_override_without_applying_it(client, m
             "items": [
                 {
                     "title": "作業項目A",
-                    "planned_start_date": "2026-11-10",
-                    "planned_end_date": "2026-11-20",
+                    "planned_start_date": _ITEM_START_ISO,
+                    "planned_end_date": _ITEM_END_ISO,
                     "status": "IN_PROGRESS",
-                    "actual_start_date": "2026-11-10",
+                    "actual_start_date": dt.date.today().isoformat(),
                 }
             ],
         },
     )
     assert put_response.status_code == 200, put_response.text
     item = put_response.json()["items"][0]
-    FakeAi(monkeypatch, (_change_block(item["id"], "2026-11-10", "2026-12-15"),))
+    FakeAi(monkeypatch, (_change_block(item["id"], _ITEM_START_ISO, _PROPOSED_END_ISO),))
     generated = client.post(
         f"/api/v1/goals/{goal['id']}/schedule/revision-proposals",
         json={"trigger": "MANUAL"},
@@ -268,7 +268,7 @@ def test_decide_endpoint_marks_an_invalid_override_without_applying_it(client, m
                 {
                     "proposal_item_id": proposal_item_id,
                     "decision": "APPROVED",
-                    "planned_start_date": "2026-11-15",
+                    "planned_start_date": _PROPOSED_START_ISO,
                 }
             ]
         },

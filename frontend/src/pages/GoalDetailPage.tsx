@@ -57,11 +57,6 @@ const EXAM_TABS = [
     tooltipKey: 'goals.detail.tabTooltips.materials',
   },
   {
-    key: 'resourceAllocation',
-    labelKey: 'goals.detail.tabs.resourceAllocation',
-    tooltipKey: 'goals.detail.tabTooltips.resourceAllocation',
-  },
-  {
     key: 'loadProfile',
     labelKey: 'goals.detail.tabs.loadProfile',
     tooltipKey: 'goals.detail.tabTooltips.loadProfile',
@@ -441,14 +436,14 @@ function GoalDetailTabContent({
       {/* 道のりタブは資格・読書・仕事の3種別で共通のため、goalConsultationと同じ理由で
           カテゴリ別ブロックの外に置く（開発Todo_道のりマップ_v1.0.md §0 U1）。 */}
       {activeTab === 'roadmap' && <GoalRoadmapTab goalId={goal.id} />}
-      {/* リソース配分タブは資格試験・読書の2種別で共通のため、カテゴリ別ブロックの外で
-          1箇所にまとめる。カテゴリ別ブロックの中に重複して書くと、タブ構成
-          （EXAM_TABS/READING_TABS）には追加したのに描画側へ反映し忘れる実装漏れが起きうる
-          （実際に読書目標で発生し、タブボタンは出るのに中身が空白になっていた）。 */}
-      {(goal.category === 'EXAM' || goal.category === 'READING') &&
-        activeTab === 'resourceAllocation' && (
-          <ResourceAllocationTab goal={goal} readOnly={isReadOnly} />
-        )}
+      {/* リソース配分タブは読書目標専用（2026-12、資格試験目標のスロット配分撤廃に伴い
+          EXAMをREADING_TABSから除外）。カテゴリ別ブロックの外に置くのは、カテゴリ別
+          ブロックの中に重複して書くと、タブ構成（READING_TABS）には追加したのに描画側へ
+          反映し忘れる実装漏れが起きうるため（実際に読書目標で発生し、タブボタンは出るのに
+          中身が空白になっていた）。 */}
+      {goal.category === 'READING' && activeTab === 'resourceAllocation' && (
+        <ResourceAllocationTab goal={goal} readOnly={isReadOnly} />
+      )}
       {goal.category === 'READING' && (
         <>{activeTab === 'book' && <BookTab goal={goal} readOnly={isReadOnly} />}</>
       )}

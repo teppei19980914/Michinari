@@ -27,7 +27,6 @@ export type ExamReportSectionProps = {
   quotaItems: QuotaItemRead[]
   targets: VisibleReportTargets
   draft: DailyReportDraft
-  slotNames: Map<number, string>
   actions: CategoryActions
   isReported: boolean
   /** 1行メモの最大文字数（`quick_record.note_max_chars`、開発Todo「ひとこと記録」v1.0）。 */
@@ -50,7 +49,6 @@ export function ExamReportSection({
   quotaItems,
   targets,
   draft,
-  slotNames,
   actions,
   isReported,
   quickNoteMaxChars,
@@ -112,7 +110,6 @@ export function ExamReportSection({
           targetDate={targetDate}
           targets={targets}
           draft={draft}
-          slotNames={slotNames}
           quickNoteGoalId={quickNoteGoalId}
           quickNoteMaxChars={quickNoteMaxChars}
         />
@@ -130,14 +127,12 @@ function ExamReportEditor({
   targetDate,
   targets,
   draft,
-  slotNames,
   quickNoteGoalId,
   quickNoteMaxChars,
 }: {
   targetDate: string
   targets: VisibleReportTargets
   draft: DailyReportDraft
-  slotNames: Map<number, string>
   quickNoteGoalId: number | null
   quickNoteMaxChars: number
 }) {
@@ -168,15 +163,9 @@ function ExamReportEditor({
           <StudyLogFields
             quotaItems={targets.quotaItems}
             values={draft.studyLogValues}
-            slotNames={slotNames}
             onChangeField={(materialId, field, value) =>
               draft.setStudyLogValues((current) =>
                 patchFormValue(current, materialId, field, value),
-              )
-            }
-            onChangeSlotMinutes={(materialId, slotMinutes) =>
-              draft.setStudyLogValues((current) =>
-                patchFormValue(current, materialId, 'slotMinutes', slotMinutes),
               )
             }
           />

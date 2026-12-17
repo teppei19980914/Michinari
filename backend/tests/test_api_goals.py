@@ -3,14 +3,10 @@
 import datetime as dt
 
 from app.models.record import DailyRecord, ReadingLog, StudyLog, WorkLog
-from tests import api_allocation_helpers
 
 
-def _create_goal(client, name="目標A", start_date="2026-01-01", allocation_minutes=None):
-    goal = client.post("/api/v1/goals", json={"name": name, "start_date": start_date}).json()
-    if allocation_minutes is not None:
-        api_allocation_helpers.allocate(client, goal["id"], allocation_minutes)
-    return goal
+def _create_goal(client, name="目標A", start_date="2026-01-01"):
+    return client.post("/api/v1/goals", json={"name": name, "start_date": start_date}).json()
 
 
 def _add_subject(
@@ -46,10 +42,9 @@ def _add_material(client, goal_id, subject_ids, name="教材A"):
     return response.json()
 
 
-def _make_activatable_goal(
-    client, allocation_minutes=api_allocation_helpers.DEFAULT_ALLOCATION_MINUTES
-):
-    goal = _create_goal(client, allocation_minutes=allocation_minutes)
+def _make_activatable_goal(client):
+    """資格試験目標は2026-12にスロット配分を撤廃したため、開始条件に配分は含まない。"""
+    goal = _create_goal(client)
     subject = _add_subject(client, goal["id"])
     _add_material(client, goal["id"], [subject["id"]])
     return goal
@@ -166,40 +161,6 @@ def test_activate_twice_is_rejected(client):
     assert response.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
 
-def test_activate_rejects_allocation_exceeding_slot_capacity(client):
-    """スロットの連続時間を超える配分を持つ目標は開始できない（仕様書NT-04）。"""
-    slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    goal_a = _make_activatable_goal(client, allocation_minutes=90)
-    client.post(f"/api/v1/goals/{goal_a['id']}/activate")
-
-    goal_b = _make_activatable_goal(client, allocation_minutes=None)
-    allocated = client.put(
-        f"/api/v1/goals/{goal_b['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 60}]},
-    )
-    assert allocated.status_code == 200, allocated.text
-
-    response = client.post(f"/api/v1/goals/{goal_b['id']}/activate")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_EXCEEDED"
-
-
-def test_update_allocation_of_active_goal_rejects_exceeding_slot_capacity(client):
-    """進行中の目標の配分更新でも、スロット単位の上限を超える保存は拒否する（NT-04）。"""
-    slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    goal_a = _make_activatable_goal(client, allocation_minutes=90)
-    client.post(f"/api/v1/goals/{goal_a['id']}/activate")
-    goal_b = _make_activatable_goal(client, allocation_minutes=30)
-    client.post(f"/api/v1/goals/{goal_b['id']}/activate")
-
-    response = client.put(
-        f"/api/v1/goals/{goal_b['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 60}]},
-    )
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_EXCEEDED"
-
-
 def test_pause_then_resume(client):
     goal = _make_activatable_goal(client)
     client.post(f"/api/v1/goals/{goal['id']}/activate")
@@ -211,35 +172,6 @@ def test_pause_then_resume(client):
     resumed = client.post(f"/api/v1/goals/{goal['id']}/resume")
     assert resumed.status_code == 200
     assert resumed.json()["status"] == "ACTIVE"
-
-
-def test_resume_rejects_when_resource_capacity_insufficient(client):
-    """一時停止中に他の目標が空きを埋めた場合、復帰を拒否する（仕様書7.1・NT-05）。"""
-    api_allocation_helpers.ensure_slot(client)  # 120分
-    goal_a = _make_activatable_goal(client, allocation_minutes=90)
-    client.post(f"/api/v1/goals/{goal_a['id']}/activate")
-    client.post(f"/api/v1/goals/{goal_a['id']}/pause")
-
-    goal_b = _make_activatable_goal(client, allocation_minutes=90)
-    client.post(f"/api/v1/goals/{goal_b['id']}/activate")
-
-    response = client.post(f"/api/v1/goals/{goal_a['id']}/resume")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_EXCEEDED"
-
-
-def test_resume_requires_allocation_to_be_set(client):
-    """一時停止中にリソース配分を0へ変更した場合、復帰時に再検出して拒否する(activate_goalと同じ
-    横展開先。一時停止中はACTIVEでないため配分の上限検証をすり抜けて0へ変更できてしまうため、
-    resume_goal側でも未設定を検証する)。"""
-    goal = _make_activatable_goal(client)
-    client.post(f"/api/v1/goals/{goal['id']}/activate")
-    client.post(f"/api/v1/goals/{goal['id']}/pause")
-    client.put(f"/api/v1/goals/{goal['id']}/slot-allocations", json={"allocations": []})
-
-    response = client.post(f"/api/v1/goals/{goal['id']}/resume")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_ALLOCATION_REQUIRED"
 
 
 def test_complete_without_all_results_is_rejected_then_abandon_succeeds(client):
@@ -494,19 +426,6 @@ def test_activate_requires_material_even_with_subject(client):
     response = client.post(f"/api/v1/goals/{goal['id']}/activate")
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "MATERIAL_REQUIRED"
-
-
-def test_activate_requires_allocation_to_be_set(client):
-    """仕様書7.1「下書き→進行中」の遷移条件「リソース配分が設定済み」を満たさない場合は拒否する。
-
-    配分が未設定（どのスロットにも0分）のまま開始すると、slot_service.allocate_dayが常に
-    0分を配分し続け、完了予測・強制リプラン判定(NT-02)が恒久的に機能しなくなるため、
-    開始前に検出する。
-    """
-    goal = _make_activatable_goal(client, allocation_minutes=None)
-    response = client.post(f"/api/v1/goals/{goal['id']}/activate")
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_ALLOCATION_REQUIRED"
 
 
 def test_activate_skips_baseline_for_inactive_material(client):

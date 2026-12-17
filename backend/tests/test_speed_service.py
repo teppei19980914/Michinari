@@ -4,14 +4,12 @@ import datetime as dt
 
 import pytest
 
-from app.constants.enums import DayType, Environment, GoalStatus, RecordState
+from app.constants.enums import DayType, GoalStatus, RecordState
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyRecord, StudyLog
-from app.models.resource import ResourceSlot, ResourceSlotWeekday
 from app.models.setting import CalendarDayOverride
 from app.services import speed_service
-from tests import allocation_helpers
 
 
 def _make_goal(db_session) -> Goal:
@@ -227,7 +225,6 @@ def test_forecast_unavailable_when_no_speed_data(db_session):
         db_session,
         goal,
         material,
-        [material],
         today=dt.date(2026, 1, 1),
         treat_holiday_as_buffer=True,
     )
@@ -236,25 +233,24 @@ def test_forecast_unavailable_when_no_speed_data(db_session):
     assert result.unavailable_reason == speed_service.ForecastUnavailableReason.NO_SPEED_DATA
 
 
-def _make_daily_slot(db_session, goal_id: int) -> None:
-    """毎日2時間の時間枠を作り、その全量を対象目標へ配分する。
+def _add_recent_daily_hours_history(
+    db_session, material_id: int, end_date: dt.date, days: int, minutes_per_day: int, cycle: int
+) -> None:
+    """`_compute_recent_daily_hours`（直近の1日あたり平均投下時間の見積もり）が参照する
+    end_date（含まない）より前days日分の実績を作る（2026-12、スロット配分撤廃に伴う変更）。
 
-    リソース配分がスロット単位の分数になったため（Phase29）、枠を作るだけでは割当が0に
-    なる。比率方式の resource_ratio=1.0 に相当する状態をここで作る。
+    amount_completed=0とし、進捗（残量）には影響させない。実効速度算出用のサンプルと
+    cycle番号を分けられるよう、呼び出し側が明示的にcycleを指定する。
     """
-    slot = ResourceSlot(
-        name="夜スロット",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.ANY,
-        display_order=1,
-    )
-    db_session.add(slot)
-    db_session.flush()
-    for weekday in range(7):
-        db_session.add(ResourceSlotWeekday(slot_id=slot.id, weekday=weekday))
-    db_session.flush()
-    allocation_helpers.allocate_full(db_session, goal_id, slot)
+    for offset in range(days, 0, -1):
+        _add_study_log(
+            db_session,
+            material_id,
+            end_date - dt.timedelta(days=offset),
+            amount=0,
+            cycle=cycle,
+            minutes=minutes_per_day,
+        )
 
 
 def test_forecast_excludes_buffer_days_from_accumulation(db_session):
@@ -264,14 +260,19 @@ def test_forecast_excludes_buffer_days_from_accumulation(db_session):
     material = _make_material(
         db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
     )
-    _make_daily_slot(db_session, goal.id)
+    today = dt.date(2026, 1, 10)
+    # 実効速度算出用のサンプル（直近の平均投下時間の参照期間より前の日付、cycle=1）。
+    # 30/3h = 10/h、残量70 -> 必要時間7h。
     for day, amount in [(1, 10), (2, 10), (3, 10)]:
         _add_study_log(
-            db_session, material.id, dt.date(2026, 1, day), amount=amount, cycle=1, minutes=60
+            db_session, material.id, dt.date(2025, 11, day), amount=amount, cycle=1, minutes=60
         )
-    # 実効速度: 30/3h = 10/h、残量70 -> 必要時間7h -> 2時間スロット/日なら4日分
+    # 直近14日間の平均投下時間を2時間/日に固定する（cycle=2、上記の実効速度サンプルとは
+    # 別周回のため干渉しない）。必要時間7h -> 2時間/日なら4日分。
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=120, cycle=2
+    )
     # 曜日既定値の状態に依存しないよう、対象期間の全日を明示的に上書きする
-    today = dt.date(2026, 1, 10)
     db_session.add(CalendarDayOverride(target_date=today, day_type=DayType.BUFFER))
     for offset in range(1, 10):
         db_session.add(
@@ -281,42 +282,31 @@ def test_forecast_excludes_buffer_days_from_accumulation(db_session):
         )
     db_session.flush()
 
-    result_with_buffer = speed_service.compute_forecast_date(
-        db_session, goal, material, [material], today=today, treat_holiday_as_buffer=True
+    result = speed_service.compute_forecast_date(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
     )
 
-    # バッファ日(1/10)を挟まず、翌日からPLANのみで積算した場合と比較する
-    result_without_buffer_gap = speed_service.compute_forecast_date(
-        db_session,
-        goal,
-        material,
-        [material],
-        today=today + dt.timedelta(days=1),
-        treat_holiday_as_buffer=True,
-    )
-
-    assert result_with_buffer.forecast_date is not None
-    assert result_with_buffer.forecast_date == result_without_buffer_gap.forecast_date
+    # バッファ日（本日）を累積対象に含めていれば1/13に完了するが、除外するため1/14になる。
+    assert result.forecast_date == dt.date(2026, 1, 14)
 
 
 def test_forecast_iteration_limit_exceeded_returns_reason_without_raising(db_session):
     """完了予測: 反復上限で打ち切られること（例外を発生させない、20章）。"""
     goal = _make_goal(db_session)
     due_date = dt.date(2026, 1, 31)
-    # 総量を極端に大きくし、割当スロットなし（未割当）で絶対に完了しない状況を作る
+    # 総量を極端に大きくし、直近の投下時間の積算では絶対に完了しない状況を作る
     material = _make_material(
         db_session, goal.id, total_amount=1_000_000, planned_cycles=1, due_date=due_date
     )
     _add_study_log(db_session, material.id, dt.date(2026, 1, 1), amount=10, cycle=1, minutes=60)
     _add_study_log(db_session, material.id, dt.date(2026, 1, 2), amount=10, cycle=1, minutes=60)
     _add_study_log(db_session, material.id, dt.date(2026, 1, 3), amount=10, cycle=1, minutes=60)
-    # スロットを一切登録しない -> 割当時間は常に0 -> 決して収束しない
+    # 直近の投下時間はわずか（3日で180分）に留まり、残量に対して全く足りない -> 決して収束しない
 
     result = speed_service.compute_forecast_date(
         db_session,
         goal,
         material,
-        [material],
         today=dt.date(2026, 1, 4),
         treat_holiday_as_buffer=True,
     )
@@ -331,13 +321,12 @@ def test_forecast_iteration_limit_exceeded_returns_reason_without_raising(db_ses
 def test_required_speed_none_when_available_hours_zero(db_session):
     goal = _make_goal(db_session)
     material = _make_material(db_session, goal.id, total_amount=100, due_date=dt.date(2026, 9, 1))
-    # スロット未登録 -> available_hours = 0
+    # 直近の実績が無い -> daily_hours = 0
 
     required = speed_service.compute_required_speed(
         db_session,
         goal,
         material,
-        [material],
         today=dt.date(2026, 1, 1),
         treat_holiday_as_buffer=True,
     )
@@ -354,7 +343,6 @@ def test_required_speed_none_when_today_after_due_date(db_session):
         db_session,
         goal,
         material,
-        [material],
         today=dt.date(2026, 1, 10),
         treat_holiday_as_buffer=True,
     )
@@ -406,10 +394,14 @@ def test_speed_trend_empty_when_no_valid_records(db_session):
 def test_required_speed_computed_from_remaining_and_available_hours(db_session):
     goal = _make_goal(db_session)
     due_date = dt.date(2026, 1, 5)
+    today = dt.date(2026, 1, 1)
     material = _make_material(
         db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
     )
-    _make_daily_slot(db_session, goal.id)  # 2時間/日 x 5日 = 10時間
+    # 直近14日間の平均投下時間を2時間/日に固定する -> 2時間/日 x 5日 = 10時間
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=120, cycle=1
+    )
     for d in range(1, 6):
         db_session.add(CalendarDayOverride(target_date=dt.date(2026, 1, d), day_type=DayType.PLAN))
     db_session.flush()
@@ -418,9 +410,80 @@ def test_required_speed_computed_from_remaining_and_available_hours(db_session):
         db_session,
         goal,
         material,
-        [material],
-        today=dt.date(2026, 1, 1),
+        today=today,
         treat_holiday_as_buffer=True,
     )
 
     assert required == pytest.approx(10.0)  # 残量100 / 10時間
+
+
+def test_required_speed_none_when_all_recent_log_dates_are_off_days(db_session):
+    """境界値: 直近lookback期間の実績が全てOFF日のため除外後0日分となり、calendar_days<=0で
+    算出不能になる場合に例外が発生しないこと（_compute_recent_daily_hours）。"""
+    goal = _make_goal(db_session)
+    today = dt.date(2026, 1, 15)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=dt.date(2026, 2, 1)
+    )
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=60, cycle=1
+    )
+    for offset in range(1, 15):
+        db_session.add(
+            CalendarDayOverride(target_date=today - dt.timedelta(days=offset), day_type=DayType.OFF)
+        )
+    db_session.flush()
+
+    required = speed_service.compute_required_speed(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert required is None
+
+
+def test_required_speed_none_when_no_plan_days_before_due_date(db_session):
+    """境界値: 直近の投下時間はあるが、締切までにPLAN日が1日も無く available_hours<=0と
+    なる場合に例外が発生しないこと。"""
+    goal = _make_goal(db_session)
+    today = dt.date(2026, 1, 1)
+    due_date = dt.date(2026, 1, 5)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
+    )
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=60, cycle=1
+    )
+    for d in range(1, 6):
+        db_session.add(
+            CalendarDayOverride(target_date=dt.date(2026, 1, d), day_type=DayType.BUFFER)
+        )
+    db_session.flush()
+
+    required = speed_service.compute_required_speed(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert required is None
+
+
+def test_forecast_unavailable_when_no_recent_daily_hours_despite_effective_speed(db_session):
+    """境界値: 実効速度は算出できるが、直近lookback期間に実績が無く(daily_hours<=0)
+    完了予測が算出不能になる場合に例外が発生しないこと。"""
+    goal = _make_goal(db_session)
+    due_date = dt.date(2026, 3, 31)
+    today = dt.date(2026, 1, 10)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
+    )
+    # 実効速度算出用のサンプルを直近lookback期間より前の日付に置き、直近の実績を0件にする。
+    for day, amount in [(1, 10), (2, 10), (3, 10)]:
+        _add_study_log(
+            db_session, material.id, dt.date(2025, 11, day), amount=amount, cycle=1, minutes=60
+        )
+
+    result = speed_service.compute_forecast_date(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert result.forecast_date is None
+    assert result.unavailable_reason == speed_service.ForecastUnavailableReason.NO_SPEED_DATA

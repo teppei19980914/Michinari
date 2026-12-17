@@ -8,7 +8,10 @@
  * 混ざる。取り違えても「何かの入力欄が並んでいる」状態になり、画面を見ても気づけない。
  *
  * 判定そのものは qualityInput.test.ts・groupByGoal.test.ts が担うため、ここでは
- * 「画面に何が出るか」「どの教材の変更として通知されるか」に絞る。 */
+ * 「画面に何が出るか」「どの教材の変更として通知されるか」に絞る。
+ *
+ * 投下時間は2026-12（開発Todo_資格目標スロット撤廃_v1.0）より教材ごとの単一入力欄
+ * （minutes）となり、時間枠別の内訳はREADING専用として残る（SlotMinutesFields.test.tsx等）。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -22,10 +25,6 @@ const GOAL_A = { id: 1, name: '目標A' }
 const GOAL_B = { id: 2, name: '目標B' }
 const MATERIAL_A_ID = 11
 const MATERIAL_B_ID = 12
-const SLOT_ID = 51
-const SLOT_NAME = '朝の枠'
-const OTHER_SLOT_ID = 52
-const OTHER_SLOT_NAME = '夜の枠'
 
 function makeQuotaItem(overrides: Partial<QuotaItemRead> = {}): QuotaItemRead {
   return {
@@ -38,22 +37,15 @@ function makeQuotaItem(overrides: Partial<QuotaItemRead> = {}): QuotaItemRead {
     quality_metric_type: 'NONE',
     goal_id: GOAL_A.id,
     goal_name: GOAL_A.name,
-    slot_defaults: [{ slot_id: SLOT_ID, slot_name: SLOT_NAME, minutes: 30 }],
     ...overrides,
   }
 }
 
 function makeValue(overrides: Partial<StudyLogFormValue> = {}): StudyLogFormValue {
-  return { slotMinutes: {}, amountCompleted: '', cycleNumber: '', qualityValue: '', ...overrides }
+  return { minutes: '', amountCompleted: '', cycleNumber: '', qualityValue: '', ...overrides }
 }
 
-const SLOT_NAMES = new Map([
-  [SLOT_ID, SLOT_NAME],
-  [OTHER_SLOT_ID, OTHER_SLOT_NAME],
-])
-
 const onChangeField = vi.fn()
-const onChangeSlotMinutes = vi.fn()
 
 function renderFields({
   quotaItems = [makeQuotaItem()],
@@ -65,13 +57,12 @@ function renderFields({
       quotaItems={quotaItems}
       values={values}
       onChangeField={onChangeField}
-      onChangeSlotMinutes={onChangeSlotMinutes}
-      slotNames={SLOT_NAMES}
       showMinutesOptionalNotice={showMinutesOptionalNotice}
     />,
   )
 }
 
+const minutesInput = () => screen.getByLabelText(t('dailyReport.studyLog.minutesLabel'))
 /** 完了分量の入力欄。単位がラベルに埋め込まれるため、教材の単位から組み立てて引く。 */
 const amountInput = (unitLabel = '問') =>
   screen.getByLabelText(t('dailyReport.studyLog.amountLabel', { unit: unitLabel }))
@@ -107,6 +98,13 @@ describe('StudyLogFields', () => {
     // 値が未初期化の教材を描画すると入力欄が非制御になるため、カードごと出さない。
     renderFields({ values: {} })
     expect(screen.queryByText('教材A')).toBe(null)
+  })
+
+  it('reports the typed minutes for the material it belongs to', async () => {
+    const user = userEvent.setup()
+    renderFields()
+    await user.type(minutesInput(), '4')
+    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'minutes', '4')
   })
 
   it('reports the typed amount for the material it belongs to', async () => {
@@ -149,34 +147,11 @@ describe('StudyLogFields', () => {
     const select = screen.getByLabelText(
       t('dailyReport.studyLog.qualityShortLabel.SUBJECTIVE_SCALE'),
     )
-    // 未選択の選択肢＋1〜5の5段階（時間枠の追加用セレクトと混ざらないよう選択欄内で数える）。
+    // 未選択の選択肢＋1〜5の5段階。
     expect(within(select).getAllByRole('option').length).toBe(6)
     expect(within(select).getByText(t('dailyReport.studyLog.qualityUnselected'))).toBeTruthy()
     await user.selectOptions(select, '4')
     expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'qualityValue', '4')
-  })
-
-  it('reports the slot minutes merged into the existing ones of that material', async () => {
-    const user = userEvent.setup()
-    renderFields({
-      values: { [MATERIAL_A_ID]: makeValue({ slotMinutes: { [OTHER_SLOT_ID]: '15' } }) },
-    })
-    await user.type(screen.getByLabelText(new RegExp(SLOT_NAME)), '5')
-    // 他の枠の入力を落とさずに、触った枠だけを差し替えて通知する。
-    expect(onChangeSlotMinutes).toHaveBeenCalledWith(MATERIAL_A_ID, {
-      [OTHER_SLOT_ID]: '15',
-      [SLOT_ID]: '5',
-    })
-  })
-
-  it('adds an empty entry for the slot the user picked', async () => {
-    const user = userEvent.setup()
-    renderFields()
-    await user.selectOptions(
-      screen.getByLabelText(t('dailyReport.studyLog.addSlotLabel')),
-      String(OTHER_SLOT_ID),
-    )
-    expect(onChangeSlotMinutes).toHaveBeenCalledWith(MATERIAL_A_ID, { [OTHER_SLOT_ID]: '' })
   })
 
   it('does not head the list with a goal name while every material shares one goal', () => {

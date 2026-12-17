@@ -1,8 +1,12 @@
 import type { components } from '../../types/api.d.ts'
 
-type SlotDefaultMinutesRead = components['schemas']['SlotDefaultMinutesRead']
 type SlotMinutesRead = components['schemas']['SlotMinutesRead']
 type SlotMinutesInput = components['schemas']['SlotMinutesInput']
+
+/** 配分の按分結果（入力欄の既定値）。資格試験のslot_defaults廃止（2026-12、
+ * 開発Todo_資格目標スロット撤廃_v1.0）に伴いAPIスキーマからは削除されたが、読書側の
+ * SlotMinutesFields（常に空配列を渡す、ReadingLogFields.tsx）の型としてこの形のまま残す。 */
+export type SlotDefaultMinutesRead = { slot_id: number; slot_name: string; minutes: number }
 
 /** 時間枠ごとの投下時間の入力状態（slot_id → 分の文字列）。仕様書6.5。 */
 export type SlotMinutesFormValue = Record<number, string>

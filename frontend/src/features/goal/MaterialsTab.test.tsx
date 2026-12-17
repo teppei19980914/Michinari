@@ -82,22 +82,10 @@ beforeEach(() => {
   updateMaterial.mockResolvedValue(makeMaterial())
   deleteMaterial.mockResolvedValue(undefined)
   deactivateMaterial.mockResolvedValue(makeMaterial({ is_active: false }))
-  // 教材ごとの時間枠チェック（SlotCheckWarning）。既定では「足りている」＝警告なし。
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() =>
-      Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve({ sufficient: true }),
-      } as unknown as Response),
-    ),
-  )
 })
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
 })
 
 describe('MaterialsTab の一覧', () => {
@@ -126,27 +114,6 @@ describe('MaterialsTab の一覧', () => {
     )
 
     expect(screen.queryByRole('button', { name: t('goals.materials.deactivate') })).toBeNull()
-  })
-
-  it('warns when the slot check reports the material does not fit', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({ sufficient: false }),
-        } as unknown as Response),
-      ),
-    )
-
-    renderWithProviders(
-      <MaterialsTab goal={makeGoalDetail({ materials: [makeMaterial()] })} readOnly={false} />,
-    )
-
-    expect(
-      await screen.findByText(t('goals.materials.slotInsufficientWarning')),
-    ).toBeDefined()
   })
 })
 

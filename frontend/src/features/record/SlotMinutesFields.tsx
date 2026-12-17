@@ -1,9 +1,13 @@
 import { t } from '../../locales/t'
 import { Input } from '../../components/Input'
-import { buildSlotRows, sumSlotMinutes, type SlotMinutesFormValue } from './slotMinutesForm'
+import {
+  buildSlotRows,
+  sumSlotMinutes,
+  type SlotDefaultMinutesRead,
+  type SlotMinutesFormValue,
+} from './slotMinutesForm'
 import type { components } from '../../types/api.d.ts'
 
-type SlotDefaultMinutesRead = components['schemas']['SlotDefaultMinutesRead']
 type SlotMinutesRead = components['schemas']['SlotMinutesRead']
 
 type SlotMinutesFieldsProps = {

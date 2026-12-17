@@ -34,7 +34,6 @@ from app.services.exceptions import (
     RecapPromptTooLongError,
     RecapThemeNameConflictError,
     ResourceAllocationExceededError,
-    ResourceAllocationRequiredError,
     ScheduleRevisionConflictError,
     ScheduleRevisionPromptTooLongError,
     ScheduleRevisionProposalNotPendingError,
@@ -65,10 +64,6 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     AttachmentExtractionFailedError: (status.HTTP_400_BAD_REQUEST, "VALIDATION_ERROR"),
     ExamSubjectRequiredError: (status.HTTP_400_BAD_REQUEST, "EXAM_SUBJECT_REQUIRED"),
     MaterialRequiredError: (status.HTTP_400_BAD_REQUEST, "MATERIAL_REQUIRED"),
-    ResourceAllocationRequiredError: (
-        status.HTTP_400_BAD_REQUEST,
-        "RESOURCE_ALLOCATION_REQUIRED",
-    ),
     ResourceAllocationExceededError: (status.HTTP_400_BAD_REQUEST, "RESOURCE_EXCEEDED"),
     PlannedCyclesBelowCompletedError: (status.HTTP_400_BAD_REQUEST, "CYCLE_CONFLICT"),
     MaterialHasStudyLogsError: (status.HTTP_400_BAD_REQUEST, "VALIDATION_ERROR"),

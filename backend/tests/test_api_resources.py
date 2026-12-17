@@ -114,34 +114,28 @@ def test_day_type_defaults_inserts_missing_weekday_row(client, seeded_session):
 
 
 def test_allocation_reports_per_slot_minutes(client):
-    """配分状況はスロットごとに、目標別の配分分数と残り時間を返す（仕様書6.3）。"""
+    """配分状況はスロットごとに、目標別の配分分数と残り時間を返す（仕様書6.3）。
+
+    資格試験目標は2026-12にスロット配分を撤廃したため（R-64・R-74参照）、配分を持てる
+    目標は読書目標のみになった。
+    """
     slot = _create_slot(client, weekdays=[0, 1, 2, 3, 4, 5, 6]).json()
 
-    goal = client.post("/api/v1/goals", json={"name": "目標A", "start_date": "2026-01-01"}).json()
+    goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "目標A", "start_date": "2026-01-01"},
+    ).json()
     client.put(
         f"/api/v1/goals/{goal['id']}/slot-allocations",
         json={"allocations": [{"slot_id": slot["id"], "minutes": 24}]},
     )
     client.post(
-        f"/api/v1/goals/{goal['id']}/subjects",
+        f"/api/v1/goals/{goal['id']}/book",
         json={
-            "name": "科目A",
-            "exam_date_type": "RANGE",
-            "exam_date_from": "2026-06-01",
-            "exam_date_to": "2026-06-10",
-        },
-    )
-    subject_id = client.get(f"/api/v1/goals/{goal['id']}").json()["exam_subjects"][0]["id"]
-    client.post(
-        f"/api/v1/goals/{goal['id']}/materials",
-        json={
-            "name": "教材A",
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
-            "subject_ids": [subject_id],
+            "title": "書籍A",
+            "total_pages": 300,
             "start_date": "2026-01-01",
-            "due_date_is_manual": False,
+            "due_date": "2026-12-31",
         },
     )
     activated = client.post(f"/api/v1/goals/{goal['id']}/activate")
@@ -206,31 +200,21 @@ def test_shortening_slot_is_allowed_and_reported_as_over_capacity(client):
     警告とする（要件定義書R-87）。
     """
     slot = _create_slot(client, weekdays=[0, 1, 2, 3, 4, 5, 6]).json()  # 07:00-08:00 = 60分
-    goal = client.post("/api/v1/goals", json={"name": "目標A", "start_date": "2026-01-01"}).json()
+    goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "目標A", "start_date": "2026-01-01"},
+    ).json()
     client.put(
         f"/api/v1/goals/{goal['id']}/slot-allocations",
         json={"allocations": [{"slot_id": slot["id"], "minutes": 60}]},
     )
     client.post(
-        f"/api/v1/goals/{goal['id']}/subjects",
+        f"/api/v1/goals/{goal['id']}/book",
         json={
-            "name": "科目A",
-            "exam_date_type": "RANGE",
-            "exam_date_from": "2026-06-01",
-            "exam_date_to": "2026-06-10",
-        },
-    )
-    subject_id = client.get(f"/api/v1/goals/{goal['id']}").json()["exam_subjects"][0]["id"]
-    client.post(
-        f"/api/v1/goals/{goal['id']}/materials",
-        json={
-            "name": "教材A",
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
-            "subject_ids": [subject_id],
+            "title": "書籍A",
+            "total_pages": 300,
             "start_date": "2026-01-01",
-            "due_date_is_manual": False,
+            "due_date": "2026-12-31",
         },
     )
     assert client.post(f"/api/v1/goals/{goal['id']}/activate").status_code == 200
@@ -251,7 +235,10 @@ def test_shortening_slot_is_allowed_and_reported_as_over_capacity(client):
 def test_deleting_allocated_slot_removes_allocation_without_error(client):
     """配分済みのスロットを削除できること（配分はCASCADEで消える。要件定義書R-87）。"""
     slot = _create_slot(client, weekdays=[0]).json()
-    goal = client.post("/api/v1/goals", json={"name": "目標A", "start_date": "2026-01-01"}).json()
+    goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "目標A", "start_date": "2026-01-01"},
+    ).json()
     client.put(
         f"/api/v1/goals/{goal['id']}/slot-allocations",
         json={"allocations": [{"slot_id": slot["id"], "minutes": 30}]},

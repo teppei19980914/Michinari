@@ -24,7 +24,6 @@ _TEMPLATE = (
     "本日:{{today}} {{day_type}} {{load_coefficient}}\n"
     "目標:{{goal_summary}}\n"
     "受験結果:{{exam_results}}\n"
-    "スロット:{{slot_summary}}\n"
     "バッファ:{{buffer_usage_rate}}\n"
     "実績:{{today_logs}}\n"
     "学び:{{diary_learned}}\n"
@@ -44,7 +43,6 @@ def _context(**overrides) -> DailyFeedbackContext:
         goal_summary="目標A",
         exam_results="（試験科目未登録）",
         material_entries=[],
-        slot_summary="スロットなし",
         buffer_usage_rate="0%",
         today_logs="実績なし",
         diary_body="",

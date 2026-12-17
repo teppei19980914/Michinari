@@ -43,15 +43,9 @@ export function ProgressLogSections({
           <StudyLogFields
             quotaItems={quotaItems}
             values={draft.studyLogValues}
-            slotNames={slotNames}
             showMinutesOptionalNotice
             onChangeField={(materialId, field, value) =>
               draft.setStudyLogValues((current) => patchFormValue(current, materialId, field, value))
-            }
-            onChangeSlotMinutes={(materialId, slotMinutes) =>
-              draft.setStudyLogValues((current) =>
-                patchFormValue(current, materialId, 'slotMinutes', slotMinutes),
-              )
             }
           />
         </section>

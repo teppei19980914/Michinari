@@ -6,7 +6,6 @@ import pytest
 
 from app.ai import client as ai_client
 from app.ai import rate_limiter
-from tests import api_allocation_helpers
 
 
 @pytest.fixture(autouse=True)
@@ -15,9 +14,7 @@ def _no_rate_limit_sleep(monkeypatch):
 
 
 def _create_goal(client, name="目標A", start_date="2026-01-01"):
-    goal = client.post("/api/v1/goals", json={"name": name, "start_date": start_date}).json()
-    api_allocation_helpers.allocate(client, goal["id"])
-    return goal
+    return client.post("/api/v1/goals", json={"name": name, "start_date": start_date}).json()
 
 
 def _add_subject(client, goal_id, name="科目A"):

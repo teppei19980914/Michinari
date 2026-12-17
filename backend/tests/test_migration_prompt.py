@@ -1116,3 +1116,59 @@ def test_glossary_prompt_migration_downgrade_removes_glossary(tmp_path, monkeypa
         ).fetchone()
 
     assert "{{glossary}}" not in row[0]
+
+
+def test_remove_exam_slot_allocation_migration_updates_non_customized_daily_feedback(
+    tmp_path, monkeypatch
+):
+    """bb1557fb1c78: 資格試験の日次報告フィードバック（DAILY_FEEDBACK）から{{slot_summary}}の
+    節を取り除くマイグレーションを、既存データがある状態への適用として検証する。
+    is_customized=False（利用者が未編集）のテンプレートは新文面へ更新されること。"""
+    db_path = tmp_path / "remove_exam_slot_allocation_prompt_non_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("a1f3c9d02b77")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('DAILY_FEEDBACK', "
+            "'旧文面（{{slot_summary}}を含む）\n{{slot_summary}}', 0, '2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'DAILY_FEEDBACK'"
+        ).fetchone()
+
+    assert "{{slot_summary}}" not in row[0]
+
+
+def test_remove_exam_slot_allocation_migration_preserves_customized_daily_feedback(
+    tmp_path, monkeypatch
+):
+    """is_customized=True（利用者が手動編集済み）のテンプレートは、本マイグレーション
+    （bb1557fb1c78）でも上書きしないこと。"""
+    db_path = tmp_path / "remove_exam_slot_allocation_prompt_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("a1f3c9d02b77")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('DAILY_FEEDBACK', "
+            "'ユーザーがカスタマイズした文面（{{slot_summary}}を含む）', 1, "
+            "'2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'DAILY_FEEDBACK'"
+        ).fetchone()
+
+    assert row[0] == "ユーザーがカスタマイズした文面（{{slot_summary}}を含む）"

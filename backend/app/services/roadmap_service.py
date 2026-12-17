@@ -281,9 +281,7 @@ def _average_overrun_days(
     deviations = [
         forecast.overrun_days
         for forecast in (
-            speed_service.compute_forecast_date(
-                session, goal, m, materials, today, treat_holiday_as_buffer
-            )
+            speed_service.compute_forecast_date(session, goal, m, today, treat_holiday_as_buffer)
             for m in materials
         )
         if forecast.overrun_days is not None

@@ -19,28 +19,19 @@ vi.mock('../../../api/examTemplates', () => ({ listExamTemplates }))
 
 const createGoal = vi.hoisted(() => vi.fn())
 const activateGoal = vi.hoisted(() => vi.fn())
-const listSlotAllocations = vi.hoisted(() => vi.fn())
-const updateSlotAllocations = vi.hoisted(() => vi.fn())
 vi.mock('../../../api/goals', () => ({
   createGoal,
   activateGoal,
-  listSlotAllocations,
-  updateSlotAllocations,
 }))
-
-const listSlots = vi.hoisted(() => vi.fn())
-vi.mock('../../../api/resources', () => ({ listSlots }))
 
 const getToday = vi.hoisted(() => vi.fn())
 vi.mock('../../../api/records', () => ({ getToday }))
 
-// replaceSubjects/replaceMaterials/createAndAllocateSimpleSlotsの内部組み立ては
-// examWizardSubmit.test.tsが検証済みのため、ここではモックしてフック自身の配線
-// （ガード・catch・finally）だけを切り出して検証する。
+// replaceSubjects/replaceMaterialsの内部組み立てはexamWizardSubmit.test.tsが検証済みのため、
+// ここではモックしてフック自身の配線（ガード・catch・finally）だけを切り出して検証する。
 const replaceSubjects = vi.hoisted(() => vi.fn())
 const replaceMaterials = vi.hoisted(() => vi.fn())
-const createAndAllocateSimpleSlots = vi.hoisted(() => vi.fn())
-vi.mock('./examWizardSubmit', () => ({ replaceSubjects, replaceMaterials, createAndAllocateSimpleSlots }))
+vi.mock('./examWizardSubmit', () => ({ replaceSubjects, replaceMaterials }))
 
 const navigate = vi.hoisted(() => vi.fn())
 vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }))
@@ -62,7 +53,6 @@ function renderWizardHook() {
 beforeEach(() => {
   vi.clearAllMocks()
   listExamTemplates.mockResolvedValue([])
-  listSlots.mockResolvedValue([])
   getToday.mockResolvedValue({ logical_date: '2026-09-20' })
 })
 
@@ -71,7 +61,7 @@ afterEach(() => {
 })
 
 describe('useExamGoalWizard（goalId未確定時の早期returnガード）', () => {
-  it('does not advance or call any API when goToStep3/4/5・activate run before a goal exists', async () => {
+  it('does not advance or call any API when goToStep3/4・activate run before a goal exists', async () => {
     const { result } = renderWizardHook()
 
     await act(async () => {
@@ -85,13 +75,6 @@ describe('useExamGoalWizard（goalId未確定時の早期returnガード）', ()
       await result.current.goToStep4()
     })
     expect(replaceMaterials).not.toHaveBeenCalled()
-    expect(result.current.step).toBe(1)
-
-    await act(async () => {
-      await result.current.goToStep5()
-    })
-    expect(updateSlotAllocations).not.toHaveBeenCalled()
-    expect(createAndAllocateSimpleSlots).not.toHaveBeenCalled()
     expect(result.current.step).toBe(1)
 
     await act(async () => {

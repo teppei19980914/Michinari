@@ -349,7 +349,7 @@ def test_work_feedback_conversation_history_does_not_leak_exam_messages(
         study_log_items=[
             StudyLogItem(
                 material_id=material.id,
-                slot_minutes={1: 30},
+                minutes=30,
                 amount_completed=10.0,
                 cycle_number=1,
                 quality_value=None,

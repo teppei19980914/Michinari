@@ -13,6 +13,11 @@ MIN_SPEED_SAMPLE_COUNT = 3
 # 完了予測日の反復打ち切り日数（ロジック・プロンプト編 10.1）。
 FORECAST_ITERATION_CAP_DAYS = 365
 
+# 必要速度・完了予測日の簡略算出（9.3・10.1、2026-12のスロット配分撤廃に伴う変更）で、
+# 「1日あたりの平均投下時間」を見積もる際の振り返り日数。1週間だと曜日の偏り（平日/休日）の
+# 影響を受けやすいため2週間とする。
+REQUIRED_SPEED_LOOKBACK_DAYS = 14
+
 # 気分スタンプの段階数（開発Todo「ひとこと記録」v1.0 決定事項D1、5段階固定）。
 # schemas/record.py（API層の範囲検証）とservices/record_service_common.py（サーバ側の
 # 最終判定）の両方から参照するため、どちらにも依存しないここへ置く（CLAUDE.md DRYの原則）。

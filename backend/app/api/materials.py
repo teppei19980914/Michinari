@@ -9,12 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.material import Material
-from app.schemas.material import (
-    MaterialCycleProgressRead,
-    MaterialRead,
-    MaterialUpdate,
-    SlotCheckRead,
-)
+from app.schemas.material import MaterialCycleProgressRead, MaterialRead, MaterialUpdate
 from app.services import cycle_service, material_service, metrics_service
 
 router = APIRouter(tags=["materials"])
@@ -72,13 +67,6 @@ def deactivate_material(material_id: int, session: Session = Depends(get_db)) ->
     material_service.deactivate_material(session, material)
     session.commit()
     return serialize_material(session, material)
-
-
-@router.get("/materials/{material_id}/slot-check", response_model=SlotCheckRead)
-def get_slot_check(material_id: int, session: Session = Depends(get_db)) -> SlotCheckRead:
-    material = material_service.get_material(session, material_id)
-    sufficient = material_service.get_slot_sufficiency(session, material)
-    return SlotCheckRead(sufficient=sufficient)
 
 
 @router.get("/materials/{material_id}/cycles", response_model=list[MaterialCycleProgressRead])

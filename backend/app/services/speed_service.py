@@ -7,20 +7,17 @@ from enum import StrEnum
 
 from sqlalchemy.orm import Session
 
-from app.constants.domain import FORECAST_ITERATION_CAP_DAYS, MIN_SPEED_SAMPLE_COUNT
+from app.constants.domain import (
+    FORECAST_ITERATION_CAP_DAYS,
+    MIN_SPEED_SAMPLE_COUNT,
+    REQUIRED_SPEED_LOOKBACK_DAYS,
+)
 from app.constants.enums import DayType
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyRecord, StudyLog
 from app.models.setting import CalendarDayOverride
-from app.services import (
-    allocation_service,
-    calendar_service,
-    cycle_service,
-    duration,
-    slot_service,
-)
-from app.services.slot_service import MaterialWeight
+from app.services import calendar_service, cycle_service
 
 
 @dataclass(frozen=True)
@@ -203,86 +200,72 @@ def compute_effective_speed(
     return None
 
 
-def compute_weights(session: Session, materials: list[Material]) -> dict[int, MaterialWeight]:
-    """スロット按分に用いる各教材の重み（必要時間比、9.2）を算出する。
-
-    remaining・speed_eff は算出時点で固定であるため、日ループの外で一度だけ計算する
-    （CLAUDE.md パフォーマンスチェック: N+1禁止）。
-    """
-    result: dict[int, MaterialWeight] = {}
-    for material in materials:
-        progress = cycle_service.get_material_progress(session, material)
-        effective_speed = compute_effective_speed(session, material, progress.current_cycle)
-        weight = (
-            progress.remaining / effective_speed.speed
-            if effective_speed is not None
-            else progress.remaining
-        )
-        result[material.id] = MaterialWeight(
-            material=material, remaining=progress.remaining, weight=weight
-        )
-    return result
-
-
-def _daily_allocated_hours(
-    target_material: Material,
-    weights: dict[int, MaterialWeight],
-    slots_by_weekday: dict[int, list],
-    allocated_minutes_by_slot: dict[int, int],
-    day_types: dict[dt.date, DayType],
-    coefficients: dict[dt.date, float],
-    target_date: dt.date,
+def _compute_recent_daily_hours(
+    session: Session, material_id: int, today: dt.date, lookback_days: int
 ) -> float:
-    """日 d における対象教材への割当時間（負荷係数適用後）を算出する（9.3、10.1で共用）。
+    """直近lookback_days日間（todayを含まない）の実績から、1日あたりの平均投下時間（時間）を
+    算出する（9.3簡略版、2026-12のスロット配分撤廃に伴う変更）。
 
-    割当の算出は分で行い（9.1）、必要速度・完了予測が「分量／時間」を単位とするため
-    最後に時間へ換算する。表示用の切り捨ては行わない（duration.to_exact_hours）。
+    分母はカレンダー日数（学習しなかった日も0として含む）とし、実際の生活ペースを
+    反映した「1日あたりの平均」を見積もる。OFF日は compute_cycle_speeds と同じ考え方で
+    分子・分母の両方から除外する。実績が1件も無い場合は0を返す（呼び出し側が
+    「算出不能」として扱う）。
     """
-    if day_types.get(target_date) != DayType.PLAN:
-        return 0.0
-    allocation = slot_service.allocate_day(
-        weights, slots_by_weekday, target_date, allocated_minutes_by_slot
+    period_start = today - dt.timedelta(days=lookback_days)
+    rows = (
+        session.query(StudyLog.minutes_spent, DailyRecord.record_date)
+        .join(DailyRecord, StudyLog.daily_record_id == DailyRecord.id)
+        .filter(
+            StudyLog.material_id == material_id,
+            StudyLog.minutes_spent.isnot(None),
+            StudyLog.minutes_spent > 0,
+            DailyRecord.record_date >= period_start,
+            DailyRecord.record_date < today,
+        )
+        .all()
     )
-    minutes = slot_service.sum_minutes_by_material(allocation).get(target_material.id, 0.0)
-    return duration.to_exact_hours(minutes) * coefficients[target_date]
+    if not rows:
+        return 0.0
+
+    off_dates = _off_dates(session, {row.record_date for row in rows})
+    total_minutes = sum(minutes for minutes, record_date in rows if record_date not in off_dates)
+    calendar_days = (today - period_start).days - len(off_dates)
+    if calendar_days <= 0:
+        return 0.0
+    return (total_minutes / 60) / calendar_days
 
 
 def compute_required_speed(
     session: Session,
     goal: Goal,
     material: Material,
-    materials_in_contention: list[Material],
     today: dt.date,
     treat_holiday_as_buffer: bool,
 ) -> float | None:
-    """必要速度 required_speed(m) を算出する（9.3）。
+    """必要速度 required_speed(m) を算出する（9.3簡略版）。
 
-    materials_in_contention は同一スロットを奪い合う教材の集合（対象教材自身を含む、
-    通常は同一goal配下でis_active=trueの全教材）。available_hours(m) が0の場合は算出不能（None）。
+    スロット配分ではなく、直近の実績から見積もった「1日あたりの平均投下時間」
+    （_compute_recent_daily_hours）に基づいて残り期間の利用可能時間を見積もる
+    （2026-12、EXAM目標のスロット配分撤廃に伴う変更）。available_hours(m) が0または
+    直近の実績が無い場合は算出不能（None）。
     """
     day_types = calendar_service.resolve_day_types(
         session, today, material.due_date, treat_holiday_as_buffer
     )
     if not day_types:
         return None
+    daily_hours = _compute_recent_daily_hours(
+        session, material.id, today, REQUIRED_SPEED_LOOKBACK_DAYS
+    )
+    if daily_hours <= 0:
+        return None
     coefficients = calendar_service.resolve_load_coefficients(
         session, goal.id, today, material.due_date
     )
-    weights = compute_weights(session, materials_in_contention)
-    slots_by_weekday = slot_service.group_slots_by_weekday(slot_service.get_active_slots(session))
-    allocated_minutes_by_slot = allocation_service.get_allocation_minutes(session, goal.id)
-
     available_hours = sum(
-        _daily_allocated_hours(
-            material,
-            weights,
-            slots_by_weekday,
-            allocated_minutes_by_slot,
-            day_types,
-            coefficients,
-            d,
-        )
-        for d in day_types
+        daily_hours * coefficients[d]
+        for d, day_type in day_types.items()
+        if day_type == DayType.PLAN
     )
     if available_hours <= 0:
         return None
@@ -295,13 +278,12 @@ def compute_forecast_date(
     session: Session,
     goal: Goal,
     material: Material,
-    materials_in_contention: list[Material],
     today: dt.date,
     treat_holiday_as_buffer: bool,
 ) -> ForecastResult:
-    """完了予測日と乖離日数を算出する（10章）。バッファ日は累積対象から除外する（10.2）。
-
-    materials_in_contention は compute_required_speed と同様、対象教材自身を含む競合教材集合。
+    """完了予測日と乖離日数を算出する（10章簡略版）。バッファ日は累積対象から除外する
+    （10.2）。直近の実績から見積もった「1日あたりの平均投下時間」を残日数ぶん積み上げて
+    残量に達する日を求める（2026-12、EXAM目標のスロット配分撤廃に伴う変更）。
     """
     progress = cycle_service.get_material_progress(session, material)
     effective_speed = compute_effective_speed(session, material, progress.current_cycle)
@@ -318,10 +300,16 @@ def compute_forecast_date(
     day_types = calendar_service.resolve_day_types(
         session, today, limit_date, treat_holiday_as_buffer
     )
+    daily_hours = _compute_recent_daily_hours(
+        session, material.id, today, REQUIRED_SPEED_LOOKBACK_DAYS
+    )
+    if daily_hours <= 0:
+        return ForecastResult(
+            forecast_date=None,
+            overrun_days=None,
+            unavailable_reason=ForecastUnavailableReason.NO_SPEED_DATA,
+        )
     coefficients = calendar_service.resolve_load_coefficients(session, goal.id, today, limit_date)
-    weights = compute_weights(session, materials_in_contention)
-    slots_by_weekday = slot_service.group_slots_by_weekday(slot_service.get_active_slots(session))
-    allocated_minutes_by_slot = allocation_service.get_allocation_minutes(session, goal.id)
 
     accumulated = 0.0
     current_date = today
@@ -332,15 +320,8 @@ def compute_forecast_date(
                 overrun_days=None,
                 unavailable_reason=ForecastUnavailableReason.ITERATION_LIMIT_EXCEEDED,
             )
-        accumulated += _daily_allocated_hours(
-            material,
-            weights,
-            slots_by_weekday,
-            allocated_minutes_by_slot,
-            day_types,
-            coefficients,
-            current_date,
-        )
+        if day_types.get(current_date) == DayType.PLAN:
+            accumulated += daily_hours * coefficients[current_date]
         current_date += dt.timedelta(days=1)
 
     forecast_date = current_date - dt.timedelta(days=1)

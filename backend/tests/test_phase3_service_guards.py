@@ -19,6 +19,7 @@ from app.constants.enums import (
     Environment,
     ExamDateType,
     ExamResultType,
+    GoalCategory,
     GoalStatus,
     PassingScoreType,
     QualityMetricType,
@@ -39,17 +40,21 @@ from app.services import (
 from app.services.exceptions import AppSettingNotFoundError, ValidationError
 
 
-def _seed_goal(session) -> Goal:
+def _seed_goal(session, *, category: GoalCategory = GoalCategory.EXAM) -> Goal:
     goal = goal_service.create_goal(
-        session, name="目標A", start_date=dt.date(2026, 1, 1), memo=None
+        session, name="目標A", start_date=dt.date(2026, 1, 1), memo=None, category=category
     )
     session.flush()
     return goal
 
 
 def test_replace_allocations_rejects_negative_minutes(seeded_session):
-    """配分時間は0以上（仕様書10章「リソース」）。負値は保存を拒否する。"""
-    goal = _seed_goal(seeded_session)
+    """配分時間は0以上（仕様書10章「リソース」）。負値は保存を拒否する。
+
+    資格試験目標は2026-12にリソース配分の対象外となったため、引き続き配分対象である
+    読書目標で検証する（開発Todo_資格目標スロット撤廃_v1.0）。
+    """
+    goal = _seed_goal(seeded_session, category=GoalCategory.READING)
     slot = resource_service.create_slot(
         seeded_session,
         name="夜",
@@ -63,8 +68,8 @@ def test_replace_allocations_rejects_negative_minutes(seeded_session):
 
 
 def test_replace_allocations_rejects_unknown_slot(seeded_session):
-    """存在しない時間枠への配分は拒否する。"""
-    goal = _seed_goal(seeded_session)
+    """存在しない時間枠への配分は拒否する（読書目標で検証する理由は上記と同じ）。"""
+    goal = _seed_goal(seeded_session, category=GoalCategory.READING)
     with pytest.raises(ValidationError):
         allocation_service.replace_allocations(seeded_session, goal, {9999: 30})
 
@@ -109,16 +114,6 @@ def test_complete_goal_with_all_results_registered_closes_with_result(seeded_ses
         required_environment=Environment.ANY,
         quality_metric_type=QualityMetricType.NONE,
     )
-    # 資格試験目標の開始にはリソース配分が必要（仕様書7.1、要件定義書R-07）。
-    slot = resource_service.create_slot(
-        seeded_session,
-        name="夜",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.PC,
-        weekdays=[0, 1, 2, 3, 4, 5, 6],
-    )
-    allocation_service.replace_allocations(seeded_session, goal, {slot.id: 60})
     goal_service_lifecycle.activate_goal(seeded_session, goal)
     seeded_session.add(
         ExamResult(

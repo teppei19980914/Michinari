@@ -26,7 +26,6 @@ from app.models.record import (
     ReadingLogSlotTime,
     RecordComment,
     StudyLog,
-    StudyLogSlotTime,
     WeeklySummary,
     WorkLog,
 )
@@ -70,7 +69,6 @@ __all__ = [
     "PlanBaseline",
     "DailyRecord",
     "StudyLog",
-    "StudyLogSlotTime",
     "Book",
     "ReadingLog",
     "ReadingLogSlotTime",

@@ -39,7 +39,10 @@ _UNSAFE_FILENAME_CHARS = re.compile(r'[\\/:*?"<>|]')
 #: 単一利用者・ローカル運用のv1では複数版の共存・自動移行を扱わない。スキーマ変更時に
 #: この値を上げ、その時点でインポート側の移行方針を再検討する。
 #: 1.1: リソース配分のスロット単位化に伴い、実績推移へ時間枠別内訳（slot_minutes）を追加。
-SCHEMA_VERSION = "1.1"
+#: 1.2: EXAM目標のスロット配分撤廃（開発Todo_資格目標スロット撤廃_v1.0）に伴い、
+#:      実績推移（daily_records）からEXAM分の時間枠別内訳（slot_minutes）の出力を廃止。
+#:      投下時間はminutesとしてそのまま出力する。
+SCHEMA_VERSION = "1.2"
 
 
 @dataclass(frozen=True)

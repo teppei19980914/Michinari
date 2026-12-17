@@ -15,23 +15,17 @@ import {
   resolveQualityLabelKey,
   SUBJECTIVE_SCALE_OPTIONS,
 } from './qualityInput'
-import { SlotMinutesFields } from './SlotMinutesFields'
-import type { SlotMinutesFormValue } from './slotMinutesForm'
 import type { StudyLogFormValue } from './studyLogForm'
 import type { QuotaItemRead } from '../../api/records'
 
 export function StudyLogCard({
   item,
   value,
-  slotNames,
   onChangeField,
-  onChangeSlotMinutes,
 }: {
   item: QuotaItemRead
   value: StudyLogFormValue
-  slotNames: Map<number, string>
   onChangeField: (materialId: number, field: keyof StudyLogFormValue, value: string) => void
-  onChangeSlotMinutes: (materialId: number, slotMinutes: SlotMinutesFormValue) => void
 }) {
   const qualityKind = resolveQualityInputKind(item.quality_metric_type)
 
@@ -52,20 +46,16 @@ export function StudyLogCard({
           unit: item.unit_label,
         })}
       </p>
-      <SlotMinutesFields
-        label={t('dailyReport.studyLog.slotMinutesLabel')}
-        defaults={item.slot_defaults}
-        values={value.slotMinutes}
-        addedSlotIds={Object.keys(value.slotMinutes).map(Number)}
-        slotNames={slotNames}
-        onChange={(slotId, minutes) =>
-          onChangeSlotMinutes(item.material_id, { ...value.slotMinutes, [slotId]: minutes })
-        }
-        onAddSlot={(slotId) =>
-          onChangeSlotMinutes(item.material_id, { ...value.slotMinutes, [slotId]: '' })
-        }
-      />
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <label className="flex flex-col gap-1 text-xs text-text-muted">
+          {t('dailyReport.studyLog.minutesLabel')}
+          <Input
+            type="number"
+            min={0}
+            value={value.minutes}
+            onChange={(e) => onChangeField(item.material_id, 'minutes', e.target.value)}
+          />
+        </label>
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           {t('dailyReport.studyLog.amountLabel', { unit: item.unit_label })}
           <Input

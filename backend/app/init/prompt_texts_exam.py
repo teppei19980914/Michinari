@@ -26,9 +26,6 @@ DAILY_FEEDBACK = """あなたは資格試験の学習を伴走する専門コー
 # 教材ごとの計画状態
 {{material_status}}
 
-# 本日利用可能だった学習時間
-{{slot_summary}}
-
 # バッファ日の消費状況
 {{buffer_usage_rate}}
 

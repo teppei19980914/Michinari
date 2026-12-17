@@ -30,7 +30,6 @@ from app.schemas.record import (
     ReadingFinalizeRequest,
     ReadingLogInput,
     ReadingLogRead,
-    SlotDefaultMinutesRead,
     SlotMinutesInput,
     SlotMinutesRead,
     StudyLogInput,
@@ -74,7 +73,7 @@ def _to_study_log_items(inputs: list[StudyLogInput]) -> list[StudyLogItem]:
     return [
         StudyLogItem(
             material_id=item.material_id,
-            slot_minutes=_to_slot_minutes(item.slot_minutes),
+            minutes=item.minutes,
             amount_completed=item.amount_completed,
             cycle_number=item.cycle_number,
             quality_value=item.quality_value,
@@ -101,7 +100,6 @@ def _serialize_study_log(log) -> StudyLogRead:
         id=log.id,
         material_id=log.material_id,
         minutes_spent=log.minutes_spent,
-        slot_minutes=_serialize_slot_minutes(log.slot_times),
         amount_completed=log.amount_completed,
         cycle_number=log.cycle_number,
         quality_value=log.quality_value,
@@ -507,14 +505,6 @@ def get_quota(target_date: dt.date, session: Session = Depends(get_db)) -> list[
             quality_metric_type=item.quality_metric_type,
             goal_id=item.goal_id,
             goal_name=item.goal_name,
-            slot_defaults=[
-                SlotDefaultMinutesRead(
-                    slot_id=default.slot_id,
-                    slot_name=default.slot_name,
-                    minutes=default.minutes,
-                )
-                for default in item.slot_defaults
-            ],
         )
         for item in items
     ]

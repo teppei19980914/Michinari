@@ -1,6 +1,5 @@
 import { t } from '../../locales/t'
 import { StudyLogCard } from './StudyLogCard'
-import type { SlotMinutesFormValue } from './slotMinutesForm'
 import type { StudyLogFormValue } from './studyLogForm'
 import type { QuotaItemRead } from '../../api/records'
 import { groupByGoal } from '../../utils/groupByGoal'
@@ -9,10 +8,6 @@ type StudyLogFieldsProps = {
   quotaItems: QuotaItemRead[]
   values: Record<number, StudyLogFormValue>
   onChangeField: (materialId: number, field: keyof StudyLogFormValue, value: string) => void
-  /** 時間枠ごとの投下時間の変更（仕様書6.5）。 */
-  onChangeSlotMinutes: (materialId: number, slotMinutes: SlotMinutesFormValue) => void
-  /** 追加候補の全時間枠（slot_id → 名称）。「他の時間枠を追加」で使う。 */
-  slotNames: Map<number, string>
   /** SC-07専用: 投下時間が任意入力である旨を明示する（仕様書6.6）。 */
   showMinutesOptionalNotice?: boolean
 }
@@ -26,8 +21,6 @@ export function StudyLogFields({
   quotaItems,
   values,
   onChangeField,
-  onChangeSlotMinutes,
-  slotNames,
   showMinutesOptionalNotice = false,
 }: StudyLogFieldsProps) {
   if (quotaItems.length === 0) {
@@ -54,9 +47,7 @@ export function StudyLogFields({
                 key={item.material_id}
                 item={item}
                 value={value}
-                slotNames={slotNames}
                 onChangeField={onChangeField}
-                onChangeSlotMinutes={onChangeSlotMinutes}
               />
             )
           })}

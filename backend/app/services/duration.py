@@ -24,12 +24,3 @@ def to_display_hours(minutes: int) -> float:
     整数演算のみで桁を落としてから最後に一度だけ除算する。
     """
     return minutes * _DISPLAY_SCALE // MINUTES_PER_HOUR / _DISPLAY_SCALE
-
-
-def to_exact_hours(minutes: int) -> float:
-    """分を時間へ換算する（切り捨てなし）。
-
-    実効速度・必要速度は「分量／時間」を単位とする（ロジック・プロンプト編8.1）。これらの
-    算出では表示用の切り捨てを行わず、分をそのまま時間へ換算した値を用いる。
-    """
-    return minutes / MINUTES_PER_HOUR
