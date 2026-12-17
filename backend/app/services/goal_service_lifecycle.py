@@ -9,12 +9,11 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from app.constants.app_setting_keys import RESUME_QUOTA_WARNING_RATIO
-from app.constants.enums import BaselineReason, ExamResultType, GoalCategory, GoalStatus
-from app.constants.goal_transitions import RESUME_WARNING_QUOTA_INCREASED, GoalOperation
+from app.constants.enums import ExamResultType, GoalCategory, GoalStatus
+from app.constants.goal_transitions import GoalOperation
 from app.models.base import utcnow
 from app.models.goal import Goal
-from app.services import allocation_service, baseline_service, goal_service, setting_reader
+from app.services import allocation_service, goal_service
 from app.services.exceptions import (
     ExamResultsIncompleteError,
     ExamSubjectRequiredError,
@@ -53,9 +52,8 @@ def _validate_allocation_capacity(session: Session, goal: Goal) -> None:
 def activate_goal(session: Session, goal: Goal) -> Goal:
     """下書き→進行中（仕様書7.1）。前提未達・リソース超過時は例外を送出する。
 
-    読書目標（category=READING）は書籍の登録のみを前提とし、教材・リソース配分・
-    計画基準値（EXAM固有の計画管理、要件定義書R-71）は対象外とする。仕事目標
-    （category=WORK）は案件情報の登録のみを前提とする（要件定義書R-74）。
+    読書目標（category=READING）は書籍の登録のみを前提とし、教材・リソース配分は対象外とする。
+    仕事目標（category=WORK）は案件情報の登録のみを前提とする（要件定義書R-74）。
     """
     goal_service.ensure_operation_allowed(goal, GoalOperation.ACTIVATE)
     if goal.archived_at is not None:
@@ -82,15 +80,6 @@ def activate_goal(session: Session, goal: Goal) -> Goal:
     _change_status(session, goal, GoalStatus.ACTIVE)
     goal.activated_at = utcnow()
     session.flush()
-
-    if goal.category == GoalCategory.EXAM:
-        today = goal_service.resolve_today(session)
-        treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
-        for material in goal.materials:
-            if material.is_active:
-                goal_service.record_baseline_for_material(
-                    session, material, BaselineReason.INITIAL, today, treat_holiday_as_buffer
-                )
     return goal
 
 
@@ -104,7 +93,7 @@ def pause_goal(session: Session, goal: Goal) -> Goal:
 
 @dataclass(frozen=True)
 class ResumeResult:
-    """再開の結果。warnings は警告コードの一覧（資格試験の再計画で学習量が増えた場合など）。"""
+    """再開の結果。warnings は警告コードの一覧（将来の拡張用、現時点では常に空）。"""
 
     goal: Goal
     warnings: list[str]
@@ -119,8 +108,9 @@ def resume_goal(session: Session, goal: Goal) -> ResumeResult:
     元々配分の対象外（R-74）。
 
     中断・完了からの再開では、データを引き継ぐ（開始日は変更しない）。終了時刻（closed_at）は
-    再開により意味を失うため解除する（終了の履歴は状態遷移履歴に残る）。資格試験は再開日から
-    残り期間で計画（基準値）を組み直し、学習量が大きく増える場合は警告を返したうえで再開を許可する。
+    再開により意味を失うため解除する（終了の履歴は状態遷移履歴に残る）。計画の見直しは
+    ユーザーが作成するスケジュール（schedule_revision_service）を起点に行うため、再開時の
+    自動的な計画組み直し・警告は行わない（教材分量廃止・スケジュール統合 D-10）。
     """
     goal_service.ensure_operation_allowed(goal, GoalOperation.RESUME)
     if goal.archived_at is not None:
@@ -133,39 +123,7 @@ def resume_goal(session: Session, goal: Goal) -> ResumeResult:
         goal.closed_at = None
     goal.resumed_at = utcnow()
     session.flush()
-
-    warnings: list[str] = []
-    if goal.category == GoalCategory.EXAM:
-        warnings = _replan_on_resume(session, goal)
-    session.flush()
-    return ResumeResult(goal=goal, warnings=warnings)
-
-
-def _replan_on_resume(session: Session, goal: Goal) -> list[str]:
-    """再開日から残り期間で、教材ごとに計画基準値を組み直す（開発Todo 1-5）。
-
-    停止前の基準値（1日あたりの必要量）より、再計画後の値が設定倍率以上に増えた場合に警告する。
-    倍率は app_setting から読む（閾値をソースに書かない）。停止前の基準値が無い教材は
-    比較できないため警告しない。
-    """
-    today = goal_service.resolve_today(session)
-    treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
-    ratio = setting_reader.get_float(session, RESUME_QUOTA_WARNING_RATIO)
-    warnings: set[str] = set()
-    for material in goal.materials:
-        if not material.is_active:
-            continue
-        previous = baseline_service.get_current_baseline(session, material.id, today)
-        current = goal_service.record_baseline_for_material(
-            session, material, BaselineReason.RESUMED, today, treat_holiday_as_buffer
-        )
-        if (
-            previous is not None
-            and previous.baseline_daily_quota > 0
-            and current.baseline_daily_quota / previous.baseline_daily_quota >= ratio
-        ):
-            warnings.add(RESUME_WARNING_QUOTA_INCREASED)
-    return sorted(warnings)
+    return ResumeResult(goal=goal, warnings=[])
 
 
 def abandon_goal(session: Session, goal: Goal) -> Goal:
