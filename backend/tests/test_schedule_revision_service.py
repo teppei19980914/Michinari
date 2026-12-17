@@ -1835,3 +1835,68 @@ class TestDecideValidationErrors:
         assert outcomes[0].applied is False
         assert outcomes[0].blocked_reason == "INVALID_PLANNED_DATE"
         assert proposal_item.decision == ScheduleRevisionDecision.PENDING
+
+
+class TestCountApprovedChanges:
+    """承認済みの修正件数（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-08、
+    旧metrics_service.compute_replan_countの代替指標）。"""
+
+    def _make_item_with_decision(
+        self, session, goal, *, decision: ScheduleRevisionDecision
+    ) -> None:
+        item = make_item(
+            session,
+            goal,
+            planned_start_date=dt.date(2026, 11, 1),
+            planned_end_date=dt.date(2026, 11, 10),
+        )
+        proposal = ScheduleRevisionProposal(
+            goal_id=goal.id,
+            trigger=ScheduleRevisionTrigger.AUTO,
+            record_date=TODAY,
+            status=ScheduleRevisionProposalStatus.RESOLVED,
+        )
+        session.add(proposal)
+        session.flush()
+        session.add(
+            ScheduleRevisionProposalItem(
+                proposal_id=proposal.id,
+                schedule_item_id=item.id,
+                kind=ScheduleRevisionItemKind.CHANGE,
+                before_planned_start_date=item.planned_start_date,
+                before_planned_end_date=item.planned_end_date,
+                before_status=item.status,
+                proposed_planned_start_date=dt.date(2026, 11, 5),
+                proposed_planned_end_date=dt.date(2026, 11, 15),
+                reason="遅れています",
+                decision=decision,
+                applied_planned_start_date=(
+                    dt.date(2026, 11, 5) if decision == ScheduleRevisionDecision.APPROVED else None
+                ),
+                applied_planned_end_date=(
+                    dt.date(2026, 11, 15) if decision == ScheduleRevisionDecision.APPROVED else None
+                ),
+                decided_at=dt.datetime(2026, 11, 25, 9, 0),
+            )
+        )
+        session.flush()
+
+    def test_counts_only_approved_items_for_the_goal(self, seeded_session):
+        goal = make_exam_goal(seeded_session)
+        other_goal = make_exam_goal(seeded_session, name="資格目標B")
+        self._make_item_with_decision(
+            seeded_session, goal, decision=ScheduleRevisionDecision.APPROVED
+        )
+        self._make_item_with_decision(
+            seeded_session, goal, decision=ScheduleRevisionDecision.REJECTED
+        )
+        self._make_item_with_decision(
+            seeded_session, other_goal, decision=ScheduleRevisionDecision.APPROVED
+        )
+
+        assert service.count_approved_changes(seeded_session, goal) == 1
+
+    def test_zero_when_no_proposals_exist(self, seeded_session):
+        goal = make_exam_goal(seeded_session)
+
+        assert service.count_approved_changes(seeded_session, goal) == 0

@@ -12,7 +12,6 @@ from sqlalchemy.exc import IntegrityError
 
 from app.constants.enums import (
     AiPurpose,
-    BaselineReason,
     ChatRole,
     ConversationScope,
     DayType,
@@ -28,7 +27,7 @@ from app.constants.enums import (
 from app.models.ai import AiConversation, AiLog
 from app.models.book import Book
 from app.models.goal import ExamSubject, Goal, LoadProfile
-from app.models.material import Material, MaterialSubject, PlanBaseline
+from app.models.material import Material, MaterialSubject
 from app.models.quiz import QuizQuestion
 from app.models.recap import RecapTheme
 from app.models.record import (
@@ -86,9 +85,6 @@ def test_goal_and_children_crud(db_session):
     material = Material(
         goal_id=goal.id,
         name="教材A",
-        unit_label="問",
-        total_amount=100,
-        planned_cycles=2,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 11, 30),
         display_order=1,
@@ -103,23 +99,14 @@ def test_goal_and_children_crud(db_session):
     db_session.flush()
 
     material_subject = MaterialSubject(material_id=material.id, subject_id=subject.id)
-    plan_baseline = PlanBaseline(
-        material_id=material.id,
-        effective_from=dt.date(2026, 1, 1),
-        baseline_daily_quota=5,
-        remaining_at_baseline=200,
-        plan_days_at_baseline=300,
-        planned_cycles_at_baseline=2,
-        reason=BaselineReason.INITIAL,
-    )
     exam_result = ExamResult(
         subject_id=subject.id, taken_date=dt.date(2026, 12, 1), result=ExamResultType.PASS
     )
-    db_session.add_all([material_subject, plan_baseline, exam_result])
+    db_session.add_all([material_subject, exam_result])
     db_session.commit()
 
     assert db_session.get(Goal, goal.id).name == "CRUD検証用資格"
-    assert db_session.get(Material, material.id).planned_cycles == 2
+    assert db_session.get(Material, material.id).name == "教材A"
     assert db_session.get(ExamResult, exam_result.id).result == ExamResultType.PASS
 
     # goal をクローズ状態へ更新（Update確認）
@@ -128,7 +115,7 @@ def test_goal_and_children_crud(db_session):
     db_session.commit()
     assert db_session.get(Goal, goal.id).status == GoalStatus.CLOSED_WITH_RESULT
 
-    # goal 削除 → exam_subject/material/load_profile/material_subject/plan_baseline/
+    # goal 削除 → exam_subject/material/load_profile/material_subject/
     # exam_result がCASCADEで削除されること（study_logの参照がないため material 削除は成功する）
     db_session.delete(stored_goal)
     db_session.commit()
@@ -137,7 +124,6 @@ def test_goal_and_children_crud(db_session):
     assert db_session.get(ExamSubject, subject.id) is None
     assert db_session.get(Material, material.id) is None
     assert db_session.get(LoadProfile, load_profile.id) is None
-    assert db_session.get(PlanBaseline, plan_baseline.id) is None
     assert db_session.get(ExamResult, exam_result.id) is None
 
 
@@ -149,8 +135,6 @@ def test_material_delete_restricted_when_study_log_exists(db_session):
     material = Material(
         goal_id=goal.id,
         name="実績ありの教材",
-        unit_label="ページ",
-        total_amount=50,
         start_date=dt.date(2026, 2, 1),
         due_date=dt.date(2026, 3, 1),
         display_order=1,
@@ -168,8 +152,6 @@ def test_material_delete_restricted_when_study_log_exists(db_session):
         daily_record_id=daily_record.id,
         material_id=material.id,
         minutes_spent=30,
-        amount_completed=10,
-        cycle_number=1,
     )
     db_session.add(study_log)
     db_session.commit()

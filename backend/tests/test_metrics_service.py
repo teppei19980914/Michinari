@@ -5,7 +5,6 @@ import datetime as dt
 import pytest
 
 from app.constants.enums import (
-    BaselineReason,
     DayType,
     ExamDateType,
     GoalCategory,
@@ -17,11 +16,11 @@ from app.constants.enums import (
 )
 from app.models.book import Book
 from app.models.goal import ExamSubject, Goal
-from app.models.material import Material, MaterialSubject, PlanBaseline
+from app.models.material import Material, MaterialSubject
 from app.models.record import DailyRecord, ReadingLog, StudyLog, WorkLog
 from app.models.setting import CalendarDayOverride
 from app.models.work import WorkAssignment
-from app.services import cycle_service, metrics_service
+from app.services import metrics_service
 
 
 def _make_goal(db_session, start_date: dt.date = dt.date(2026, 1, 1)) -> Goal:
@@ -71,8 +70,6 @@ def test_buffer_usage_rate_counts_days_with_study_log(db_session):
             daily_record_id=record.id,
             material_id=material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -100,8 +97,6 @@ def test_buffer_usage_rate_excludes_other_goals_study_log(db_session):
             daily_record_id=record.id,
             material_id=other_material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -126,8 +121,6 @@ def test_buffer_usage_rate_none_for_non_exam_goal(db_session, category):
             daily_record_id=record.id,
             material_id=material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -541,8 +534,6 @@ class TestComputeWeeklyRecordSummary:
                     daily_record_id=record.id,
                     material_id=material.id,
                     minutes_spent=minutes,
-                    amount_completed=1,
-                    cycle_number=1,
                 )
             )
         db_session.flush()
@@ -569,8 +560,6 @@ class TestComputeWeeklyRecordSummary:
                 daily_record_id=record.id,
                 material_id=material.id,
                 minutes_spent=30,
-                amount_completed=1,
-                cycle_number=1,
             )
         )
         db_session.flush()
