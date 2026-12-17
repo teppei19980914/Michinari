@@ -285,6 +285,79 @@ def test_register_progress_records_reading_slot_minutes(seeded_session):
     ]
 
 
+def test_register_progress_rejects_negative_slot_minutes(seeded_session):
+    """時間枠ごとの投下時間は0以上（仕様書10章「数値範囲」）。"""
+    reading_goal = _make_reading_goal(seeded_session)
+    book = _make_book(seeded_session, reading_goal)
+    slot = _make_slot(seeded_session)
+    today = dt.date(2026, 3, 10)
+
+    with pytest.raises(ValidationError):
+        record_service_common.register_progress(
+            seeded_session,
+            today,
+            [],
+            today,
+            reading_items=[
+                ReadingLogItem(
+                    book_id=book.id,
+                    recall_body="想起",
+                    current_page=None,
+                    slot_minutes={slot.id: -1},
+                )
+            ],
+        )
+
+
+def test_register_progress_skips_zero_slot_minutes(seeded_session):
+    """0分の入力は内訳の行を作らない（データ構造編5.4）。合計も未入力（None）となる。"""
+    reading_goal = _make_reading_goal(seeded_session)
+    book = _make_book(seeded_session, reading_goal)
+    slot = _make_slot(seeded_session)
+    today = dt.date(2026, 3, 10)
+
+    record = record_service_common.register_progress(
+        seeded_session,
+        today,
+        [],
+        today,
+        reading_items=[
+            ReadingLogItem(
+                book_id=book.id,
+                recall_body="想起",
+                current_page=None,
+                slot_minutes={slot.id: 0},
+            )
+        ],
+    )
+
+    assert record.reading_logs[0].slot_times == []
+    assert record.reading_logs[0].minutes_spent is None
+
+
+def test_register_progress_rejects_unknown_slot(seeded_session):
+    """存在しない時間枠への投下時間は拒否する。"""
+    reading_goal = _make_reading_goal(seeded_session)
+    book = _make_book(seeded_session, reading_goal)
+    today = dt.date(2026, 3, 10)
+
+    with pytest.raises(ValidationError):
+        record_service_common.register_progress(
+            seeded_session,
+            today,
+            [],
+            today,
+            reading_items=[
+                ReadingLogItem(
+                    book_id=book.id,
+                    recall_body="想起",
+                    current_page=None,
+                    slot_minutes={9999: 30},
+                )
+            ],
+        )
+
+
 # --- 週次要約の無効化（G4、開発Todo S06） ---
 
 

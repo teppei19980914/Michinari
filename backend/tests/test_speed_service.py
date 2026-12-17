@@ -415,3 +415,75 @@ def test_required_speed_computed_from_remaining_and_available_hours(db_session):
     )
 
     assert required == pytest.approx(10.0)  # 残量100 / 10時間
+
+
+def test_required_speed_none_when_all_recent_log_dates_are_off_days(db_session):
+    """境界値: 直近lookback期間の実績が全てOFF日のため除外後0日分となり、calendar_days<=0で
+    算出不能になる場合に例外が発生しないこと（_compute_recent_daily_hours）。"""
+    goal = _make_goal(db_session)
+    today = dt.date(2026, 1, 15)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=dt.date(2026, 2, 1)
+    )
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=60, cycle=1
+    )
+    for offset in range(1, 15):
+        db_session.add(
+            CalendarDayOverride(target_date=today - dt.timedelta(days=offset), day_type=DayType.OFF)
+        )
+    db_session.flush()
+
+    required = speed_service.compute_required_speed(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert required is None
+
+
+def test_required_speed_none_when_no_plan_days_before_due_date(db_session):
+    """境界値: 直近の投下時間はあるが、締切までにPLAN日が1日も無く available_hours<=0と
+    なる場合に例外が発生しないこと。"""
+    goal = _make_goal(db_session)
+    today = dt.date(2026, 1, 1)
+    due_date = dt.date(2026, 1, 5)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
+    )
+    _add_recent_daily_hours_history(
+        db_session, material.id, end_date=today, days=14, minutes_per_day=60, cycle=1
+    )
+    for d in range(1, 6):
+        db_session.add(
+            CalendarDayOverride(target_date=dt.date(2026, 1, d), day_type=DayType.BUFFER)
+        )
+    db_session.flush()
+
+    required = speed_service.compute_required_speed(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert required is None
+
+
+def test_forecast_unavailable_when_no_recent_daily_hours_despite_effective_speed(db_session):
+    """境界値: 実効速度は算出できるが、直近lookback期間に実績が無く(daily_hours<=0)
+    完了予測が算出不能になる場合に例外が発生しないこと。"""
+    goal = _make_goal(db_session)
+    due_date = dt.date(2026, 3, 31)
+    today = dt.date(2026, 1, 10)
+    material = _make_material(
+        db_session, goal.id, total_amount=100, planned_cycles=1, due_date=due_date
+    )
+    # 実効速度算出用のサンプルを直近lookback期間より前の日付に置き、直近の実績を0件にする。
+    for day, amount in [(1, 10), (2, 10), (3, 10)]:
+        _add_study_log(
+            db_session, material.id, dt.date(2025, 11, day), amount=amount, cycle=1, minutes=60
+        )
+
+    result = speed_service.compute_forecast_date(
+        db_session, goal, material, today=today, treat_holiday_as_buffer=True
+    )
+
+    assert result.forecast_date is None
+    assert result.unavailable_reason == speed_service.ForecastUnavailableReason.NO_SPEED_DATA
