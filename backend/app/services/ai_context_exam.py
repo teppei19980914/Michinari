@@ -11,17 +11,20 @@ from sqlalchemy.orm import Session
 
 from app.ai.prompt_builder import DatedLogEntry, MaterialStatusEntry
 from app.constants.app_setting_keys import SCHEDULE_REVISION_DESCRIPTION_MAX_CHARS_IN_PROMPT
-from app.constants.enums import ExamResultType, GoalCategory, GoalStatus, Granularity, RecordState
+from app.constants.enums import (
+    ExamResultType,
+    GoalCategory,
+    GoalStatus,
+    Granularity,
+    RecordState,
+    ScheduleRevisionDecision,
+)
 from app.models.goal import Goal
 from app.models.material import Material
 from app.models.record import DailyGoalDiary, DailyRecord, StudyLog
-from app.services import (
-    goal_service,
-    material_service,
-    metrics_service,
-    schedule_service,
-    setting_reader,
-)
+from app.models.schedule import ScheduleItem
+from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
+from app.services import material_service, metrics_service, schedule_service, setting_reader
 from app.services.ai_context_common import _format_days_remaining
 from app.services.record_service_exam import DiaryEntryItem, StudyLogItem
 
@@ -68,14 +71,6 @@ def list_active_materials(goals: list[Goal]) -> list[Material]:
     return [material for goal in goals for material in goal.materials if material.is_active]
 
 
-def _group_materials_by_goal(materials: list[Material]) -> dict[int, list[Material]]:
-    """教材を所属goal_idごとにグルーピングする（build_material_status_entriesで利用）。"""
-    by_goal: dict[int, list[Material]] = defaultdict(list)
-    for material in materials:
-        by_goal[material.goal_id].append(material)
-    return by_goal
-
-
 def _fetch_study_log_rows(
     session: Session, material_ids: list[int], period_start: dt.date, period_end: dt.date
 ):
@@ -83,13 +78,7 @@ def _fetch_study_log_rows(
     build_recent_study_entriesで共通利用、CLAUDE.md DRYの原則）。整形方法は呼び出し側に委ねる。
     """
     return (
-        session.query(
-            DailyRecord.record_date,
-            StudyLog.material_id,
-            StudyLog.amount_completed,
-            StudyLog.cycle_number,
-            StudyLog.minutes_spent,
-        )
+        session.query(DailyRecord.record_date, StudyLog.material_id, StudyLog.minutes_spent)
         .join(StudyLog, StudyLog.daily_record_id == DailyRecord.id)
         .filter(
             StudyLog.material_id.in_(material_ids),
@@ -164,71 +153,27 @@ def build_goal_summary(goals: list[Goal], today: dt.date) -> str:
 
 
 def build_material_status_entries(
-    session: Session,
-    materials: list[Material],
-    today: dt.date,
-    treat_holiday_as_buffer: bool,
+    session: Session, goals: list[Goal], today: dt.date
 ) -> list[MaterialStatusEntry]:
-    """{{material_status}}: 教材ごとの総量・予定周回・現在周回・残量・締切・日次ノルマ・
-    必要速度・実効速度・完了予測日・乖離日数（17.2）。
+    """{{material_status}}: 目標ごとの作業項目（スケジュール行）の状況一覧。
 
-    開始日が本日より後（today < material.start_date）の教材は今日時点でまだ学習期間に
-    入っていない（quota_service.compute_material_quotaが日次ノルマを一貫して0とする対象と
-    同じ教材）ため、AIへの状況出力からも除外する。含めてしまうと、AIが現在の学習スコープ
-    外の教材（例: 開始日が数ヶ月先の午後過去問）へ言及・提案してしまう不具合につながる。
+    教材の総量・周回・日次ノルマ・速度・完了予測（旧実装）は、教材分量の廃止に伴い
+    schedule_service.format_schedule_rows_for_promptと同じ形式のスケジュール行一覧に
+    差し替えた（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-09、CLAUDE.md
+    DRYの原則）。ScheduleItemはMaterialに紐づかない（目標単位）ため、エントリの粒度も
+    教材単位から目標単位へ変更している。
     """
-    by_goal = _group_materials_by_goal(materials)
-
+    description_max_chars = setting_reader.get_int(
+        session, SCHEDULE_REVISION_DESCRIPTION_MAX_CHARS_IN_PROMPT
+    )
     entries: list[MaterialStatusEntry] = []
-    for goal_materials in by_goal.values():
-        goal = goal_materials[0].goal
-        for material in goal_materials:
-            if today < material.start_date:
-                continue
-            progress = cycle_service.get_material_progress(session, material)
-            quota = quota_service.compute_material_quota(
-                session, goal, material, today, treat_holiday_as_buffer
-            )
-            required_speed = speed_service.compute_required_speed(
-                session, goal, material, today, treat_holiday_as_buffer
-            )
-            effective_speed = speed_service.compute_effective_speed(
-                session, material, progress.current_cycle
-            )
-            forecast = speed_service.compute_forecast_date(
-                session, goal, material, today, treat_holiday_as_buffer
-            )
-            required_speed_text = (
-                f"{required_speed:.2f}{material.unit_label}/時間"
-                if required_speed is not None
-                else "算出不可"
-            )
-            effective_speed_text = (
-                f"{effective_speed.speed:.2f}{material.unit_label}/時間"
-                if effective_speed is not None
-                else "算出不可"
-            )
-            if forecast.forecast_date is not None:
-                # ForecastResultはforecast_dateとoverrun_daysを常にセットで設定する
-                # （speed_service.compute_forecast_date）ため、ここでoverrun_daysの
-                # None判定は不要。
-                forecast_text = (
-                    f"完了予測日 {forecast.forecast_date.isoformat()}"
-                    f"（乖離 {forecast.overrun_days}日）"
-                )
-            else:
-                forecast_text = "完了予測日 算出不可"
-            text = (
-                f"■ {material.name}（{goal.name}）\n"
-                f"  総量 {material.total_amount}{material.unit_label} ×"
-                f" {material.planned_cycles}周、現在{progress.current_cycle}周目、"
-                f"残量 {progress.remaining:.1f}{material.unit_label}、"
-                f"締切 {material.due_date.isoformat()}\n"
-                f"  日次ノルマ {quota:.1f}{material.unit_label}/日、"
-                f"必要速度 {required_speed_text}、実効速度 {effective_speed_text}、"
-                f"{forecast_text}"
-            )
-            entries.append(MaterialStatusEntry(due_date=material.due_date, text=text))
+    for goal in goals:
+        items = schedule_service.list_items_for_goal(session, goal.id)
+        rows_text = schedule_service.format_schedule_rows_for_prompt(
+            items, today, description_max_chars
+        )
+        due_date = material_service.compute_due_date(goal.exam_subjects, goal.start_date)
+        entries.append(MaterialStatusEntry(due_date=due_date, text=f"■ {goal.name}\n{rows_text}"))
     return entries
 
 
@@ -249,36 +194,33 @@ def build_buffer_usage_rate_text(
 
 
 def build_today_logs_text(items: list[StudyLogItem], materials_by_id: dict[int, Material]) -> str:
-    """{{today_logs}}: 本日の教材別実績（投下時間、完了分量、周回、品質指標、17.2）。"""
+    """{{today_logs}}: 本日の教材別実績（投下時間、品質指標、17.2）。
+
+    完了分量・周回は廃止済み（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-04）。
+    """
     if not items:
         return "（本日の実績入力はまだありません）"
     lines = []
     for item in items:
         material = materials_by_id[item.material_id]
         minutes_text = f"{item.minutes}分" if item.minutes else "時間未入力"
-        cycle_text = f"{item.cycle_number}周目" if item.cycle_number is not None else "周回未指定"
         quality_text = f"、品質指標 {item.quality_value}" if item.quality_value is not None else ""
-        lines.append(
-            f"・{material.name}: {item.amount_completed}{material.unit_label}"
-            f"（{minutes_text}、{cycle_text}{quality_text}）"
-        )
+        lines.append(f"・{material.name}: {minutes_text}{quality_text}")
     return "\n".join(lines)
 
 
-def build_progress_summary(session: Session, materials: list[Material], today: dt.date) -> str:
-    """{{progress_summary}}: 教材ごとの進捗率と現在周回（17.4）。
+def build_progress_summary(session: Session, goals: list[Goal], today: dt.date) -> str:
+    """{{progress_summary}}: 目標ごとの進捗率（D-13・D-14と同じScheduleItem完了件数比率）。
 
-    開始日が本日より後の教材は今日時点でまだ学習期間に入っていないため対象外とする
-    （build_material_status_entriesと同じ判定基準。DRYの原則）。
+    教材ごとの進捗率・現在周回（旧実装）は、教材分量の廃止に伴い目標単位の指標へ
+    差し替えた（D-09）。
     """
-    started_materials = [m for m in materials if today >= m.start_date]
-    if not started_materials:
-        return "（対象教材はありません）"
+    if not goals:
+        return "（進行中の目標はありません）"
     lines = []
-    for material in started_materials:
-        progress = cycle_service.get_material_progress(session, material)
-        rate = metrics_service.compute_progress_rate(progress)
-        lines.append(f"・{material.name}: {rate:.0%}（現在{progress.current_cycle}周目）")
+    for goal in goals:
+        ratio = schedule_service.compute_goal_completion_ratio(session, goal.id)
+        lines.append(f"・{goal.name}: {ratio:.0%}")
     return "\n".join(lines)
 
 
@@ -299,7 +241,7 @@ def build_recent_activity_text(
     period_start = today - dt.timedelta(days=lookback_days - 1)
     rows = (
         session.query(
-            DailyRecord.record_date, DailyRecord.exam_record_state, StudyLog.amount_completed
+            DailyRecord.record_date, DailyRecord.exam_record_state, StudyLog.minutes_spent
         )
         .join(StudyLog, StudyLog.daily_record_id == DailyRecord.id)
         .filter(
@@ -311,14 +253,14 @@ def build_recent_activity_text(
     )
     if not rows:
         return "（直近の実績はありません）"
-    totals: dict[tuple[dt.date, RecordState | None], float] = defaultdict(float)
-    for record_date, record_state, amount in rows:
-        totals[(record_date, record_state)] += amount
+    totals: dict[tuple[dt.date, RecordState | None], int] = defaultdict(int)
+    for record_date, record_state, minutes in rows:
+        totals[(record_date, record_state)] += minutes or 0
     lines = [
         f"・{record_date.isoformat()}: "
         f"{'報告済み' if record_state == RecordState.REPORTED else '進捗のみ'}、"
-        f"完了量計 {amount}"
-        for (record_date, record_state), amount in sorted(totals.items())
+        f"投下時間計 {minutes}分"
+        for (record_date, record_state), minutes in sorted(totals.items())
     ]
     return "\n".join(lines)
 
@@ -341,11 +283,9 @@ def build_recent_study_entries(
     if material_ids:
         log_rows = _fetch_study_log_rows(session, material_ids, period_start, period_end)
         material_names = {material.id: material.name for material in goal.materials}
-        for record_date, material_id, amount, cycle_number, minutes in log_rows:
+        for record_date, material_id, minutes in log_rows:
             minutes_text = f"{minutes}分" if minutes else "時間未入力"
-            logs_by_date[record_date].append(
-                f"・{material_names[material_id]}: {amount}（{cycle_number}周目、{minutes_text}）"
-            )
+            logs_by_date[record_date].append(f"・{material_names[material_id]}: {minutes_text}")
 
     diary_by_date: dict[dt.date, str] = {}
     diary_rows = _fetch_diary_rows(session, goal.id, period_start, period_end)
@@ -374,7 +314,7 @@ def build_recent_study_entries(
 def build_week_logs_text(
     session: Session, goal: Goal, week_start: dt.date, week_end: dt.date
 ) -> str:
-    """{{week_logs}}: 週内の日別実績（周回を含む、17.3）。"""
+    """{{week_logs}}: 週内の日別実績（投下時間、17.3）。"""
     material_ids = [material.id for material in goal.materials]
     if not material_ids:
         return "（対象教材はありません）"
@@ -383,12 +323,9 @@ def build_week_logs_text(
         return "（この週の実績はありません）"
     material_names = {material.id: material.name for material in goal.materials}
     lines = []
-    for record_date, material_id, amount, cycle_number, minutes in rows:
+    for record_date, material_id, minutes in rows:
         minutes_text = f"{minutes}分" if minutes else "時間未入力"
-        lines.append(
-            f"・{record_date.isoformat()} {material_names[material_id]}: {amount}"
-            f"（{cycle_number}周目、{minutes_text}）"
-        )
+        lines.append(f"・{record_date.isoformat()} {material_names[material_id]}: {minutes_text}")
     return "\n".join(lines)
 
 
@@ -418,12 +355,10 @@ def build_week_metrics_text(
     week_end: dt.date,
     treat_holiday_as_buffer: bool,
 ) -> str:
-    """{{week_metrics}}: 週の集計値（総投下時間、総完了量、品質指標平均、報告日数、
-    バッファ消費、17.3）。
-    """
+    """{{week_metrics}}: 週の集計値（総投下時間、品質指標平均、報告日数、バッファ消費、17.3）。"""
     material_ids = [material.id for material in goal.materials]
     rows = (
-        session.query(StudyLog.amount_completed, StudyLog.minutes_spent, StudyLog.quality_value)
+        session.query(StudyLog.minutes_spent, StudyLog.quality_value)
         .join(DailyRecord, StudyLog.daily_record_id == DailyRecord.id)
         .filter(
             StudyLog.material_id.in_(material_ids),
@@ -434,7 +369,6 @@ def build_week_metrics_text(
         if material_ids
         else []
     )
-    total_amount = sum(row.amount_completed for row in rows)
     total_minutes = sum(row.minutes_spent or 0 for row in rows)
     qualities = [row.quality_value for row in rows if row.quality_value is not None]
     avg_quality_text = f"{sum(qualities) / len(qualities):.1f}" if qualities else "データなし"
@@ -458,7 +392,6 @@ def build_week_metrics_text(
 
     return (
         f"総投下時間: {total_minutes / 60:.1f}時間\n"
-        f"総完了量: {total_amount}\n"
         f"品質指標平均: {avg_quality_text}\n"
         f"報告日数: {reported_days}日\n"
         f"バッファ消費率: {buffer_rate_text}"
@@ -469,24 +402,21 @@ def build_week_metrics_text(
 
 
 def build_material_summary_text(session: Session, materials: list[Material]) -> str:
-    """{{material_summary}}: 教材ごとの総量・予定周回・実績周回・投下時間（17.5）。"""
+    """{{material_summary}}: 教材ごとの投下時間（17.5）。
+
+    総量・予定周回・実績周回（旧実装）は教材分量の廃止に伴い廃止した（D-02・D-15）。
+    """
     if not materials:
         return "（対象教材はありません）"
     lines = []
     for material in materials:
-        progress = cycle_service.get_material_progress(session, material)
-        completed_cycles = cycle_service.compute_completed_cycles(material, progress)
         total_minutes = (
             session.query(func.sum(StudyLog.minutes_spent))
             .filter(StudyLog.material_id == material.id)
             .scalar()
             or 0
         )
-        lines.append(
-            f"・{material.name}: 総量 {material.total_amount}{material.unit_label} ×"
-            f" {material.planned_cycles}周、実績 {completed_cycles}周完了、"
-            f"投下時間 {total_minutes / 60:.1f}時間"
-        )
+        lines.append(f"・{material.name}: 投下時間 {total_minutes / 60:.1f}時間")
     return "\n".join(lines)
 
 
@@ -494,6 +424,11 @@ def build_overall_metrics_text(
     session: Session, goal: Goal, today: dt.date, treat_holiday_as_buffer: bool
 ) -> str:
     """{{overall_metrics}}: 総投下時間、学習日数、報告率、バッファ消費率、リプラン回数（17.5）。"""
+    # schedule_revision_serviceが本モジュールをトップレベルでimportしているため、
+    # ここでトップレベルimportすると循環importになる（record_service_exam._apply_study_logsの
+    # weekly_summary_service遅延importと同じ理由・同じ対策）。
+    from app.services import schedule_revision_service
+
     material_ids = [material.id for material in goal.materials]
     study_summary = metrics_service.compute_study_summary(session, material_ids)
     total_minutes = study_summary.total_minutes
@@ -503,7 +438,9 @@ def build_overall_metrics_text(
         session, goal, today, treat_holiday_as_buffer
     )
     buffer_usage_text = f"{buffer_usage_rate:.0%}" if buffer_usage_rate is not None else "算出不可"
-    replan_count = metrics_service.compute_replan_count(session, goal)
+    # リプラン回数は承認済みのスケジュール修正件数（旧metrics_service.compute_replan_count
+    # 〈plan_baselineの件数〉の代替、D-08）。
+    replan_count = schedule_revision_service.count_approved_changes(session, goal)
     return (
         f"総投下時間: {total_minutes / 60:.1f}時間\n"
         f"学習日数: {study_days}日\n"
@@ -514,48 +451,57 @@ def build_overall_metrics_text(
 
 
 def build_quality_trend_text(session: Session, materials: list[Material]) -> str:
-    """{{quality_trend}}: 品質指標の推移（周回別、月次集約、17.5）。"""
+    """{{quality_trend}}: 品質指標の推移（記録日別、月次集約、17.5）。
+
+    グルーピング単位は周回番号→記録日に変更した（D-15）。
+    """
     if not materials:
         return "（対象教材はありません）"
     lines = []
     for material in materials:
-        trend = metrics_service.compute_quality_trend(
+        points = metrics_service.compute_quality_trend(
             session, material.id, _RETROSPECTIVE_QUALITY_GRANULARITY
         )
-        if not trend:
+        if not points:
             continue
-        lines.append(f"■ {material.name}")
-        for cycle_number in sorted(trend):
-            points_text = "、".join(
-                f"{point.period_start.isoformat()}: {point.value:.1f}"
-                for point in trend[cycle_number]
-            )
-            lines.append(f"  {cycle_number}周目: {points_text}")
+        points_text = "、".join(f"{p.period_start.isoformat()}: {p.value:.1f}" for p in points)
+        lines.append(f"・{material.name}: {points_text}")
     return "\n".join(lines) if lines else "（品質指標の記録はありません）"
 
 
 def build_replan_history_text(session: Session, goal: Goal) -> str:
-    """{{replan_history}}: リプラン履歴（日付、契機、変更前後のノルマ、
-    その時点の残量と残日数、17.5）。"""
-    baselines = goal_service.get_baselines(session, goal)
-    changes = baseline_service.compute_baseline_changes(baselines)
-    if not changes:
-        return "（計画基準値の記録はありません）"
-    material_names = {material.id: material.name for material in goal.materials}
-    is_english = setting_reader.is_english_locale(session)
-    reason_labels = _BASELINE_REASON_LABELS_EN if is_english else _BASELINE_REASON_LABELS_JA
-    lines = []
-    for change in changes:
-        reason_text = reason_labels[change.reason]
-        quota_text = (
-            f"{change.quota_before:.1f}→{change.quota_after:.1f}"
-            if change.quota_before is not None
-            else f"{change.quota_after:.1f}（初期値）"
+    """{{replan_history}}: リプラン履歴（承認済みのスケジュール修正、日付・作業項目・
+    予定期間の変更前後、17.5）。
+
+    旧実装（PlanBaseline、契機・変更前後のノルマ・残量・残日数）は教材分量の廃止に伴い
+    廃止した。リプランの起点がスケジュール画面＋AI修正案に一本化された（D-08・D-10）ため、
+    承認済みのScheduleRevisionProposalItemを代わりに列挙する。
+    """
+    rows = (
+        session.query(ScheduleRevisionProposalItem, ScheduleItem.title)
+        .join(
+            ScheduleRevisionProposal,
+            ScheduleRevisionProposalItem.proposal_id == ScheduleRevisionProposal.id,
         )
+        .join(ScheduleItem, ScheduleRevisionProposalItem.schedule_item_id == ScheduleItem.id)
+        .filter(
+            ScheduleRevisionProposal.goal_id == goal.id,
+            ScheduleRevisionProposalItem.decision == ScheduleRevisionDecision.APPROVED,
+        )
+        .order_by(ScheduleRevisionProposalItem.decided_at)
+        .all()
+    )
+    if not rows:
+        return "（スケジュール修正の承認履歴はありません）"
+    lines = []
+    for change, title in rows:
+        decided_date = change.decided_at.date().isoformat() if change.decided_at else "不明"
         lines.append(
-            f"・{change.effective_from.isoformat()} {material_names.get(change.material_id, '')}"
-            f"（{reason_text}）: ノルマ {quota_text}、"
-            f"残量 {change.remaining_at_baseline:.1f}、残り{change.plan_days_at_baseline}日"
+            f"・{decided_date} {title}: "
+            f"{change.before_planned_start_date.isoformat()}〜"
+            f"{change.before_planned_end_date.isoformat()} → "
+            f"{change.applied_planned_start_date.isoformat()}〜"
+            f"{change.applied_planned_end_date.isoformat()}"
         )
     return "\n".join(lines)
 

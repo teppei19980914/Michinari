@@ -119,10 +119,9 @@ def _build_variables(session: Session, today: dt.date, goal: Goal | None) -> dic
             ),
         }
     goals = [goal] if goal is not None else []
-    materials = ai_context_exam.list_active_materials(goals)
     return {
         "goal_summary": ai_context_exam.build_goal_summary(goals, today),
-        "progress_summary": ai_context_exam.build_progress_summary(session, materials, today),
+        "progress_summary": ai_context_exam.build_progress_summary(session, goals, today),
         "recent_activity": ai_context_exam.build_recent_activity_text(session, goals, today),
     }
 
