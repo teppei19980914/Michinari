@@ -10,9 +10,9 @@ import pytest
 from app.ai import client as ai_client
 from app.ai import rate_limiter
 from app.ai.exceptions import AiError
-from app.constants.enums import GoalCategory, GoalStatus, QualityMetricType
+from app.constants.enums import ExamDateType, GoalCategory, GoalStatus, QualityMetricType
 from app.models.ai import AiConversation
-from app.models.goal import Goal
+from app.models.goal import ExamSubject, Goal
 from app.models.material import Material
 from app.models.record import DailyMessage
 from app.models.work import WorkAssignment
@@ -54,6 +54,21 @@ def _make_goal(session, name="目標A"):
     session.add(goal)
     session.flush()
     return goal
+
+
+def _make_subject(session, goal, **overrides):
+    defaults = dict(
+        goal_id=goal.id,
+        name="科目A",
+        exam_date_type=ExamDateType.FIXED,
+        exam_date_fixed=dt.date(2026, 12, 1),
+        display_order=1,
+    )
+    defaults.update(overrides)
+    subject = ExamSubject(**defaults)
+    session.add(subject)
+    session.flush()
+    return subject
 
 
 def _make_material(session, goal, **overrides):
@@ -177,8 +192,8 @@ def test_get_or_generate_creates_independent_message_per_goal_without_cross_cont
     """
     goal_a = _make_goal(seeded_session, name="目標A")
     goal_b = _make_goal(seeded_session, name="目標B")
-    _make_material(seeded_session, goal_a, name="教材Aのみ")
-    _make_material(seeded_session, goal_b, name="教材Bのみ")
+    _make_subject(seeded_session, goal_a, name="科目Aのみ")
+    _make_subject(seeded_session, goal_b, name="科目Bのみ")
     calls = _stub_send_message(monkeypatch)
 
     result = daily_message_service.get_or_generate(seeded_session, dt.date(2026, 8, 24))
@@ -189,13 +204,13 @@ def test_get_or_generate_creates_independent_message_per_goal_without_cross_cont
 
     call_by_goal_name = {}
     for call in calls:
-        if "教材Aのみ" in call["message"]:
+        if "科目Aのみ" in call["message"]:
             call_by_goal_name["目標A"] = call["message"]
-        elif "教材Bのみ" in call["message"]:
+        elif "科目Bのみ" in call["message"]:
             call_by_goal_name["目標B"] = call["message"]
 
-    assert "教材Bのみ" not in call_by_goal_name["目標A"]
-    assert "教材Aのみ" not in call_by_goal_name["目標B"]
+    assert "科目Bのみ" not in call_by_goal_name["目標A"]
+    assert "科目Aのみ" not in call_by_goal_name["目標B"]
     assert "目標A" not in call_by_goal_name["目標B"]
     assert "目標B" not in call_by_goal_name["目標A"]
 
@@ -305,7 +320,7 @@ def test_get_or_generate_excludes_reading_goal(seeded_session, monkeypatch):
 def test_get_or_generate_work_and_exam_goals_do_not_cross_contaminate(seeded_session, monkeypatch):
     """仕事目標と資格試験目標が同時にACTIVEでも、互いの情報が混入しないこと（未決事項L-04）。"""
     exam_goal = _make_goal(seeded_session, name="資格目標A")
-    _make_material(seeded_session, exam_goal, name="教材Xのみ")
+    _make_subject(seeded_session, exam_goal, name="科目Xのみ")
     work_goal = _make_work_goal(seeded_session, name="仕事目標B")
     _make_work_assignment(seeded_session, work_goal, expected_content="案件Yのみ")
     calls = _stub_send_message(monkeypatch)
@@ -317,13 +332,13 @@ def test_get_or_generate_work_and_exam_goals_do_not_cross_contaminate(seeded_ses
 
     call_by_goal = {}
     for call in calls:
-        if "教材Xのみ" in call["message"]:
+        if "科目Xのみ" in call["message"]:
             call_by_goal["exam"] = call["message"]
         elif "案件Yのみ" in call["message"]:
             call_by_goal["work"] = call["message"]
 
     assert "案件Yのみ" not in call_by_goal["exam"]
-    assert "教材Xのみ" not in call_by_goal["work"]
+    assert "科目Xのみ" not in call_by_goal["work"]
 
 
 # --- AI未設定時のフォールバック（S-4 4-1、GET /daily-message はAI必須のままではなく

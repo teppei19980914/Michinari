@@ -172,7 +172,7 @@ def test_build_export_data_includes_all_selected_sections_by_default(seeded_sess
     assert data["subjects"][0]["name"] == "科目A"
     assert data["materials"][0]["name"] == "教材A"
     assert data["summary"]["total_minutes"] == 30
-    assert data["daily_records"][0]["amount"] == 10.0
+    assert data["daily_records"][0]["minutes"] == 30
     assert data["quality_trend"][0]["material"] == "教材A"
     assert data["weekly_summaries"][0]["body"] == "週の要約"
     assert data["results"][0]["result"] == "PASS"
