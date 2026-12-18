@@ -261,6 +261,22 @@ def test_build_material_status_entries_shows_placeholder_when_goal_has_no_items(
     assert "作業項目がありません" in entries[0].text
 
 
+def test_build_material_status_entries_falls_back_to_start_date_when_goal_has_no_exam_subjects(
+    seeded_session,
+):
+    """活性化後に唯一の試験科目が削除されるとexam_subjectsが空になりうる（DELETE
+    /subjects/{id}に科目0件化のガードが無い）。その場合は例外にせずgoal.start_dateを
+    暫定の期限とする。"""
+    goal = _make_goal(seeded_session)
+
+    entries = ai_context_exam.build_material_status_entries(
+        seeded_session, [goal], today=dt.date(2026, 8, 24)
+    )
+
+    assert len(entries) == 1
+    assert entries[0].due_date == goal.start_date
+
+
 # --- build_buffer_usage_rate_text ---
 
 
