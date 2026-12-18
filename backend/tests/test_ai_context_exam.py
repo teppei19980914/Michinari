@@ -9,17 +9,23 @@
 import datetime as dt
 
 from app.constants.enums import (
-    BaselineReason,
     ExamDateType,
     ExamResultType,
     GoalCategory,
     GoalStatus,
     QualityMetricType,
     RecordState,
+    ScheduleItemStatus,
+    ScheduleRevisionDecision,
+    ScheduleRevisionItemKind,
+    ScheduleRevisionProposalStatus,
+    ScheduleRevisionTrigger,
 )
 from app.models.goal import ExamSubject, Goal
-from app.models.material import Material, PlanBaseline
+from app.models.material import Material
 from app.models.record import DailyGoalDiary, DailyRecord, ExamResult, StudyLog
+from app.models.schedule import ScheduleItem
+from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
 from app.services import ai_context_exam, settings_service
 from app.services.record_service_exam import DiaryEntryItem, StudyLogItem
 from tests import ai_context_helpers
@@ -48,9 +54,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 11, 30),
         quality_metric_type=QualityMetricType.NONE,
@@ -86,8 +89,6 @@ def _make_study_log(session, daily_record, material, **overrides):
         daily_record_id=daily_record.id,
         material_id=material.id,
         minutes_spent=30,
-        amount_completed=10.0,
-        cycle_number=1,
         quality_value=None,
     )
     defaults.update(overrides)
@@ -95,6 +96,51 @@ def _make_study_log(session, daily_record, material, **overrides):
     session.add(log)
     session.flush()
     return log
+
+
+def _make_schedule_item(session, goal, **overrides):
+    defaults = dict(
+        goal_id=goal.id,
+        title="作業項目A",
+        planned_start_date=dt.date(2026, 1, 1),
+        planned_end_date=dt.date(2026, 1, 10),
+        status=ScheduleItemStatus.NOT_STARTED,
+        display_order=1,
+    )
+    defaults.update(overrides)
+    item = ScheduleItem(**defaults)
+    session.add(item)
+    session.flush()
+    return item
+
+
+def _approve_revision(session, goal, item, decided_at: dt.datetime, **overrides) -> None:
+    proposal = ScheduleRevisionProposal(
+        goal_id=goal.id,
+        trigger=ScheduleRevisionTrigger.AUTO,
+        record_date=decided_at.date(),
+        status=ScheduleRevisionProposalStatus.RESOLVED,
+    )
+    session.add(proposal)
+    session.flush()
+    defaults = dict(
+        proposal_id=proposal.id,
+        schedule_item_id=item.id,
+        kind=ScheduleRevisionItemKind.CHANGE,
+        before_planned_start_date=item.planned_start_date,
+        before_planned_end_date=item.planned_end_date,
+        before_status=item.status,
+        proposed_planned_start_date=item.planned_start_date,
+        proposed_planned_end_date=item.planned_end_date,
+        reason="遅れています",
+        decision=ScheduleRevisionDecision.APPROVED,
+        applied_planned_start_date=item.planned_start_date,
+        applied_planned_end_date=item.planned_end_date,
+        decided_at=decided_at,
+    )
+    defaults.update(overrides)
+    session.add(ScheduleRevisionProposalItem(**defaults))
+    session.flush()
 
 
 # --- list_active_materials ---
@@ -185,67 +231,34 @@ def test_build_diary_text_empty_when_no_entries():
 # --- build_material_status_entries ---
 
 
-def test_build_material_status_entries_includes_core_numbers(seeded_session):
+def test_build_material_status_entries_includes_schedule_rows(seeded_session):
+    """D-09：教材の総量・ノルマではなく、目標ごとの作業項目（スケジュール行）一覧を返す。"""
     goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal, name="過去問道場", total_amount=200.0)
-    record = _make_daily_record(seeded_session, dt.date(2026, 8, 20))
-    _make_study_log(seeded_session, record, material, amount_completed=50.0)
+    _make_subject(seeded_session, goal, exam_date_fixed=dt.date(2026, 12, 1))
+    _make_schedule_item(seeded_session, goal, title="過去問道場")
 
     entries = ai_context_exam.build_material_status_entries(
-        seeded_session, [material], today=dt.date(2026, 8, 24), treat_holiday_as_buffer=True
+        seeded_session, [goal], today=dt.date(2026, 8, 24)
     )
 
     assert len(entries) == 1
     text = entries[0].text
+    assert goal.name in text
     assert "過去問道場" in text
-    assert "残量" in text
-    assert "締切" in text
-    assert "日次ノルマ" in text
+    assert "予定開始日" in text
+    assert "状況" in text
 
 
-def test_build_material_status_entries_excludes_not_yet_started_material(seeded_session):
-    """開始日が本日より後の教材は、現在の学習スコープ外としてAIへの状況出力から除外する
-    （quota_serviceが日次ノルマを一貫して0とする対象と同じ教材。含めるとAIが未着手の
-    教材へ不適切に言及・提案してしまう）。"""
+def test_build_material_status_entries_shows_placeholder_when_goal_has_no_items(seeded_session):
     goal = _make_goal(seeded_session)
-    started = _make_material(seeded_session, goal, name="午前対策", start_date=dt.date(2026, 1, 1))
-    not_started = _make_material(
-        seeded_session,
-        goal,
-        name="午後過去問",
-        start_date=dt.date(2026, 10, 28),
-        display_order=2,
-    )
+    _make_subject(seeded_session, goal, exam_date_fixed=dt.date(2026, 12, 1))
 
     entries = ai_context_exam.build_material_status_entries(
-        seeded_session,
-        [started, not_started],
-        today=dt.date(2026, 8, 24),
-        treat_holiday_as_buffer=True,
+        seeded_session, [goal], today=dt.date(2026, 8, 24)
     )
 
     assert len(entries) == 1
-    assert "午前対策" in entries[0].text
-    assert "午後過去問" not in entries[0].text
-
-
-def test_build_material_status_entries_includes_forecast_when_computable(seeded_session):
-    goal = _make_goal(seeded_session)
-    material = _make_material(
-        seeded_session, goal, name="過去問道場", total_amount=100.0, due_date=dt.date(2027, 12, 31)
-    )
-    # 現在周回のサンプルを3件以上用意し、実効速度・完了予測日が算出可能な状態にする
-    # （ロジック・プロンプト編8.2・8.5）。
-    for day in (18, 19, 20):
-        record = _make_daily_record(seeded_session, dt.date(2026, 8, day))
-        _make_study_log(seeded_session, record, material, amount_completed=10.0, minutes_spent=60)
-    monday = dt.date(2026, 8, 24)
-
-    entries = ai_context_exam.build_material_status_entries(
-        seeded_session, [material], today=monday, treat_holiday_as_buffer=True
-    )
-
-    assert "完了予測日 2026-" in entries[0].text
+    assert "作業項目がありません" in entries[0].text
 
 
 # --- build_buffer_usage_rate_text ---
@@ -274,22 +287,13 @@ def test_build_buffer_usage_rate_text_empty_when_no_goals(seeded_session):
 def test_build_today_logs_text_formats_each_entry(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
-    items = [
-        StudyLogItem(
-            material_id=material.id,
-            minutes=45,
-            amount_completed=12.5,
-            cycle_number=2,
-            quality_value=80.0,
-        )
-    ]
+    items = [StudyLogItem(material_id=material.id, minutes=45, quality_value=80.0)]
     materials_by_id = {material.id: material}
 
     text = ai_context_exam.build_today_logs_text(items, materials_by_id)
 
     assert material.name in text
     assert "45分" in text
-    assert "2周目" in text
     assert "品質指標 80.0" in text
 
 
@@ -301,15 +305,7 @@ def test_build_today_logs_text_empty_when_no_items():
 def test_build_today_logs_text_reports_unentered_minutes(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
-    items = [
-        StudyLogItem(
-            material_id=material.id,
-            minutes=None,
-            amount_completed=5.0,
-            cycle_number=1,
-            quality_value=None,
-        )
-    ]
+    items = [StudyLogItem(material_id=material.id, minutes=None, quality_value=None)]
     materials_by_id = {material.id: material}
 
     text = ai_context_exam.build_today_logs_text(items, materials_by_id)

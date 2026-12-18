@@ -26,7 +26,6 @@ EXPECTED_TABLES = {
     "material",
     "material_subject",
     "load_profile",
-    "plan_baseline",
     "book",
     "daily_record",
     "study_log",
@@ -62,12 +61,32 @@ def test_upgrade_head_is_idempotent(alembic_config: Config):
     assert "goal" in inspector.get_table_names()
 
 
-def test_material_has_planned_cycles_not_current_cycle():
-    """完了条件: material に planned_cycles が存在し、current_cycle が存在しないこと。"""
+def test_material_has_no_quantity_columns():
+    """完了条件: 教材分量エンジンの廃止（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+    D-02）により、material の分量関連列（unit_label・total_amount・planned_cycles）・
+    current_cycleのいずれも存在しないこと。"""
     inspector = inspect(engine)
     columns = {col["name"] for col in inspector.get_columns("material")}
-    assert "planned_cycles" in columns
+    assert "unit_label" not in columns
+    assert "total_amount" not in columns
+    assert "planned_cycles" not in columns
     assert "current_cycle" not in columns
+
+
+def test_plan_baseline_table_removed():
+    """完了条件: plan_baseline（D-08でScheduleRevisionProposalItemに置き換え）が
+    headで存在しないこと。"""
+    inspector = inspect(engine)
+    assert "plan_baseline" not in set(inspector.get_table_names())
+
+
+def test_study_log_has_no_amount_or_cycle_columns():
+    """完了条件: study_log の分量・周回列（amount_completed・cycle_number）が
+    存在しないこと（D-04）。"""
+    inspector = inspect(engine)
+    columns = {col["name"] for col in inspector.get_columns("study_log")}
+    assert "amount_completed" not in columns
+    assert "cycle_number" not in columns
 
 
 def test_goal_has_category_column_and_existing_rows_backfilled_to_exam(db_session):
