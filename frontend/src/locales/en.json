@@ -1948,7 +1948,6 @@
     "EXAM_SUBJECT_REQUIRED": "You need to register an exam subject to start this goal. Please register at least one on the \"Subjects\" tab",
     "MATERIAL_REQUIRED": "You need to register a material to start this goal. Please register at least one on the \"Materials\" tab",
     "RESOURCE_EXCEEDED": "You've scheduled more than the secured time in the selected time range. Please reduce the allocated time or move it to a different time range",
-    "CYCLE_CONFLICT": "The planned cycle count can't be set below the number of cycles already completed. Please review the cycle count",
     "BOOK_ALREADY_EXISTS": "A book is already registered for this goal. Only 1 book can be registered",
     "CURRENT_PAGE_EXCEEDS_TOTAL_PAGES": "The current page exceeds the book's total pages. Please enter a value at or below the total pages",
     "WORK_ASSIGNMENT_ALREADY_EXISTS": "Project information is already registered for this goal. Only 1 project can be registered",
