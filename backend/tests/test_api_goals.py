@@ -30,9 +30,6 @@ def _add_material(client, goal_id, subject_ids, name="教材A"):
         f"/api/v1/goals/{goal_id}/materials",
         json={
             "name": name,
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
             "subject_ids": subject_ids,
             "start_date": "2026-01-01",
             "due_date_is_manual": False,
@@ -99,17 +96,6 @@ def test_activate_requires_subject_and_material(client):
     assert response.json()["error"]["code"] == "EXAM_SUBJECT_REQUIRED"
 
 
-def test_activate_records_initial_baseline(client):
-    goal = _make_activatable_goal(client)
-    response = client.post(f"/api/v1/goals/{goal['id']}/activate")
-    assert response.status_code == 200, response.text
-    assert response.json()["status"] == "ACTIVE"
-
-    baselines = client.get(f"/api/v1/goals/{goal['id']}/baselines").json()
-    reasons = [b["reason"] for b in baselines]
-    assert "INITIAL" in reasons
-
-
 def test_get_roadmap_returns_404_for_missing_goal(client):
     response = client.get("/api/v1/goals/9999/roadmap")
     assert response.status_code == 404
@@ -117,7 +103,12 @@ def test_get_roadmap_returns_404_for_missing_goal(client):
 
 
 def test_get_roadmap_for_draft_exam_goal_without_subjects(client):
-    """境界ケース：記録0件（科目・教材とも未登録の下書き中の目標、開発Todo B-06）。"""
+    """境界ケース：記録0件（科目・教材とも未登録の下書き中の目標、開発Todo B-06）。
+
+    科目未登録では山頂（goal_date）を開始日自体とする暫定措置のため、本日が開始日より
+    後なら計画線は常に比率1.0・実績線は作業項目（ScheduleItem）が無いため常に比率0.0の
+    定数線になる（roadmap_service._exam_roadmap、D-14）。
+    """
     goal = _create_goal(client)
 
     response = client.get(f"/api/v1/goals/{goal['id']}/roadmap")
@@ -127,20 +118,66 @@ def test_get_roadmap_for_draft_exam_goal_without_subjects(client):
     assert body["category"] == "EXAM"
     assert body["progress_ratio"] == 0.0
     assert body["is_achieved"] is False
-    assert body["planned_points"] == []
+    assert all(p["ratio"] == 1.0 for p in body["planned_points"])
+    assert all(p["ratio"] == 0.0 for p in body["actual_points"])
     assert body["footprint_dates"] == []
     assert body["replan_marks"] == []
     assert body["buffer_dates"] == []
     assert body["overrun_days"] is None
 
 
-def test_get_roadmap_for_active_exam_goal_includes_replan_mark(client):
-    """科目の受験日変更（EXAM_DATE_FIXED）はINITIAL以外の基準値を発生させ、
-    道の引き直し目印（replan_marks）として現れる（§0 U10）。"""
+def test_get_roadmap_for_active_exam_goal_includes_replan_mark(client, seeded_session):
+    """承認済みのスケジュール修正（ScheduleRevisionProposalItem）が、道の引き直し目印
+    （replan_marks）として現れる（D-08・D-10、§0 U10）。"""
+    from app.constants.enums import (
+        ScheduleItemStatus,
+        ScheduleRevisionDecision,
+        ScheduleRevisionItemKind,
+        ScheduleRevisionProposalStatus,
+        ScheduleRevisionTrigger,
+    )
+    from app.models.schedule import ScheduleItem
+    from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
+
     goal = _make_activatable_goal(client)
-    subject_id = client.get(f"/api/v1/goals/{goal['id']}").json()["exam_subjects"][0]["id"]
     client.post(f"/api/v1/goals/{goal['id']}/activate")
-    client.post(f"/api/v1/subjects/{subject_id}/fix-date", json={"exam_date_fixed": "2026-07-01"})
+
+    item = ScheduleItem(
+        goal_id=goal["id"],
+        title="作業項目A",
+        planned_start_date=dt.date(2026, 1, 1),
+        planned_end_date=dt.date(2026, 1, 10),
+        status=ScheduleItemStatus.NOT_STARTED,
+        display_order=1,
+    )
+    seeded_session.add(item)
+    seeded_session.flush()
+    proposal = ScheduleRevisionProposal(
+        goal_id=goal["id"],
+        trigger=ScheduleRevisionTrigger.AUTO,
+        record_date=dt.date(2026, 2, 1),
+        status=ScheduleRevisionProposalStatus.RESOLVED,
+    )
+    seeded_session.add(proposal)
+    seeded_session.flush()
+    seeded_session.add(
+        ScheduleRevisionProposalItem(
+            proposal_id=proposal.id,
+            schedule_item_id=item.id,
+            kind=ScheduleRevisionItemKind.CHANGE,
+            before_planned_start_date=item.planned_start_date,
+            before_planned_end_date=item.planned_end_date,
+            before_status=item.status,
+            proposed_planned_start_date=dt.date(2026, 1, 5),
+            proposed_planned_end_date=dt.date(2026, 1, 15),
+            reason="遅れています",
+            decision=ScheduleRevisionDecision.APPROVED,
+            applied_planned_start_date=dt.date(2026, 1, 5),
+            applied_planned_end_date=dt.date(2026, 1, 15),
+            decided_at=dt.datetime(2026, 2, 1, 9, 0),
+        )
+    )
+    seeded_session.commit()
 
     response = client.get(f"/api/v1/goals/{goal['id']}/roadmap")
 
@@ -319,7 +356,7 @@ def test_delete_subject(client):
     assert response.status_code == 204
 
 
-def test_fix_exam_date_recalculates_due_date_and_records_baseline(client):
+def test_fix_exam_date_recalculates_due_date(client):
     goal = _create_goal(client)
     subject = _add_subject(
         client, goal["id"], exam_date_from="2026-06-01", exam_date_to="2026-06-10"
@@ -335,10 +372,6 @@ def test_fix_exam_date_recalculates_due_date_and_records_baseline(client):
 
     updated_goal = client.get(f"/api/v1/goals/{goal['id']}").json()
     assert updated_goal["materials"][0]["due_date"] == "2026-06-30"
-
-    baselines = client.get(f"/api/v1/goals/{goal['id']}/baselines").json()
-    reasons = [b["reason"] for b in baselines]
-    assert "EXAM_DATE_FIXED" in reasons
 
 
 def test_fix_exam_date_on_closed_goal_is_rejected(client):
@@ -428,16 +461,16 @@ def test_activate_requires_material_even_with_subject(client):
     assert response.json()["error"]["code"] == "MATERIAL_REQUIRED"
 
 
-def test_activate_skips_baseline_for_inactive_material(client):
+def test_activate_succeeds_even_when_the_only_material_is_inactive(client):
+    """活性化は有効教材の存在を要求しない（非アクティブ化は活性化後のみ可能な操作のため、
+    「唯一の教材が無効化された」状態でも活性化自体は拒否しない）。"""
     goal = _make_activatable_goal(client)
     material = client.get(f"/api/v1/goals/{goal['id']}").json()["materials"][0]
     client.post(f"/api/v1/materials/{material['id']}/deactivate")
 
     response = client.post(f"/api/v1/goals/{goal['id']}/activate")
     assert response.status_code == 200, response.text
-    # 教材作成時点でMATERIAL_CHANGEDは記録済みだが、無効化された教材にはINITIALが追加されない。
-    reasons = [b["reason"] for b in client.get(f"/api/v1/goals/{goal['id']}/baselines").json()]
-    assert "INITIAL" not in reasons
+    assert response.json()["status"] == "ACTIVE"
 
 
 def test_pause_non_active_goal_is_rejected(client):
@@ -554,8 +587,6 @@ def test_update_subject_name_only(client):
     response = client.patch(f"/api/v1/subjects/{subject['id']}", json={"name": "改名科目"})
     assert response.status_code == 200
     assert response.json()["name"] == "改名科目"
-    # 有効受験日が変わらない更新ではリプラン履歴が発生しない（データ構造編5.3）。
-    assert client.get(f"/api/v1/goals/{goal['id']}/baselines").json() == []
 
 
 def test_update_subject_date_change_propagates_to_material_due_date(client):
@@ -573,8 +604,6 @@ def test_update_subject_date_change_propagates_to_material_due_date(client):
 
     updated_goal = client.get(f"/api/v1/goals/{goal['id']}").json()
     assert updated_goal["materials"][0]["due_date"] == "2026-04-30"
-    reasons = [b["reason"] for b in client.get(f"/api/v1/goals/{goal['id']}/baselines").json()]
-    assert "MATERIAL_CHANGED" in reasons
 
 
 def test_update_subject_date_does_not_affect_manual_due_date_material(client):
@@ -586,9 +615,6 @@ def test_update_subject_date_does_not_affect_manual_due_date_material(client):
         f"/api/v1/goals/{goal['id']}/materials",
         json={
             "name": "手動締切教材",
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
             "subject_ids": [subject["id"]],
             "start_date": "2026-01-01",
             "due_date_is_manual": True,
@@ -598,14 +624,12 @@ def test_update_subject_date_does_not_affect_manual_due_date_material(client):
 
     client.patch(f"/api/v1/subjects/{subject['id']}", json={"exam_date_from": "2026-05-01"})
 
-    unchanged = client.get(f"/api/v1/materials/{manual_material['id']}/cycles")
-    assert unchanged.status_code == 200
     detail = client.get(f"/api/v1/goals/{goal['id']}").json()
     material = next(m for m in detail["materials"] if m["id"] == manual_material["id"])
     assert material["due_date"] == "2026-12-31"
 
 
-def test_update_subject_date_without_changing_earliest_date_skips_baseline(client):
+def test_update_subject_date_without_changing_earliest_date_keeps_due_date(client):
     goal = _create_goal(client)
     earlier_subject = _add_subject(
         client, goal["id"], name="科目A", exam_date_from="2026-06-01", exam_date_to="2026-06-10"
@@ -626,9 +650,6 @@ def test_update_subject_date_without_changing_earliest_date_skips_baseline(clien
     detail = client.get(f"/api/v1/goals/{goal['id']}").json()
     updated_material = next(m for m in detail["materials"] if m["id"] == material["id"])
     assert updated_material["due_date"] == "2026-05-31"
-    # 教材作成時点でMATERIAL_CHANGEDが1件記録済み。締切が変わらない科目更新では増えない。
-    baselines = client.get(f"/api/v1/goals/{goal['id']}/baselines").json()
-    assert len(baselines) == 1
 
 
 def test_update_missing_load_profile_returns_404(client):
@@ -776,9 +797,7 @@ def test_delete_goal_cascades_study_logs_and_empty_daily_record(client, seeded_s
     seeded_session.flush()
     record_id = record.id
     seeded_session.add(
-        StudyLog(
-            daily_record_id=record.id, material_id=material_id, amount_completed=1.0, cycle_number=1
-        )
+        StudyLog(daily_record_id=record.id, material_id=material_id, minutes_spent=1)
     )
     seeded_session.commit()
 

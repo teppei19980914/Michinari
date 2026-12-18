@@ -162,6 +162,11 @@ def build_material_status_entries(
     差し替えた（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-09、CLAUDE.md
     DRYの原則）。ScheduleItemはMaterialに紐づかない（目標単位）ため、エントリの粒度も
     教材単位から目標単位へ変更している。
+
+    活性化後に唯一の試験科目が削除されるとexam_subjectsが空になりうる（削除時のガード
+    なし、DELETE /subjects/{id}は目標が編集可能かのみ確認する）ため、その場合は
+    goal.start_dateを暫定の期限とする（roadmap_service._exam_roadmapと同じ防御、
+    CLAUDE.md DRYの原則）。
     """
     description_max_chars = setting_reader.get_int(
         session, SCHEDULE_REVISION_DESCRIPTION_MAX_CHARS_IN_PROMPT
@@ -172,7 +177,11 @@ def build_material_status_entries(
         rows_text = schedule_service.format_schedule_rows_for_prompt(
             items, today, description_max_chars
         )
-        due_date = material_service.compute_due_date(goal.exam_subjects, goal.start_date)
+        due_date = (
+            material_service.compute_due_date(goal.exam_subjects, goal.start_date)
+            if goal.exam_subjects
+            else goal.start_date
+        )
         entries.append(MaterialStatusEntry(due_date=due_date, text=f"■ {goal.name}\n{rows_text}"))
     return entries
 
