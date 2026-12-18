@@ -34,9 +34,6 @@ def _make_material(db_session, goal_id: int) -> Material:
     material = Material(
         goal_id=goal_id,
         name="教材",
-        unit_label="問",
-        total_amount=100,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         display_order=1,

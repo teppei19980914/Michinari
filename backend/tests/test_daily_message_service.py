@@ -60,9 +60,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         quality_metric_type=QualityMetricType.NONE,

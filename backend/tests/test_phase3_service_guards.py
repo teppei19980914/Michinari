@@ -103,9 +103,6 @@ def test_complete_goal_with_all_results_registered_closes_with_result(seeded_ses
         seeded_session,
         goal,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100,
-        planned_cycles=1,
         subject_ids=[subject.id],
         start_date=dt.date(2026, 1, 1),
         due_date=None,
@@ -133,9 +130,6 @@ def test_create_material_rejects_empty_subject_ids(seeded_session):
             seeded_session,
             goal,
             name="教材A",
-            unit_label="ページ",
-            total_amount=100,
-            planned_cycles=1,
             subject_ids=[],
             start_date=dt.date(2026, 1, 1),
             due_date=None,
@@ -144,108 +138,6 @@ def test_create_material_rejects_empty_subject_ids(seeded_session):
             required_environment=Environment.ANY,
             quality_metric_type=QualityMetricType.NONE,
         )
-
-
-def test_create_material_rejects_negative_total_amount(seeded_session):
-    goal = _seed_goal(seeded_session)
-    subject = subject_service.create_subject(
-        seeded_session,
-        goal,
-        name="科目A",
-        exam_date_type=ExamDateType.FIXED,
-        exam_date_from=None,
-        exam_date_to=None,
-        exam_date_fixed=dt.date(2026, 6, 1),
-        passing_score=None,
-    )
-    with pytest.raises(ValidationError):
-        material_service.create_material(
-            seeded_session,
-            goal,
-            name="教材A",
-            unit_label="ページ",
-            total_amount=-1,
-            planned_cycles=1,
-            subject_ids=[subject.id],
-            start_date=dt.date(2026, 1, 1),
-            due_date=None,
-            due_date_is_manual=False,
-            required_block_minutes=None,
-            required_environment=Environment.ANY,
-            quality_metric_type=QualityMetricType.NONE,
-        )
-
-
-def test_create_material_rejects_planned_cycles_below_one(seeded_session):
-    goal = _seed_goal(seeded_session)
-    subject = subject_service.create_subject(
-        seeded_session,
-        goal,
-        name="科目A",
-        exam_date_type=ExamDateType.FIXED,
-        exam_date_from=None,
-        exam_date_to=None,
-        exam_date_fixed=dt.date(2026, 6, 1),
-        passing_score=None,
-    )
-    with pytest.raises(ValidationError):
-        material_service.create_material(
-            seeded_session,
-            goal,
-            name="教材A",
-            unit_label="ページ",
-            total_amount=100,
-            planned_cycles=0,
-            subject_ids=[subject.id],
-            start_date=dt.date(2026, 1, 1),
-            due_date=None,
-            due_date_is_manual=False,
-            required_block_minutes=None,
-            required_environment=Environment.ANY,
-            quality_metric_type=QualityMetricType.NONE,
-        )
-
-
-def _create_material_for_update_tests(session, goal: Goal):
-    subject = subject_service.create_subject(
-        session,
-        goal,
-        name="科目A",
-        exam_date_type=ExamDateType.FIXED,
-        exam_date_from=None,
-        exam_date_to=None,
-        exam_date_fixed=dt.date(2026, 6, 1),
-        passing_score=None,
-    )
-    return material_service.create_material(
-        session,
-        goal,
-        name="教材A",
-        unit_label="ページ",
-        total_amount=100,
-        planned_cycles=2,
-        subject_ids=[subject.id],
-        start_date=dt.date(2026, 1, 1),
-        due_date=None,
-        due_date_is_manual=False,
-        required_block_minutes=None,
-        required_environment=Environment.ANY,
-        quality_metric_type=QualityMetricType.NONE,
-    )
-
-
-def test_update_material_rejects_planned_cycles_below_one(seeded_session):
-    goal = _seed_goal(seeded_session)
-    material = _create_material_for_update_tests(seeded_session, goal)
-    with pytest.raises(ValidationError):
-        material_service.update_material(seeded_session, material, planned_cycles=0)
-
-
-def test_update_material_rejects_negative_total_amount(seeded_session):
-    goal = _seed_goal(seeded_session)
-    material = _create_material_for_update_tests(seeded_session, goal)
-    with pytest.raises(ValidationError):
-        material_service.update_material(seeded_session, material, total_amount=-5)
 
 
 def test_create_slot_rejects_empty_weekdays(seeded_session):

@@ -75,9 +75,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         quality_metric_type=QualityMetricType.NONE,
@@ -233,8 +230,6 @@ def test_send_daily_feedback_first_turn_has_no_user_message_row(seeded_session, 
             StudyLogItem(
                 material_id=material.id,
                 minutes=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=None,
             )
         ],
@@ -277,8 +272,6 @@ def test_send_daily_feedback_strips_leading_assistant_label_from_response(
             StudyLogItem(
                 material_id=material.id,
                 minutes=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=None,
             )
         ],
@@ -397,8 +390,6 @@ def test_send_daily_feedback_separates_conversation_and_history_per_goal(
             StudyLogItem(
                 material_id=material_a.id,
                 minutes=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=None,
             )
         ],
@@ -416,8 +407,6 @@ def test_send_daily_feedback_separates_conversation_and_history_per_goal(
             StudyLogItem(
                 material_id=material_b.id,
                 minutes=45,
-                amount_completed=5.0,
-                cycle_number=1,
                 quality_value=None,
             )
         ],
@@ -479,8 +468,6 @@ def test_send_daily_feedback_does_not_persist_study_logs_or_diary(seeded_session
                 StudyLogItem(
                     material_id=material.id,
                     minutes=30,
-                    amount_completed=10.0,
-                    cycle_number=1,
                     quality_value=None,
                 )
             ],

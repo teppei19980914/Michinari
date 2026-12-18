@@ -258,9 +258,6 @@ def _make_material(session, goal: Goal) -> Material:
         session,
         goal,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100,
-        planned_cycles=1,
         subject_ids=[subject.id],
         start_date=dt.date(2026, 1, 1),
         due_date=None,
@@ -300,8 +297,6 @@ def test_study_log_is_rejected_unless_goal_is_active(seeded_session, status):
                 StudyLogItem(
                     material_id=material.id,
                     minutes=0,
-                    amount_completed=1,
-                    cycle_number=1,
                     quality_value=None,
                 )
             ],
@@ -365,8 +360,6 @@ def test_active_goal_still_accepts_records(seeded_session):
             StudyLogItem(
                 material_id=material.id,
                 minutes=0,
-                amount_completed=1,
-                cycle_number=1,
                 quality_value=None,
             )
         ],

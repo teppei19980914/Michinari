@@ -73,9 +73,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 5, 31),
         quality_metric_type=QualityMetricType.OBJECTIVE,
@@ -106,8 +103,6 @@ def _add_study_log(session, material, record_date, **overrides):
         daily_record_id=record.id,
         material_id=material.id,
         minutes_spent=30,
-        amount_completed=10.0,
-        cycle_number=1,
         quality_value=80.0,
     )
     defaults.update(overrides)
@@ -258,16 +253,12 @@ def test_build_ai_dialogue_excludes_other_goals_messages_on_same_date(seeded_ses
                 daily_record_id=record.id,
                 material_id=material_a.id,
                 minutes_spent=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=80.0,
             ),
             StudyLog(
                 daily_record_id=record.id,
                 material_id=material_b.id,
                 minutes_spent=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=80.0,
             ),
             ChatMessage(
@@ -317,8 +308,6 @@ def test_build_ai_dialogue_excludes_unassigned_legacy_messages(seeded_session):
                 daily_record_id=record.id,
                 material_id=material.id,
                 minutes_spent=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=80.0,
             ),
             ChatMessage(
@@ -371,16 +360,12 @@ def test_build_diaries_excludes_other_goals_diary_on_same_date(seeded_session):
                 daily_record_id=record.id,
                 material_id=material_a.id,
                 minutes_spent=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=80.0,
             ),
             StudyLog(
                 daily_record_id=record.id,
                 material_id=material_b.id,
                 minutes_spent=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=80.0,
             ),
         ]
