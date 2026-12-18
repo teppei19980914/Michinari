@@ -11,17 +11,13 @@ import pytest
 
 from app.constants.enums import (
     AiPurpose,
-    BaselineReason,
     ChatRole,
-    DayType,
     GoalCategory,
     GoalStatus,
     RecordState,
 )
 from app.models.goal import Goal
-from app.models.material import Material, PlanBaseline
 from app.models.record import ChatMessage
-from app.models.setting import CalendarDayOverride
 from app.services import analytics_service
 from app.services.exceptions import NotFoundError, ValidationError
 from tests import ai_context_helpers
@@ -34,103 +30,6 @@ def _make_goal(db_session, category=GoalCategory.EXAM, name="分析検証") -> G
     db_session.add(goal)
     db_session.flush()
     return goal
-
-
-def _make_material(
-    db_session,
-    goal_id: int,
-    start_date: dt.date = dt.date(2026, 1, 1),
-    due_date: dt.date = dt.date(2026, 1, 5),
-) -> Material:
-    material = Material(
-        goal_id=goal_id,
-        name="教材",
-        unit_label="問",
-        total_amount=100,
-        planned_cycles=1,
-        start_date=start_date,
-        due_date=due_date,
-        display_order=1,
-    )
-    db_session.add(material)
-    db_session.flush()
-    return material
-
-
-def _add_baseline(
-    db_session,
-    material_id: int,
-    effective_from: dt.date,
-    quota: float,
-    reason: BaselineReason = BaselineReason.INITIAL,
-) -> None:
-    db_session.add(
-        PlanBaseline(
-            material_id=material_id,
-            effective_from=effective_from,
-            baseline_daily_quota=quota,
-            remaining_at_baseline=100,
-            plan_days_at_baseline=10,
-            planned_cycles_at_baseline=1,
-            reason=reason,
-        )
-    )
-    db_session.flush()
-
-
-def test_plan_line_accumulates_baseline_quota_over_plan_days(db_session):
-    """計画線は基準ノルマをPLAN日に沿って積算すること（Phase9実装判断、docstring参照）。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    _add_baseline(db_session, material.id, dt.date(2026, 1, 1), quota=10)
-
-    points = analytics_service.compute_plan_line(db_session, material, treat_holiday_as_buffer=True)
-
-    assert [p.record_date for p in points] == [
-        dt.date(2026, 1, 1),
-        dt.date(2026, 1, 2),
-        dt.date(2026, 1, 3),
-        dt.date(2026, 1, 4),
-        dt.date(2026, 1, 5),
-    ]
-    assert [p.cumulative_completed for p in points] == [10, 20, 30, 40, 50]
-
-
-def test_plan_line_switches_quota_at_replan_effective_date(db_session):
-    """リプラン後は新しいbaseline_daily_quotaへ切り替わって積算されること。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    _add_baseline(db_session, material.id, dt.date(2026, 1, 1), quota=10)
-    _add_baseline(
-        db_session, material.id, dt.date(2026, 1, 3), quota=20, reason=BaselineReason.REPLAN
-    )
-
-    points = analytics_service.compute_plan_line(db_session, material, treat_holiday_as_buffer=True)
-
-    assert [p.cumulative_completed for p in points] == [10, 20, 40, 60, 80]
-
-
-def test_plan_line_excludes_buffer_and_off_days_from_accumulation(db_session):
-    """PLAN日以外（BUFFER/OFF）はノルマを積算しないこと。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    _add_baseline(db_session, material.id, dt.date(2026, 1, 1), quota=10)
-    db_session.add(CalendarDayOverride(target_date=dt.date(2026, 1, 3), day_type=DayType.BUFFER))
-    db_session.flush()
-
-    points = analytics_service.compute_plan_line(db_session, material, treat_holiday_as_buffer=True)
-
-    # 1/3はBUFFER日のため据え置き（10, 20, 20, 30, 40）
-    assert [p.cumulative_completed for p in points] == [10, 20, 20, 30, 40]
-
-
-def test_plan_line_empty_when_no_baselines(db_session):
-    """境界値: 計画基準値が1件も記録されていない場合に例外が発生しないこと。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-
-    points = analytics_service.compute_plan_line(db_session, material, treat_holiday_as_buffer=True)
-    assert points == []
 
 
 def _make_record(db_session, record_date: dt.date, state: RecordState = RecordState.REPORTED):

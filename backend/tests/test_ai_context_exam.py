@@ -316,46 +316,49 @@ def test_build_today_logs_text_reports_unentered_minutes(seeded_session):
 # --- build_progress_summary / build_recent_activity_text ---
 
 
-def test_build_progress_summary_includes_current_cycle(seeded_session):
+def test_build_progress_summary_shows_schedule_completion_ratio(seeded_session):
+    """進捗率は目標単位のScheduleItem完了件数比率で表す（D-09・D-13）。"""
     goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal, total_amount=100.0, planned_cycles=2)
-    record = _make_daily_record(seeded_session, dt.date(2026, 8, 20))
-    _make_study_log(seeded_session, record, material, amount_completed=100.0)
+    item = _make_schedule_item(seeded_session, goal)
+    item.status = ScheduleItemStatus.DONE
+    seeded_session.flush()
 
     text = ai_context_exam.build_progress_summary(
-        seeded_session, [material], today=dt.date(2026, 8, 24)
+        seeded_session, [goal], today=dt.date(2026, 8, 24)
     )
 
-    assert material.name in text
-    assert "現在2周目" in text
+    assert goal.name in text
+    assert "100%" in text
 
 
-def test_build_progress_summary_excludes_not_yet_started_material(seeded_session):
-    """開始日が本日より後の教材は、現在の学習スコープ外として「今日の一言」向けの
-    進捗要約からも除外する（build_material_status_entriesと同じ判定基準）。"""
-    goal = _make_goal(seeded_session)
-    started = _make_material(seeded_session, goal, name="午前対策", start_date=dt.date(2026, 1, 1))
-    not_started = _make_material(
-        seeded_session,
-        goal,
-        name="午後過去問",
-        start_date=dt.date(2026, 10, 28),
-        display_order=2,
-    )
+def test_build_progress_summary_computes_ratio_per_goal_independently(seeded_session):
+    """複数目標が渡された場合、他目標の作業項目が混入せず目標ごとに独立して
+    進捗率を算出する（未決事項L-04関連）。"""
+    goal_a = _make_goal(seeded_session, name="目標A")
+    goal_b = _make_goal(seeded_session, name="目標B")
+    item_a = _make_schedule_item(seeded_session, goal_a)
+    item_a.status = ScheduleItemStatus.DONE
+    _make_schedule_item(seeded_session, goal_b)
+    seeded_session.flush()
 
     text = ai_context_exam.build_progress_summary(
-        seeded_session, [started, not_started], today=dt.date(2026, 8, 24)
+        seeded_session, [goal_a, goal_b], today=dt.date(2026, 8, 24)
     )
 
-    assert "午前対策" in text
-    assert "午後過去問" not in text
+    assert "目標A: 100%" in text
+    assert "目標B: 0%" in text
+
+
+def test_build_progress_summary_empty_when_no_goals(seeded_session):
+    text = ai_context_exam.build_progress_summary(seeded_session, [], today=dt.date(2026, 8, 24))
+    assert "進行中の目標はありません" in text
 
 
 def test_build_recent_activity_text_lists_recent_records(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 8, 23))
-    _make_study_log(seeded_session, record, material, amount_completed=5.0)
+    _make_study_log(seeded_session, record, material, minutes_spent=45)
 
     text = ai_context_exam.build_recent_activity_text(
         seeded_session, [goal], today=dt.date(2026, 8, 24)
@@ -373,15 +376,15 @@ def test_build_recent_activity_text_excludes_other_goals_activity(seeded_session
     material_a = _make_material(seeded_session, goal_a)
     material_b = _make_material(seeded_session, goal_b)
     record = _make_daily_record(seeded_session, dt.date(2026, 8, 23))
-    _make_study_log(seeded_session, record, material_a, amount_completed=5.0)
-    _make_study_log(seeded_session, record, material_b, amount_completed=100.0)
+    _make_study_log(seeded_session, record, material_a, minutes_spent=5)
+    _make_study_log(seeded_session, record, material_b, minutes_spent=100)
 
     text = ai_context_exam.build_recent_activity_text(
         seeded_session, [goal_a], today=dt.date(2026, 8, 24)
     )
 
-    assert "完了量計 5.0" in text
-    assert "100.0" not in text
+    assert "投下時間計 5分" in text
+    assert "100分" not in text
 
 
 def test_build_recent_activity_text_empty_when_goals_have_no_materials(seeded_session):
@@ -399,7 +402,7 @@ def test_build_recent_study_entries_combines_logs_and_diary_for_same_day(seeded_
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 7, 8))
-    _make_study_log(seeded_session, record, material, amount_completed=10.0, cycle_number=1)
+    _make_study_log(seeded_session, record, material)
     seeded_session.add(
         DailyGoalDiary(
             daily_record_id=record.id,
@@ -426,7 +429,7 @@ def test_build_recent_study_entries_includes_day_with_logs_only(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 7, 8))
-    _make_study_log(seeded_session, record, material, amount_completed=10.0, cycle_number=1)
+    _make_study_log(seeded_session, record, material)
     seeded_session.flush()
 
     entries = ai_context_exam.build_recent_study_entries(
@@ -476,7 +479,7 @@ def test_build_recent_study_entries_orders_oldest_first(seeded_session):
     material = _make_material(seeded_session, goal)
     for record_date in (dt.date(2026, 7, 9), dt.date(2026, 7, 7)):
         record = _make_daily_record(seeded_session, record_date)
-        _make_study_log(seeded_session, record, material, amount_completed=5.0, cycle_number=1)
+        _make_study_log(seeded_session, record, material)
     seeded_session.flush()
 
     entries = ai_context_exam.build_recent_study_entries(
@@ -493,7 +496,7 @@ def test_build_week_logs_text_lists_entries_within_range(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 7, 8))
-    _make_study_log(seeded_session, record, material, amount_completed=15.0, cycle_number=1)
+    _make_study_log(seeded_session, record, material)
 
     text = ai_context_exam.build_week_logs_text(
         seeded_session, goal, week_start=dt.date(2026, 7, 6), week_end=dt.date(2026, 7, 12)
@@ -581,7 +584,6 @@ def test_build_week_metrics_text_summarizes_week(seeded_session):
         record,
         material,
         minutes_spent=60,
-        amount_completed=20.0,
         quality_value=90.0,
     )
 
@@ -594,7 +596,7 @@ def test_build_week_metrics_text_summarizes_week(seeded_session):
     )
 
     assert "総投下時間: 1.0時間" in text
-    assert "総完了量: 20.0" in text
+    assert "品質指標平均: 90.0" in text
     assert "報告日数: 1日" in text
 
 
@@ -603,15 +605,13 @@ def test_build_week_metrics_text_summarizes_week(seeded_session):
 
 def test_build_material_summary_text_includes_totals_and_hours(seeded_session):
     goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal, planned_cycles=2)
+    material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 7, 8))
-    _make_study_log(seeded_session, record, material, minutes_spent=60, amount_completed=100.0)
+    _make_study_log(seeded_session, record, material, minutes_spent=60)
 
     text = ai_context_exam.build_material_summary_text(seeded_session, [material])
 
     assert "教材A" in text
-    assert "総量 100.0ページ × 2周" in text
-    assert "実績 1周完了" in text
     assert "投下時間 1.0時間" in text
 
 
@@ -623,7 +623,7 @@ def test_build_overall_metrics_text_summarizes_goal(seeded_session):
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     record = _make_daily_record(seeded_session, dt.date(2026, 1, 1))
-    _make_study_log(seeded_session, record, material, minutes_spent=90, amount_completed=10.0)
+    _make_study_log(seeded_session, record, material, minutes_spent=90)
 
     text = ai_context_exam.build_overall_metrics_text(
         seeded_session, goal, today=dt.date(2026, 1, 1), treat_holiday_as_buffer=True
@@ -645,16 +645,17 @@ def test_build_overall_metrics_text_handles_goal_without_materials(seeded_sessio
     assert "総投下時間: 0.0時間" in text
 
 
-def test_build_quality_trend_text_groups_by_cycle_and_month(seeded_session):
+def test_build_quality_trend_text_lists_points_by_month(seeded_session):
+    """グルーピング単位は周回番号→記録日（月次集約）に変更した（D-15）。"""
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal, quality_metric_type=QualityMetricType.OBJECTIVE)
     record = _make_daily_record(seeded_session, dt.date(2026, 1, 15))
-    _make_study_log(seeded_session, record, material, cycle_number=1, quality_value=70.0)
+    _make_study_log(seeded_session, record, material, quality_value=70.0)
 
     text = ai_context_exam.build_quality_trend_text(seeded_session, [material])
 
     assert "教材A" in text
-    assert "1周目" in text
+    assert "2026-01-01" in text
     assert "70.0" in text
 
 
@@ -674,64 +675,44 @@ def test_build_quality_trend_text_without_materials_returns_placeholder(seeded_s
     )
 
 
-def test_build_replan_history_text_shows_before_and_after_quota(seeded_session):
+def test_build_replan_history_text_shows_before_and_after_period(seeded_session):
+    """旧PlanBaseline（契機・ノルマの変更前後）は廃止し、承認済みの
+    ScheduleRevisionProposalItemから予定期間の変更前後を列挙する（D-08・D-10）。"""
     goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-    seeded_session.add(
-        PlanBaseline(
-            material_id=material.id,
-            effective_from=dt.date(2026, 1, 1),
-            baseline_daily_quota=10.0,
-            remaining_at_baseline=100.0,
-            plan_days_at_baseline=10,
-            planned_cycles_at_baseline=1,
-            reason=BaselineReason.INITIAL,
-        )
+    item = _make_schedule_item(seeded_session, goal, title="過去問道場")
+    _approve_revision(
+        seeded_session,
+        goal,
+        item,
+        decided_at=dt.datetime(2026, 1, 5, 9, 0),
+        applied_planned_start_date=dt.date(2026, 1, 5),
+        applied_planned_end_date=dt.date(2026, 1, 15),
     )
-    seeded_session.add(
-        PlanBaseline(
-            material_id=material.id,
-            effective_from=dt.date(2026, 1, 5),
-            baseline_daily_quota=15.0,
-            remaining_at_baseline=80.0,
-            plan_days_at_baseline=6,
-            planned_cycles_at_baseline=1,
-            reason=BaselineReason.REPLAN,
-        )
-    )
-    seeded_session.flush()
 
     text = ai_context_exam.build_replan_history_text(seeded_session, goal)
 
-    assert "初期設定" in text
-    assert "10.0（初期値）" in text
-    assert "リプラン" in text
-    assert "10.0→15.0" in text
+    assert "2026-01-05" in text
+    assert "過去問道場" in text
+    assert "2026-01-01〜2026-01-10" in text
+    assert "2026-01-05〜2026-01-15" in text
 
 
-def test_build_replan_history_text_uses_english_reason_label_when_locale_is_english(
-    seeded_session,
-):
-    settings_service.update_app_settings(seeded_session, display={"locale": "en"})
+def test_build_replan_history_text_excludes_unapproved_changes(seeded_session):
     goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal)
-    seeded_session.add(
-        PlanBaseline(
-            material_id=material.id,
-            effective_from=dt.date(2026, 1, 1),
-            baseline_daily_quota=10.0,
-            remaining_at_baseline=100.0,
-            plan_days_at_baseline=10,
-            planned_cycles_at_baseline=1,
-            reason=BaselineReason.REPLAN,
-        )
+    item = _make_schedule_item(seeded_session, goal)
+    _approve_revision(
+        seeded_session,
+        goal,
+        item,
+        decided_at=dt.datetime(2026, 1, 5, 9, 0),
+        decision=ScheduleRevisionDecision.REJECTED,
+        applied_planned_start_date=None,
+        applied_planned_end_date=None,
     )
-    seeded_session.flush()
 
     text = ai_context_exam.build_replan_history_text(seeded_session, goal)
 
-    assert "replan" in text
-    assert "リプラン" not in text
+    assert "スケジュール修正の承認履歴はありません" in text
 
 
 def test_build_replan_history_text_handles_no_baselines(seeded_session):
@@ -739,7 +720,7 @@ def test_build_replan_history_text_handles_no_baselines(seeded_session):
 
     text = ai_context_exam.build_replan_history_text(seeded_session, goal)
 
-    assert "計画基準値の記録はありません" in text
+    assert "スケジュール修正の承認履歴はありません" in text
 
 
 def test_build_exam_results_text_includes_registered_and_unregistered(seeded_session):
