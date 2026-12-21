@@ -6,7 +6,6 @@ export type GoalDetailRead = components['schemas']['GoalDetailRead']
 export type GoalCreate = components['schemas']['GoalCreate']
 export type GoalUpdate = components['schemas']['GoalUpdate']
 export type GoalResumeRead = components['schemas']['GoalResumeRead']
-export type PlanBaselineRead = components['schemas']['PlanBaselineRead']
 export type SlotAllocationRead = components['schemas']['SlotAllocationRead']
 export type SlotAllocationUpdate = components['schemas']['SlotAllocationUpdate']
 export type SubjectRead = components['schemas']['SubjectRead']
@@ -15,7 +14,6 @@ export type SubjectUpdate = components['schemas']['SubjectUpdate']
 export type MaterialRead = components['schemas']['MaterialRead']
 export type MaterialCreate = components['schemas']['MaterialCreate']
 export type MaterialUpdate = components['schemas']['MaterialUpdate']
-export type MaterialCycleProgressRead = components['schemas']['MaterialCycleProgressRead']
 export type LoadProfileRead = components['schemas']['LoadProfileRead']
 export type LoadProfileCreate = components['schemas']['LoadProfileCreate']
 export type LoadProfileUpdate = components['schemas']['LoadProfileUpdate']
@@ -96,10 +94,6 @@ export function abandonGoal(goalId: number): Promise<GoalRead> {
   return apiClient.post<GoalRead>(`/goals/${goalId}/abandon`)
 }
 
-export function getBaselines(goalId: number): Promise<PlanBaselineRead[]> {
-  return apiClient.get<PlanBaselineRead[]>(`/goals/${goalId}/baselines`)
-}
-
 export function createSubject(goalId: number, payload: SubjectCreate): Promise<SubjectRead> {
   return apiClient.post<SubjectRead>(`/goals/${goalId}/subjects`, payload)
 }
@@ -135,12 +129,6 @@ export function deleteMaterial(materialId: number): Promise<void> {
 
 export function deactivateMaterial(materialId: number): Promise<MaterialRead> {
   return apiClient.post<MaterialRead>(`/materials/${materialId}/deactivate`)
-}
-
-export function getMaterialCycleProgress(
-  materialId: number,
-): Promise<MaterialCycleProgressRead[]> {
-  return apiClient.get<MaterialCycleProgressRead[]>(`/materials/${materialId}/cycles`)
 }
 
 export function listLoadProfiles(goalId: number): Promise<LoadProfileRead[]> {
