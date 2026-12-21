@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ReferenceLine,
@@ -16,7 +15,6 @@ import { Card } from '../../components/Card'
 import { apiErrorMessage } from '../../api/client'
 import { getQualityAnalytics, type Granularity } from '../../api/analytics'
 import { cycleSeriesColor, resolveGridLineColor, THRESHOLD_LINE_COLOR } from './chartColors'
-import { cycleSeriesKey, mergeCycleSeries } from './mergeCycleSeries'
 import { formatAxisNumber, formatPeriodLabel } from './formatPeriod'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 
@@ -24,8 +22,9 @@ const GRANULARITIES: Granularity[] = ['DAY', 'WEEK', 'MONTH']
 
 type QualityTrendTabProps = { goalId: number }
 
-/** 分析画面「品質推移」タブ（仕様書6.8、ANL-01〜03）。粒度切替・合格基準線・
- * 周回別系列分離を教材ごとに表示する。 */
+/** 分析画面「品質推移」タブ（仕様書6.8、ANL-01〜03）。粒度切替・合格基準線を教材ごとに
+ * 表示する。グルーピング単位は周回番号→記録日に変更した（開発Todo_資格試験教材分量廃止・
+ * スケジュール統合_v1.0 D-15、教材分量の廃止により周回の概念自体が無くなったため）。 */
 export function QualityTrendTab({ goalId }: QualityTrendTabProps) {
   const [granularity, setGranularity] = useState<Granularity>('WEEK')
   const query = useQuery({
@@ -60,62 +59,49 @@ export function QualityTrendTab({ goalId }: QualityTrendTabProps) {
         <p className="text-sm text-text-faint">{t('analytics.materialEmpty')}</p>
       )}
 
-      {query.data?.materials.map((material) => {
-        const { rows, cycleNumbers } = mergeCycleSeries(
-          material.series.map((s) => ({
-            cycleNumber: s.cycle_number,
-            points: s.points.map((p) => ({ x: p.period_start, value: p.value })),
-          })),
-        )
-        return (
-          <Card key={material.material_id}>
-            <h3 className="mb-2 font-medium text-text-primary">{material.material_name}</h3>
-            {rows.length === 0 ? (
-              <p className="text-sm text-text-faint">{t('analytics.quality.noData')}</p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart data={rows}>
-                  <CartesianGrid stroke={resolveGridLineColor()} vertical={false} />
-                  <XAxis
-                    dataKey="x"
-                    tickFormatter={(value: string) => formatPeriodLabel(value, granularity)}
-                    tick={{ fontSize: 12 }}
+      {query.data?.materials.map((material) => (
+        <Card key={material.material_id}>
+          <h3 className="mb-2 font-medium text-text-primary">{material.material_name}</h3>
+          {material.points.length === 0 ? (
+            <p className="text-sm text-text-faint">{t('analytics.quality.noData')}</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={260}>
+              <LineChart data={material.points}>
+                <CartesianGrid stroke={resolveGridLineColor()} vertical={false} />
+                <XAxis
+                  dataKey="period_start"
+                  tickFormatter={(value: string) => formatPeriodLabel(value, granularity)}
+                  tick={{ fontSize: 12 }}
+                />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} tickFormatter={formatAxisNumber} />
+                <Tooltip
+                  labelFormatter={(value) => formatPeriodLabel(String(value), granularity)}
+                />
+                {material.passing_score !== null && (
+                  <ReferenceLine
+                    y={material.passing_score}
+                    stroke={THRESHOLD_LINE_COLOR}
+                    strokeDasharray="4 4"
+                    label={{
+                      value: t('analytics.quality.passingScoreLegend'),
+                      position: 'insideTopRight',
+                      fontSize: 12,
+                    }}
                   />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} tickFormatter={formatAxisNumber} />
-                  <Tooltip
-                    labelFormatter={(value) => formatPeriodLabel(String(value), granularity)}
-                  />
-                  {cycleNumbers.length > 1 && <Legend />}
-                  {material.passing_score !== null && (
-                    <ReferenceLine
-                      y={material.passing_score}
-                      stroke={THRESHOLD_LINE_COLOR}
-                      strokeDasharray="4 4"
-                      label={{
-                        value: t('analytics.quality.passingScoreLegend'),
-                        position: 'insideTopRight',
-                        fontSize: 12,
-                      }}
-                    />
-                  )}
-                  {cycleNumbers.map((cycleNumber, index) => (
-                    <Line
-                      key={cycleNumber}
-                      type="monotone"
-                      dataKey={cycleSeriesKey(cycleNumber)}
-                      name={t('analytics.quality.cycleLegend', { cycle: cycleNumber })}
-                      stroke={cycleSeriesColor(index)}
-                      strokeWidth={2}
-                      dot={{ r: 4 }}
-                      connectNulls
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-          </Card>
-        )
-      })}
+                )}
+                <Line
+                  type="monotone"
+                  dataKey="value"
+                  stroke={cycleSeriesColor(0)}
+                  strokeWidth={2}
+                  dot={{ r: 4 }}
+                  connectNulls
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </Card>
+      ))}
     </div>
   )
 }

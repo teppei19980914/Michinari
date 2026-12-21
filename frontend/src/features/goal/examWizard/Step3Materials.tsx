@@ -37,31 +37,6 @@ function MaterialDraftRow({
           {t('common.action.delete')}
         </Button>
       </div>
-      <div className="flex gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-          {t('goals.materials.unitLabel')}
-          <Input value={draft.unitLabel} onChange={(e) => onChange({ ...draft, unitLabel: e.target.value })} required />
-        </label>
-        <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-          {t('goals.materials.totalAmountLabel')}
-          <Input
-            type="number"
-            min={0}
-            value={draft.totalAmount}
-            onChange={(e) => onChange({ ...draft, totalAmount: e.target.value })}
-            required
-          />
-        </label>
-        <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-          {t('goals.materials.plannedCyclesLabel')}
-          <Input
-            type="number"
-            min={1}
-            value={draft.plannedCycles}
-            onChange={(e) => onChange({ ...draft, plannedCycles: e.target.value })}
-          />
-        </label>
-      </div>
       <fieldset className="flex flex-col gap-1 text-sm text-text-secondary">
         <legend>{t('goals.materials.subjectsLabel')}</legend>
         <div className="flex flex-wrap gap-3">
@@ -94,7 +69,6 @@ export function Step3Materials({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-muted">{t('goals.examWizard.step3.description')}</p>
-      <p className="text-xs text-warning-text-subtle">{t('goals.examWizard.templateAmountDisclaimer')}</p>
 
       {materials.map((draft, index) => (
         // eslint-disable-next-line react/no-array-index-key -- 教材名は編集途中で重複しうるため

@@ -13,9 +13,6 @@ const SUBJECTS: ExamSubjectDraft[] = [
 
 const MATERIAL: ExamMaterialDraft = {
   name: '教科書',
-  unitLabel: 'ページ',
-  totalAmount: '500',
-  plannedCycles: '1',
   subjectNames: ['科目A'],
 }
 

@@ -32,22 +32,16 @@ describe('materialDraftFromTemplate / emptyMaterialDraft', () => {
     expect(
       materialDraftFromTemplate({
         name: '教科書',
-        unit_label: 'ページ',
-        total_amount: 500,
-        planned_cycles: 2,
         subject_names: ['科目A', '科目B'],
       }),
     ).toEqual({
       name: '教科書',
-      unitLabel: 'ページ',
-      totalAmount: '500',
-      plannedCycles: '2',
       subjectNames: ['科目A', '科目B'],
     })
   })
 
-  it('defaults planned cycles to 1 for a manually added material', () => {
-    expect(emptyMaterialDraft()).toMatchObject({ plannedCycles: '1', subjectNames: [] })
+  it('starts with no subjects for a manually added material', () => {
+    expect(emptyMaterialDraft()).toMatchObject({ subjectNames: [] })
   })
 })
 
@@ -120,22 +114,13 @@ describe('buildSubjectCreatePayload', () => {
 describe('buildMaterialCreatePayload', () => {
   it('resolves subject names to ids via the given map', () => {
     const payload = buildMaterialCreatePayload(
-      {
-        name: '教科書',
-        unitLabel: 'ページ',
-        totalAmount: '500',
-        plannedCycles: '2',
-        subjectNames: ['科目A', '科目B'],
-      },
+      { name: '教科書', subjectNames: ['科目A', '科目B'] },
       { 科目A: 10, 科目B: 11 },
       '2026-09-01',
     )
 
     expect(payload).toEqual({
       name: '教科書',
-      unit_label: 'ページ',
-      total_amount: 500,
-      planned_cycles: 2,
       subject_ids: [10, 11],
       start_date: '2026-09-01',
       due_date_is_manual: false,
@@ -146,21 +131,11 @@ describe('buildMaterialCreatePayload', () => {
 
   it('drops subject names that have no matching id', () => {
     const payload = buildMaterialCreatePayload(
-      { name: '教科書', unitLabel: 'ページ', totalAmount: '500', plannedCycles: '1', subjectNames: ['未知の科目'] },
+      { name: '教科書', subjectNames: ['未知の科目'] },
       {},
       '2026-09-01',
     )
 
     expect(payload.subject_ids).toEqual([])
-  })
-
-  it('defaults planned cycles to 1 when left blank', () => {
-    const payload = buildMaterialCreatePayload(
-      { name: '教科書', unitLabel: 'ページ', totalAmount: '500', plannedCycles: '', subjectNames: ['科目A'] },
-      { 科目A: 1 },
-      '2026-09-01',
-    )
-
-    expect(payload.planned_cycles).toBe(1)
   })
 })
