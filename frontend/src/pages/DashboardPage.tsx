@@ -8,7 +8,6 @@ import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
 import { TodayMessage } from '../features/dashboard/TodayMessage'
 import { ScheduleRevisionBanner } from '../features/dashboard/ScheduleRevisionBanner'
-import { WarningBanner } from '../features/dashboard/WarningBanner'
 import { TodayStatusSection } from '../features/dashboard/TodayStatusSection'
 import { TodayQuotaSection } from '../features/dashboard/TodayQuotaSection'
 import { GoalCardList } from '../features/dashboard/GoalCardList'
@@ -36,7 +35,7 @@ import { QUERY_KEYS } from '../constants/queryKeys'
  *
  * 進行中の目標が2件以上の場合、日次報告・カレンダーと同じGoalTabBarで対象目標を
  * 切り替える方式に統一した（Phase25、旧仕様6.1「全目標を1画面で俯瞰」の据え置き判断
- * （1.1改8）を撤回）。goal_cards・goal_stats・today_quota・weekly_digests・warning・
+ * （1.1改8）を撤回）。goal_cards・goal_stats・today_schedule_items・weekly_digests・
  * 今日の一言はいずれもgoal_id付きの配列としてAPIから返るため、バックエンド変更なしで
  * 選択中goal_idへの絞り込みのみで対応できる。本日の状態（record_state）・本日の
  * 日種別・直近4週間カレンダーは目標に紐づかないアプリ全体の値のため、この目標切り替えの
@@ -73,7 +72,9 @@ export function DashboardPage() {
   const targetGoalId = resolveTargetGoalId(goalTabs)
   const goalCards = dashboard.goal_cards.filter((card) => card.goal_id === targetGoalId)
   const goalStats = dashboard.goal_stats.filter((stats) => stats.goal_id === targetGoalId)
-  const todayQuota = dashboard.today_quota.filter((item) => item.goal_id === targetGoalId)
+  const todayScheduleItems = dashboard.today_schedule_items.filter(
+    (item) => item.goal_id === targetGoalId,
+  )
   const weeklyDigest = dashboard.weekly_digests.find((item) => item.goal_id === targetGoalId) ?? null
   // 今日の復習は資格試験目標に限るため、読書・仕事目標では該当項目が無く0件扱いになる
   // （仕様変更2026-12-03、目標の絞り込み）。
@@ -108,13 +109,11 @@ export function DashboardPage() {
       )}
 
       <TodayMessage goalId={targetGoalId} />
-      <WarningBanner goalCards={goalCards} />
       <ScheduleRevisionBanner goalCards={goalCards} />
       <TodayStatusSection logicalDate={dashboard.logical_date} recordState={dashboard.record_state} />
       <TodayQuotaSection
-        todayQuota={todayQuota}
+        todayScheduleItems={todayScheduleItems}
         availableSlotNames={dashboard.available_slot_names}
-        isBufferDay={dashboard.today_day_type === 'BUFFER'}
       />
       <GoalCardList goalCards={goalCards} />
       <StatsSummary

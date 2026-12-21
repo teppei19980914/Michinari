@@ -6,7 +6,6 @@ import { Card } from '../../components/Card'
 import { formatPercent } from '../../utils/format'
 import type { DashboardRead } from '../../api/dashboard'
 import { resolveGoalCategoryIcon } from '../goal/goalCategoryBadge'
-import { resolveScheduleStatusIcon } from '../goal/scheduleStatus'
 import { GoalRoadmapMini } from '../goal/GoalRoadmapMini'
 
 function formatProgressRate(rate: number | null): string {
@@ -23,13 +22,6 @@ function formatRemainingDaysReading(days: number | null): string {
   return days === null
     ? t('dashboard.goalCard.remainingDaysUnavailable')
     : t('dashboard.goalCard.remainingDaysReading', { days })
-}
-
-function formatForecastDeviation(days: number | null): string {
-  if (days === null) {
-    return t('dashboard.goalCard.forecastDeviationUnavailable')
-  }
-  return t('dashboard.goalCard.forecastDeviation', { days: Math.round(days) })
 }
 
 type GoalCard = DashboardRead['goal_cards'][number]
@@ -54,11 +46,13 @@ function GoalCardHeader({ goal }: { goal: GoalCard }) {
 function GoalCardRoadmap({ goal }: { goal: GoalCard }) {
   return (
     <div className="mb-2">
+      {/* GoalCardReadに乖離日数は無い（教材分量廃止D-11で算出根拠ごと廃止、GoalRoadmapRead側の
+          overrun_daysとは別物）。遅れ表示が要るときは道のりマップ本体（U7）を見る。 */}
       <GoalRoadmapMini
         category={goal.category}
         progressRatio={goal.roadmap_progress_ratio ?? null}
         isAchieved={goal.roadmap_is_achieved}
-        overrunDays={goal.roadmap_overrun_days ?? null}
+        overrunDays={null}
       />
     </div>
   )
@@ -153,23 +147,12 @@ function GoalCardBody({ goal }: { goal: GoalCard }): ReactElement {
   }
 }
 
-/** 資格試験目標のカード内容。完了予測日との乖離（UI-02/03/04、13.4）は資格試験目標にのみ
- * 存在する値のため、このカードにのみアイコンで表示する（読書・仕事目標のカードには出さない）。 */
+/** 資格試験目標のカード内容。完了予測日との乖離（旧UI-02/03/04、13.4）は教材分量廃止
+ * （D-06・D-11）に伴い算出根拠ごと廃止した。遅延案内はScheduleRevisionBanner側で行う。 */
 function ExamGoalCard({ goal }: { goal: GoalCard }) {
-  const scheduleStatusIcon = resolveScheduleStatusIcon(goal.forecast_deviation_days)
   return (
     <>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <img
-            src={resolveGoalCategoryIcon(goal.category)}
-            alt=""
-            className="h-6 w-6 shrink-0 rounded-full"
-          />
-          <h3 className="font-medium text-text-primary">{goal.goal_name}</h3>
-        </div>
-        {scheduleStatusIcon && <img src={scheduleStatusIcon} alt="" className="h-8 w-8 shrink-0" />}
-      </div>
+      <GoalCardHeader goal={goal} />
       <GoalCardRoadmap goal={goal} />
       <dl className="space-y-1 text-sm text-text-muted">
         <div className="flex justify-between">
@@ -177,15 +160,14 @@ function ExamGoalCard({ goal }: { goal: GoalCard }) {
           <dd>{formatProgressRate(goal.progress_rate)}</dd>
         </div>
         <div>{formatRemainingDays(goal.remaining_days)}</div>
-        <div>{formatForecastDeviation(goal.forecast_deviation_days)}</div>
       </dl>
     </>
   )
 }
 
-/** 目標カード一覧（仕様書6.1「進行中の各目標について、全体進捗率、残日数、
- * 完了予測日との乖離を表示」）。読書目標（category=READING）はDSH-06に従い、
- * ノルマ相当の指標ではなく残日数・直近記録日・連続記録日数を表示する。 */
+/** 目標カード一覧（仕様書6.1「進行中の各目標について、全体進捗率、残日数を表示」）。
+ * 読書目標（category=READING）はDSH-06に従い、ノルマ相当の指標ではなく残日数・
+ * 直近記録日・連続記録日数を表示する。 */
 export function GoalCardList({ goalCards }: { goalCards: DashboardRead['goal_cards'] }) {
   if (goalCards.length === 0) {
     return null
