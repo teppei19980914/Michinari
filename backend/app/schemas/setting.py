@@ -1,6 +1,6 @@
 """アプリ設定・プロンプトテンプレートのリクエスト/レスポンススキーマ（データ構造編5.2、仕様書6.11）。
 
-app_setting は単一のキーバリュー表だが、SC-11の表示分類（AI接続・閾値・プロンプト縮退・
+app_setting は単一のキーバリュー表だが、SC-11の表示分類（AI接続・プロンプト縮退・
 表示・ログ）に合わせてネストしたスキーマへ組み替える。CLAUDE.md「ゼロハードコーディング」に
 従い、値そのものはこのファイルへ書かず app_setting から読み書きする（既定値は init/seed_data.py）。
 """
@@ -69,16 +69,6 @@ class AiConnectionSettingsUpdate(BaseModel):
     folder_prefix: str | None = Field(default=None, min_length=1)
     timeout_seconds: int | None = Field(default=None, ge=1)
     min_interval_seconds: int | None = Field(default=None, ge=0)
-
-
-class ThresholdSettingsRead(BaseModel):
-    warning_ratio: float
-    replan_overrun_days: int
-
-
-class ThresholdSettingsUpdate(BaseModel):
-    warning_ratio: float | None = Field(default=None, gt=1.0)
-    replan_overrun_days: int | None = Field(default=None, ge=1)
 
 
 class PromptDegradationSettingsRead(BaseModel):
@@ -261,7 +251,6 @@ class PublishConnectionSettingsUpdate(BaseModel):
 
 class AppSettingsRead(BaseModel):
     ai_connection: AiConnectionSettingsRead
-    threshold: ThresholdSettingsRead
     prompt_degradation: PromptDegradationSettingsRead
     display: DisplaySettingsRead
     desktop: DesktopSettingsRead
@@ -276,7 +265,6 @@ class AppSettingsRead(BaseModel):
 
 class AppSettingsUpdate(BaseModel):
     ai_connection: AiConnectionSettingsUpdate | None = None
-    threshold: ThresholdSettingsUpdate | None = None
     prompt_degradation: PromptDegradationSettingsUpdate | None = None
     display: DisplaySettingsUpdate | None = None
     desktop: DesktopSettingsUpdate | None = None

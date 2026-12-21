@@ -9,8 +9,6 @@ SERVER_PORT = "server.port"
 #: server.port と同じく画面には出さない基盤値だが、待ち時間をコードへ直書きしないため
 #: app_setting へ置く（CLAUDE.md「閾値・パラメータの直接記述」禁止）。
 SERVER_GRACEFUL_SHUTDOWN_SECONDS = "server.graceful_shutdown_seconds"
-THRESHOLD_WARNING_RATIO = "threshold.warning_ratio"
-THRESHOLD_REPLAN_OVERRUN_DAYS = "threshold.replan_overrun_days"
 CALENDAR_DAY_BOUNDARY_HOUR = "calendar.day_boundary_hour"
 HOLIDAY_TREAT_AS_BUFFER = "holiday.treat_as_buffer"
 #: 起動時に同梱の祝日CSVをDBへ取り込んだ際のSHA256（開発Todo_スケジュール・ガントチャート
