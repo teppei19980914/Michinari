@@ -120,9 +120,9 @@ def test_finalize_record_duplicate_goal_in_diary_entries_last_one_wins(seeded_se
     assert entries[0].diary_body == "2件目"
 
 
-def test_register_progress_time_not_entered_is_excluded_from_speed_by_design(seeded_session):
+def test_register_progress_time_not_entered_is_stored_as_null_not_zero(seeded_session):
     """投下時間の入力が無くても登録自体は成立し、投下時間はNULL（0ではない）となる
-    （実効速度算出からの除外はspeed_service側の責務、ロジック・プロンプト編8.4）。"""
+    （「未入力」と「0分」を区別するため、ロジック・プロンプト編8.4）。"""
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     today = dt.date(2026, 3, 10)

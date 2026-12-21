@@ -3,9 +3,9 @@
 
 CRUD（create_book/update_book/complete_book）はgoal_service・material_serviceと同様に
 API層のテスト（test_api_books.py）で検証し、ここでは算出ロジック（残日数・直近記録日・
-連続記録日数・ページ進捗）のみを対象とする（cycle_service・speed_serviceと同じ方針、
-CLAUDE.md DRYの原則）。today はrecord_service等と同様に呼び出し側から明示的に渡す設計の
-ため、システム時刻に依存せず決定論的にテストできる。
+連続記録日数・ページ進捗）のみを対象とする（work_serviceと同じ方針、CLAUDE.md DRYの原則）。
+today はrecord_service等と同様に呼び出し側から明示的に渡す設計のため、システム時刻に
+依存せず決定論的にテストできる。
 """
 
 import datetime as dt

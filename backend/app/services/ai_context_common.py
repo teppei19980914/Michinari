@@ -1,10 +1,9 @@
 """AIプロンプトへ注入する変数の組み立て（設計書 ロジック・プロンプト編17.2〜17.4）。
 
 どの値をプロンプトへ渡すかは業務判断であり、ai/パッケージの責務外（データ構造編8.1
-「ai: 禁止事項=業務判断」）のためservices層に置く。既存のPhase2〜4サービス
-（goal_service・cycle_service・quota_service・speed_service・slot_service・
-metrics_service・material_service）を組み合わせるのみで、算出ロジック自体は再実装しない
-（CLAUDE.md DRYの原則）。
+「ai: 禁止事項=業務判断」）のためservices層に置く。既存のサービス
+（goal_service・schedule_service・slot_service・metrics_service・material_service）
+を組み合わせるのみで、算出ロジック自体は再実装しない（CLAUDE.md DRYの原則）。
 
 本モジュールは、目標の種類（資格試験・読書・仕事）を問わず2カテゴリ以上から参照される
 共通処理を置く（実装フェーズ分割計画書S01、`ai_context_service.py`からの分割）。

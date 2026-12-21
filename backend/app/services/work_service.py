@@ -94,7 +94,7 @@ class WorkAssignmentProgress:
 def get_work_assignment_progress(
     session: Session, work_assignment: WorkAssignment, today: dt.date
 ) -> WorkAssignmentProgress:
-    """今日はquota_service・speed_serviceと同様に呼び出し側から明示的に渡す
+    """今日は他の目標種別の派生値算出と同様に呼び出し側から明示的に渡す
     （システム時刻に依存させず決定論的にテストできるようにするため）。"""
     # record_date をまとめて1クエリで取得する（N+1禁止、CLAUDE.md）。
     rows = (

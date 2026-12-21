@@ -32,9 +32,6 @@ def _create_goal_with_subject(
 def _create_material(client, goal_id, subject_ids, **overrides):
     payload = {
         "name": "教材A",
-        "unit_label": "ページ",
-        "total_amount": 100,
-        "planned_cycles": 1,
         "subject_ids": subject_ids,
         "start_date": "2026-01-01",
         "due_date_is_manual": True,
@@ -300,7 +297,6 @@ def test_finalize_reading_endpoint_does_not_block_exam_finalize(client):
                 {
                     "material_id": material["id"],
                     "minutes": 30,
-                    "amount_completed": 10,
                 }
             ],
             "diary_entries": [
@@ -352,7 +348,6 @@ def test_finalize_work_endpoint_does_not_block_exam_and_reading_finalize(client)
                 {
                     "material_id": material["id"],
                     "minutes": 30,
-                    "amount_completed": 10,
                 }
             ],
             "diary_entries": [

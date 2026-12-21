@@ -3,9 +3,9 @@ S01）。資格試験・読書・仕事の2カテゴリ以上から参照され�
 カテゴリ固有の処理のテストは`test_ai_context_exam.py`・`test_ai_context_reading.py`・
 `test_ai_context_work.py`を参照。
 
-どのAIプロンプトへ渡す文言もPhase2〜4の既存算出ロジックの組み合わせであるため、
+どのAIプロンプトへ渡す文言も既存算出ロジックの組み合わせであるため、
 ここでは「必要な情報が文言に含まれているか」を中心に検証し、算出式自体の正しさは
-各サービスの既存テスト（test_speed_service.py等）に委ねる（DRYの原則）。
+各サービスの既存テスト（test_schedule_service.py等）に委ねる（DRYの原則）。
 """
 
 import datetime as dt

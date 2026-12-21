@@ -30,9 +30,6 @@ def test_list_exam_templates_parses_subjects_and_materials(tmp_path: Path) -> No
           "materials": [
             {
               "name": "教科書",
-              "unit_label": "ページ",
-              "total_amount": 100,
-              "planned_cycles": 1,
               "subject_names": ["科目A"]
             }
           ]
