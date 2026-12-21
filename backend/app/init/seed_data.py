@@ -284,8 +284,6 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
     AI_PERSPECTIVE_SUGGESTION_MIN_RECORDS: ("3", AppSettingValueType.INTEGER),
     AI_LANGUAGE_DIRECTIVE_JA: ("必ず日本語で回答してください。", AppSettingValueType.STRING),
     AI_LANGUAGE_DIRECTIVE_EN: ("Please respond in English.", AppSettingValueType.STRING),
-    THRESHOLD_WARNING_RATIO: ("1.20", AppSettingValueType.FLOAT),
-    THRESHOLD_REPLAN_OVERRUN_DAYS: ("3", AppSettingValueType.INTEGER),
     CALENDAR_DAY_BOUNDARY_HOUR: ("0", AppSettingValueType.INTEGER),
     HOLIDAY_TREAT_AS_BUFFER: ("true", AppSettingValueType.BOOLEAN),
     HOLIDAY_BUNDLED_CSV_SHA256: ("", AppSettingValueType.STRING),

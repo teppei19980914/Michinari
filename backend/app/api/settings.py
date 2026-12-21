@@ -22,7 +22,6 @@ from app.schemas.setting import (
     PromptTemplateUpdate,
     PublishConnectionSettingsRead,
     QuickRecordSettingsRead,
-    ThresholdSettingsRead,
     VocabMasterySettingsRead,
     VocabSituationLimitsSettingsRead,
 )
@@ -35,7 +34,6 @@ router = APIRouter(tags=["settings"])
 def _serialize_settings(settings: settings_service.AppSettings) -> AppSettingsRead:
     return AppSettingsRead(
         ai_connection=AiConnectionSettingsRead(**vars(settings.ai_connection)),
-        threshold=ThresholdSettingsRead(**vars(settings.threshold)),
         prompt_degradation=PromptDegradationSettingsRead(**vars(settings.prompt_degradation)),
         display=DisplaySettingsRead(**vars(settings.display)),
         desktop=DesktopSettingsRead(**vars(settings.desktop)),
@@ -79,7 +77,6 @@ def update_settings(
     updated = settings_service.update_app_settings(
         session,
         ai_connection=groups.get("ai_connection"),
-        threshold=groups.get("threshold"),
         prompt_degradation=groups.get("prompt_degradation"),
         display=groups.get("display"),
         desktop=groups.get("desktop"),

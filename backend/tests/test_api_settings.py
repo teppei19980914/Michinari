@@ -11,7 +11,6 @@ def test_get_settings_returns_grouped_defaults(client):
     assert response.status_code == 200
     body = response.json()
     assert body["ai_connection"]["folder_prefix"] == "ミチナリ"
-    assert body["threshold"]["warning_ratio"] == 1.20
     assert body["display"]["default_granularity"] == "WEEK"
     assert body["display"]["accent_color"] == "blue"
     assert body["display"]["font_scale"] == "standard"
@@ -27,7 +26,6 @@ def test_patch_settings_updates_only_specified_group(client):
     body = response.json()
     assert body["ai_connection"]["folder_prefix"] == "資格試験"
     assert body["ai_connection"]["timeout_seconds"] == 90
-    assert body["threshold"]["warning_ratio"] == 1.20
 
     confirmed = client.get("/api/v1/settings").json()
     assert confirmed["ai_connection"]["folder_prefix"] == "資格試験"
@@ -265,11 +263,6 @@ def test_patch_settings_rejects_invalid_font_scale(client):
     response = client.patch("/api/v1/settings", json={"display": {"font_scale": "huge"}})
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
-
-
-def test_patch_settings_rejects_warning_ratio_not_greater_than_one(client):
-    response = client.patch("/api/v1/settings", json={"threshold": {"warning_ratio": 1.0}})
-    assert response.status_code == 400
 
 
 def test_list_prompt_templates_returns_all_purposes(client):

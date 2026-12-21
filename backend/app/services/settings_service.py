@@ -67,8 +67,6 @@ from app.constants.app_setting_keys import (
     QUICK_RECORD_LAST_MODE_WORK,
     QUICK_RECORD_NOTE_MAX_CHARS,
     QUICK_RECORD_VOICE_HINT_DISMISSED,
-    THRESHOLD_REPLAN_OVERRUN_DAYS,
-    THRESHOLD_WARNING_RATIO,
     VOCAB_MASTERY_STREAK,
     VOCAB_SITUATION_BEST_ACTION_MAX_CHARS,
     VOCAB_SITUATION_EXPLANATION_MAX_CHARS,
@@ -156,12 +154,6 @@ class AiConnectionSettings:
     folder_prefix: str
     timeout_seconds: int
     min_interval_seconds: int
-
-
-@dataclass(frozen=True)
-class ThresholdSettings:
-    warning_ratio: float
-    replan_overrun_days: int
 
 
 @dataclass(frozen=True)
@@ -285,7 +277,6 @@ class VocabSituationLimitsSettings:
 @dataclass(frozen=True)
 class AppSettings:
     ai_connection: AiConnectionSettings
-    threshold: ThresholdSettings
     prompt_degradation: PromptDegradationSettings
     display: DisplaySettings
     desktop: DesktopSettings
@@ -358,10 +349,6 @@ def get_app_settings(session: Session) -> AppSettings:
         folder_prefix=setting_reader.get_str(session, AI_FOLDER_PREFIX),
         timeout_seconds=setting_reader.get_int(session, AI_TIMEOUT_SECONDS),
         min_interval_seconds=setting_reader.get_int(session, AI_MIN_INTERVAL_SECONDS),
-    )
-    threshold = ThresholdSettings(
-        warning_ratio=setting_reader.get_float(session, THRESHOLD_WARNING_RATIO),
-        replan_overrun_days=setting_reader.get_int(session, THRESHOLD_REPLAN_OVERRUN_DAYS),
     )
     prompt_degradation = PromptDegradationSettings(
         max_prompt_chars=setting_reader.get_int(session, AI_MAX_PROMPT_CHARS),
@@ -449,7 +436,6 @@ def get_app_settings(session: Session) -> AppSettings:
     )
     return AppSettings(
         ai_connection=ai_connection,
-        threshold=threshold,
         prompt_degradation=prompt_degradation,
         display=display,
         desktop=desktop,
@@ -537,13 +523,6 @@ def _update_ai_connection(session: Session, **fields: object) -> None:
             _set_number(session, number_key_by_field[field], value)
         else:
             _set_str(session, key_by_field[field], value)
-
-
-def _update_threshold(session: Session, **fields: object) -> None:
-    if fields.get("warning_ratio") is not None:
-        _set_number(session, THRESHOLD_WARNING_RATIO, fields["warning_ratio"])
-    if fields.get("replan_overrun_days") is not None:
-        _set_number(session, THRESHOLD_REPLAN_OVERRUN_DAYS, fields["replan_overrun_days"])
 
 
 def _update_prompt_degradation(session: Session, **fields: object) -> None:
@@ -743,7 +722,6 @@ def update_app_settings(
     session: Session,
     *,
     ai_connection: dict | None = None,
-    threshold: dict | None = None,
     prompt_degradation: dict | None = None,
     display: dict | None = None,
     desktop: dict | None = None,
@@ -757,8 +735,6 @@ def update_app_settings(
 ) -> AppSettings:
     if ai_connection:
         _update_ai_connection(session, **ai_connection)
-    if threshold:
-        _update_threshold(session, **threshold)
     if prompt_degradation:
         _update_prompt_degradation(session, **prompt_degradation)
     if display:
