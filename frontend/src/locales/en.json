@@ -792,11 +792,6 @@
         "troubleshootingStep3Title": "③ Paste the newly issued token into the Personal Access Token field above, and press \"Check connection\""
       }
     },
-    "threshold": {
-      "title": "Thresholds",
-      "warningRatioLabel": "Warning ratio (%)",
-      "replanOverrunDaysLabel": "Forced replan overrun days"
-    },
     "milestoneThreshold": {
       "title": "Milestone thresholds",
       "description": "Enter a comma-separated list (e.g. 3,7,14).",

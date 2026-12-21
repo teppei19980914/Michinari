@@ -741,11 +741,6 @@
         "troubleshootingStep3Title": "③ 発行された新しいトークンを上のPersonal Access Token欄に貼り付け、「接続を確認する」を押す"
       }
     },
-    "threshold": {
-      "title": "閾値",
-      "warningRatioLabel": "警告倍率（%）",
-      "replanOverrunDaysLabel": "強制リプラン超過日数"
-    },
     "milestoneThreshold": {
       "title": "節目の閾値",
       "description": "カンマ区切りで入力してください（例：3,7,14）。",

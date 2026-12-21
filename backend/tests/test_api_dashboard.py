@@ -196,6 +196,34 @@ def test_dashboard_today_schedule_items_excludes_item_not_due_today(client, seed
     assert body["today_schedule_items"] == []
 
 
+def test_dashboard_today_schedule_items_excludes_non_exam_goal(client, seeded_session):
+    """本日のノルマ（D-11）は資格試験目標のみが対象（読書・仕事は対象外）。"""
+    exam_goal, _material = _make_active_goal_with_material(client)
+    _make_schedule_item(seeded_session, exam_goal["id"], title="資格試験の項目")
+    reading_goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "読書目標A", "start_date": TODAY.isoformat()},
+    ).json()
+    client.post(
+        f"/api/v1/goals/{reading_goal['id']}/book",
+        json={
+            "title": "達人プログラマー",
+            "total_pages": 300,
+            "start_date": TODAY.isoformat(),
+            "due_date": (TODAY + dt.timedelta(days=30)).isoformat(),
+        },
+    )
+    activated = client.post(f"/api/v1/goals/{reading_goal['id']}/activate")
+    assert activated.status_code == 200, activated.text
+    _make_schedule_item(seeded_session, reading_goal["id"], title="読書目標の項目")
+    seeded_session.commit()
+
+    body = client.get("/api/v1/dashboard").json()
+
+    titles = {item["title"] for item in body["today_schedule_items"]}
+    assert titles == {"資格試験の項目"}
+
+
 def test_dashboard_available_slot_names_filtered_by_weekday(client):
     other_weekday = (TODAY.weekday() + 1) % 7
     client.post(
