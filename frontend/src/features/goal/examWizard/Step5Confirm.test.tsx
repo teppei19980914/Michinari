@@ -33,16 +33,16 @@ describe('Step5Confirm', () => {
     expect(screen.getByText('科目A ― 2026-11-15')).toBeDefined()
   })
 
-  it('lists materials with their amount, unit and cycles', () => {
+  it('lists materials by name', () => {
     render(
       <Step5Confirm
         examName="基本情報技術者試験"
         subjects={[]}
-        materials={[{ name: '教科書', unitLabel: 'ページ', totalAmount: '500', plannedCycles: '2', subjectNames: [] }]}
+        materials={[{ name: '教科書', subjectNames: [] }]}
       />,
     )
 
-    expect(screen.getByText(`教科書（500ページ × 2${t('goals.examWizard.step5.cyclesUnit')}）`)).toBeDefined()
+    expect(screen.getByText('教科書')).toBeDefined()
   })
 
   it('shows the advanced settings notice', () => {

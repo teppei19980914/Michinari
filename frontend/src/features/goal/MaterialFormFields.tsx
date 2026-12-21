@@ -18,52 +18,6 @@ import {
   type MaterialQualityMetricType,
 } from './materialOptions'
 
-/** 単位・総量・予定周回（いずれも必須項目）。 */
-export function MaterialAmountFields({
-  unitLabel,
-  onChangeUnitLabel,
-  totalAmount,
-  onChangeTotalAmount,
-  plannedCycles,
-  onChangePlannedCycles,
-}: {
-  unitLabel: string
-  onChangeUnitLabel: (value: string) => void
-  totalAmount: string
-  onChangeTotalAmount: (value: string) => void
-  plannedCycles: string
-  onChangePlannedCycles: (value: string) => void
-}) {
-  return (
-    <div className="flex gap-2">
-      <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-        {t('goals.materials.unitLabel')}
-        <Input value={unitLabel} onChange={(e) => onChangeUnitLabel(e.target.value)} required />
-      </label>
-      <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-        {t('goals.materials.totalAmountLabel')}
-        <Input
-          type="number"
-          min={0}
-          value={totalAmount}
-          onChange={(e) => onChangeTotalAmount(e.target.value)}
-          required
-        />
-      </label>
-      <label className="flex flex-1 flex-col gap-1 text-sm text-text-secondary">
-        {t('goals.materials.plannedCyclesLabel')}
-        <Input
-          type="number"
-          min={1}
-          value={plannedCycles}
-          onChange={(e) => onChangePlannedCycles(e.target.value)}
-          required
-        />
-      </label>
-    </div>
-  )
-}
-
 /** 対象科目の選択（1つ以上選ばないと保存できない）。 */
 export function MaterialSubjectsField({
   subjects,

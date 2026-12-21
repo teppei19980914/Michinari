@@ -54,7 +54,7 @@ describe('replaceMaterials', () => {
 
     await replaceMaterials(
       GOAL_ID,
-      [{ name: '教科書', unitLabel: 'ページ', totalAmount: '500', plannedCycles: '1', subjectNames: ['科目A'] }],
+      [{ name: '教科書', subjectNames: ['科目A'] }],
       [11],
       { 科目A: 101 },
       '2026-09-01',
@@ -63,9 +63,6 @@ describe('replaceMaterials', () => {
     expect(deleteMaterial).toHaveBeenCalledWith(11)
     expect(createMaterial).toHaveBeenCalledWith(GOAL_ID, {
       name: '教科書',
-      unit_label: 'ページ',
-      total_amount: 500,
-      planned_cycles: 1,
       subject_ids: [101],
       start_date: '2026-09-01',
       due_date_is_manual: false,

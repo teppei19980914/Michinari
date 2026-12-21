@@ -15,9 +15,6 @@ import type { MaterialFormValues } from './materialPayload'
 export interface MaterialFormState {
   values: MaterialFormValues
   setName: (value: string) => void
-  setUnitLabel: (value: string) => void
-  setTotalAmount: (value: string) => void
-  setPlannedCycles: (value: string) => void
   toggleSubject: (subjectId: number) => void
   setStartDate: (value: string) => void
   setDueDateIsManual: (value: boolean) => void
@@ -29,9 +26,6 @@ export interface MaterialFormState {
 
 export function useMaterialForm(material?: MaterialRead): MaterialFormState {
   const [name, setName] = useState(material?.name ?? '')
-  const [unitLabel, setUnitLabel] = useState(material?.unit_label ?? '')
-  const [totalAmount, setTotalAmount] = useState(String(material?.total_amount ?? ''))
-  const [plannedCycles, setPlannedCycles] = useState(String(material?.planned_cycles ?? 1))
   const [subjectIds, setSubjectIds] = useState<number[]>(material?.subject_ids ?? [])
   const [startDate, setStartDate] = useState(material?.start_date ?? '')
   const [dueDateIsManual, setDueDateIsManual] = useState(material?.due_date_is_manual ?? false)
@@ -59,9 +53,6 @@ export function useMaterialForm(material?: MaterialRead): MaterialFormState {
   return {
     values: {
       name,
-      unitLabel,
-      totalAmount,
-      plannedCycles,
       subjectIds,
       startDate,
       dueDateIsManual,
@@ -71,9 +62,6 @@ export function useMaterialForm(material?: MaterialRead): MaterialFormState {
       qualityMetricType,
     },
     setName,
-    setUnitLabel,
-    setTotalAmount,
-    setPlannedCycles,
     toggleSubject,
     setStartDate,
     setDueDateIsManual,

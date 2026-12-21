@@ -12,7 +12,6 @@ export type WorkFinalizeRequest = components['schemas']['WorkFinalizeRequest']
 export type ChatRequest = components['schemas']['ChatRequest']
 export type ChatResponse = components['schemas']['ChatResponse']
 export type ReadingChatRequest = components['schemas']['ReadingChatRequest']
-export type QuotaItemRead = components['schemas']['QuotaItemRead']
 export type CommentRead = components['schemas']['CommentRead']
 export type ReadingLogInput = components['schemas']['ReadingLogInput']
 export type ReadingLogRead = components['schemas']['ReadingLogRead']
@@ -42,11 +41,6 @@ export function getToday(): Promise<TodayRead> {
 /** 指定日の日次記録を取得する（未入力の日も record_state=null の空構造で返る）。 */
 export function getRecord(targetDate: string): Promise<DailyRecordRead> {
   return apiClient.get<DailyRecordRead>(`/records/${targetDate}`)
-}
-
-/** 指定日の教材別日次ノルマを取得する（SC-06/SC-07の実績入力行、仕様書6.5）。 */
-export function getQuota(targetDate: string): Promise<QuotaItemRead[]> {
-  return apiClient.get<QuotaItemRead[]>(`/records/${targetDate}/quota`)
 }
 
 /** 日次報告・進捗のみ登録の「今日の作業項目」欄（開発Todo_スケジュール・ガントチャート_v1.1
