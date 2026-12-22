@@ -99,7 +99,7 @@ describe('resolveProgressOnlyInput', () => {
       const { payload } = resolve()
 
       expect(payload.study_logs).toEqual([
-        expect.objectContaining({ material_id: MATERIAL_ID, amount_completed: 5 }),
+        expect.objectContaining({ material_id: MATERIAL_ID, minutes: 5 }),
       ])
       expect(payload.reading_logs).toEqual([
         expect.objectContaining({ book_id: BOOK_ID, recall_body: 'recall' }),
