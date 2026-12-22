@@ -1,5 +1,6 @@
 import { t } from '../../locales/t'
-import type { DailyRecordRead, QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
+import type { DailyRecordRead } from '../../api/records'
 import { CategoryReportSection } from './CategoryReportSection'
 import { StudyLogFields } from './StudyLogFields'
 import { StudyLogSummaryList } from './StudyLogSummaryList'
@@ -23,8 +24,8 @@ export type ExamReportSectionProps = {
   /** 「前回はこう書いていました」ヒントの取得に使う対象日。 */
   targetDate: string
   record: DailyRecordRead
-  /** ラベルの引き当て用の全ノルマ（表示対象の絞り込み前）。 */
-  quotaItems: QuotaItemRead[]
+  /** ラベルの引き当て用の全有効教材（表示対象の絞り込み前）。 */
+  examMaterials: ActiveExamMaterial[]
   targets: VisibleReportTargets
   draft: DailyReportDraft
   actions: CategoryActions
@@ -46,7 +47,7 @@ export type ExamReportSectionProps = {
 export function ExamReportSection({
   targetDate,
   record,
-  quotaItems,
+  examMaterials,
   targets,
   draft,
   actions,
@@ -76,7 +77,7 @@ export function ExamReportSection({
         <>
           <StudyLogSummaryList
             studyLogs={record.study_logs}
-            materialLabels={buildMaterialLabels(quotaItems)}
+            materialLabels={buildMaterialLabels(examMaterials)}
           />
           <DiaryEntrySummaryList diaryEntries={filterWrittenDiaryEntries(record.diary_entries)} />
           {selectDiaryEntriesEligibleForVocabSuggestions(
@@ -161,7 +162,7 @@ function ExamReportEditor({
       ) : (
         <>
           <StudyLogFields
-            quotaItems={targets.quotaItems}
+            examMaterials={targets.examMaterials}
             values={draft.studyLogValues}
             onChangeField={(materialId, field, value) =>
               draft.setStudyLogValues((current) =>

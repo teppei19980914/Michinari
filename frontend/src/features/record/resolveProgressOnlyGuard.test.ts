@@ -81,10 +81,13 @@ describe('resolveProgressOnlyGuard', () => {
 
     it('prefers the error of the query listed first', () => {
       const recordError = new Error('record')
-      const quotaError = new Error('quota')
+      const examMaterialsError = new Error('examMaterials')
       const guard = resolve({
         record: buildQuery<DailyRecordRead>(undefined, { isError: true, error: recordError }),
-        quota: buildQuery<QuotaItemRead[]>(undefined, { isError: true, error: quotaError }),
+        examMaterials: buildQuery<ActiveExamMaterial[]>(undefined, {
+          isError: true,
+          error: examMaterialsError,
+        }),
       })
       expect(guard).toEqual({ kind: 'ERROR', error: recordError })
     })
@@ -131,8 +134,8 @@ describe('resolveProgressOnlyGuard', () => {
   })
 
   describe('EDITABLE', () => {
-    it('returns the fetched record and quota so the caller needs no non-null assertion', () => {
-      expect(resolve()).toEqual({ kind: 'EDITABLE', record: RECORD, quota: QUOTA })
+    it('returns the fetched record and exam materials so the caller needs no non-null assertion', () => {
+      expect(resolve()).toEqual({ kind: 'EDITABLE', record: RECORD, examMaterials: EXAM_MATERIALS })
     })
 
     // 進捗のみ登録は当日・それ以前なら日付の古さを問わない（日次報告と違い確定を伴わないため）。

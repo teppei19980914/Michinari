@@ -1,11 +1,12 @@
 import type {
+  ActiveExamMaterial,
   ActiveReadingBook,
   ActiveWorkAssignment,
   BookRead,
   GoalRead,
   WorkAssignmentRead,
 } from '../../api/goals'
-import type { GoalScheduleItemsForReportRead, QuotaItemRead } from '../../api/records'
+import type { GoalScheduleItemsForReportRead } from '../../api/records'
 import type { CategoryPresence } from './categoryCompletion'
 import { isSectionVisible } from './sectionVisibility'
 
@@ -16,7 +17,7 @@ export type VisibleReportTargetsInput = {
   selectedGoal: GoalRead | undefined
   /** 全目標。ACTIVEな資格試験目標（日記の対象）をここから絞り込む。 */
   goals: GoalRead[]
-  quotaItems: QuotaItemRead[]
+  examMaterials: ActiveExamMaterial[]
   readingBooks: ActiveReadingBook[]
   workAssignments: ActiveWorkAssignment[]
   /** 「今日の作業項目」欄の対象（開発Todo_スケジュール・ガントチャート_v1.1 第4章、単位4）。
@@ -30,7 +31,7 @@ export type VisibleReportTargetsInput = {
 export type VisibleReportTargets = {
   /** その日そのカテゴリに確定すべき目標があるか。選択中タブに関係なく判定する。 */
   presence: CategoryPresence
-  quotaItems: QuotaItemRead[]
+  examMaterials: ActiveExamMaterial[]
   diaryGoals: GoalRead[]
   books: BookRead[]
   workAssignments: WorkAssignmentRead[]
@@ -116,8 +117,8 @@ export function resolveVisibleReportTargets(
   const activeBooks = input.readingBooks.map((entry) => entry.book)
   const activeWorkAssignments = input.workAssignments.map((entry) => entry.workAssignment)
 
-  const quotaItems = selectForCategory(input, 'EXAM', input.quotaItems, (goal) =>
-    input.quotaItems.filter((item) => item.goal_id === goal.id),
+  const examMaterials = selectForCategory(input, 'EXAM', input.examMaterials, (goal) =>
+    input.examMaterials.filter((item) => item.goal_id === goal.id),
   )
   const diaryGoals = selectForCategory(input, 'EXAM', activeGoals, (goal) => [goal])
   const books = selectForCategory(input, 'READING', activeBooks, (goal) =>
@@ -145,7 +146,7 @@ export function resolveVisibleReportTargets(
       hasReadingCategory: activeBooks.length > 0,
       hasWorkCategory: activeWorkAssignments.length > 0,
     },
-    quotaItems,
+    examMaterials,
     diaryGoals,
     books,
     workAssignments,

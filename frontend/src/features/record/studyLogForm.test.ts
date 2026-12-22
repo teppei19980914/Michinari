@@ -5,44 +5,31 @@ import {
   initStudyLogFormValues,
   type StudyLogFormValue,
 } from './studyLogForm'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import type { components } from '../../types/api.d.ts'
 
 type StudyLogRead = components['schemas']['StudyLogRead']
 
-const QUOTA_PERCENT: QuotaItemRead = {
+const MATERIAL_OBJECTIVE: ActiveExamMaterial = {
   material_id: 1,
   material_name: '教材A',
-  unit_label: 'ページ',
-  current_cycle: 2,
-  planned_cycles: 3,
-  daily_quota: 5,
   quality_metric_type: 'OBJECTIVE',
   goal_id: 1,
   goal_name: '目標A',
 }
 
-const QUOTA_SUBJECTIVE: QuotaItemRead = {
+const MATERIAL_SUBJECTIVE: ActiveExamMaterial = {
   material_id: 2,
   material_name: '教材B',
-  unit_label: '問',
-  current_cycle: 1,
-  planned_cycles: 1,
-  daily_quota: 10,
   quality_metric_type: 'SUBJECTIVE',
   goal_id: 1,
   goal_name: '目標A',
 }
 
 describe('initStudyLogFormValues', () => {
-  it('defaults the cycle number and leaves minutes blank when there is no existing log', () => {
-    const values = initStudyLogFormValues([QUOTA_PERCENT], [])
-    expect(values[1]).toEqual({
-      minutes: '',
-      amountCompleted: '',
-      cycleNumber: '2',
-      qualityValue: '',
-    })
+  it('leaves minutes and quality blank when there is no existing log', () => {
+    const values = initStudyLogFormValues([MATERIAL_OBJECTIVE], [])
+    expect(values[1]).toEqual({ minutes: '', qualityValue: '' })
   })
 
   it('prefills from an existing study log, converting a normalized subjective value back to 1-5', () => {
@@ -50,17 +37,10 @@ describe('initStudyLogFormValues', () => {
       id: 100,
       material_id: 2,
       minutes_spent: 30,
-      amount_completed: 5,
-      cycle_number: 1,
       quality_value: 80,
     }
-    const values = initStudyLogFormValues([QUOTA_SUBJECTIVE], [existing])
-    expect(values[2]).toEqual({
-      minutes: '30',
-      amountCompleted: '5',
-      cycleNumber: '1',
-      qualityValue: '4',
-    })
+    const values = initStudyLogFormValues([MATERIAL_SUBJECTIVE], [existing])
+    expect(values[2]).toEqual({ minutes: '30', qualityValue: '4' })
   })
 
   it('leaves minutes blank when the existing log has no minutes entered', () => {
@@ -68,11 +48,9 @@ describe('initStudyLogFormValues', () => {
       id: 104,
       material_id: 1,
       minutes_spent: null,
-      amount_completed: 8,
-      cycle_number: 2,
       quality_value: null,
     }
-    expect(initStudyLogFormValues([QUOTA_PERCENT], [existing])[1].minutes).toBe('')
+    expect(initStudyLogFormValues([MATERIAL_OBJECTIVE], [existing])[1].minutes).toBe('')
   })
 
   it('keeps an objective quality value as-is', () => {
@@ -80,12 +58,10 @@ describe('initStudyLogFormValues', () => {
       id: 101,
       material_id: 1,
       minutes_spent: 45,
-      amount_completed: 8,
-      cycle_number: 2,
       quality_value: 72,
     }
     // OBJECTIVE は正規化せずそのまま表示する（1〜5への逆変換は SUBJECTIVE のみ）。
-    expect(initStudyLogFormValues([QUOTA_PERCENT], [existing])[1].qualityValue).toBe('72')
+    expect(initStudyLogFormValues([MATERIAL_OBJECTIVE], [existing])[1].qualityValue).toBe('72')
   })
 
   it('leaves the quality field blank when the existing log has no quality value', () => {
@@ -93,11 +69,9 @@ describe('initStudyLogFormValues', () => {
       id: 102,
       material_id: 1,
       minutes_spent: 45,
-      amount_completed: 8,
-      cycle_number: 2,
       quality_value: null,
     }
-    expect(initStudyLogFormValues([QUOTA_PERCENT], [existing])[1].qualityValue).toBe('')
+    expect(initStudyLogFormValues([MATERIAL_OBJECTIVE], [existing])[1].qualityValue).toBe('')
   })
 
   it('blanks a subjective value that does not map back onto the 1-5 scale', () => {
@@ -107,71 +81,73 @@ describe('initStudyLogFormValues', () => {
       id: 103,
       material_id: 2,
       minutes_spent: 30,
-      amount_completed: 5,
-      cycle_number: 1,
       quality_value: 75,
     }
-    expect(initStudyLogFormValues([QUOTA_SUBJECTIVE], [existing])[2].qualityValue).toBe('')
+    expect(initStudyLogFormValues([MATERIAL_SUBJECTIVE], [existing])[2].qualityValue).toBe('')
   })
 })
 
 describe('hasAnyStudyLogInput', () => {
   it('is false when every row is untouched', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { minutes: '', amountCompleted: '', cycleNumber: '2', qualityValue: '' },
+      1: { minutes: '', qualityValue: '' },
     }
     expect(hasAnyStudyLogInput(values)).toBe(false)
   })
 
-  it('is true once a row has an amount', () => {
+  it('is true once a row has minutes entered', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { minutes: '', amountCompleted: '3', cycleNumber: '2', qualityValue: '' },
+      1: { minutes: '30', qualityValue: '' },
+    }
+    expect(hasAnyStudyLogInput(values)).toBe(true)
+  })
+
+  it('is true once a row has a quality value entered', () => {
+    const values: Record<number, StudyLogFormValue> = {
+      1: { minutes: '', qualityValue: '4' },
     }
     expect(hasAnyStudyLogInput(values)).toBe(true)
   })
 })
 
 describe('buildStudyLogPayload', () => {
-  it('excludes rows with no amount_completed entered', () => {
+  it('excludes rows with neither minutes nor a quality value entered', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { minutes: '', amountCompleted: '', cycleNumber: '2', qualityValue: '' },
-      2: { minutes: '30', amountCompleted: '5', cycleNumber: '1', qualityValue: '4' },
+      1: { minutes: '', qualityValue: '' },
+      2: { minutes: '30', qualityValue: '4' },
     }
     expect(buildStudyLogPayload(values)).toEqual([
       {
         material_id: 2,
         minutes: 30,
-        amount_completed: 5,
-        cycle_number: 1,
         quality_value: 4,
       },
     ])
   })
 
-  it('converts blank optional fields to null, including minutes when blank', () => {
+  it('converts a blank quality value to null', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: { minutes: '', amountCompleted: '0', cycleNumber: '', qualityValue: '' },
+      1: { minutes: '45', qualityValue: '' },
     }
     expect(buildStudyLogPayload(values)).toEqual([
       {
         material_id: 1,
-        minutes: null,
-        amount_completed: 0,
-        cycle_number: null,
+        minutes: 45,
         quality_value: null,
       },
     ])
   })
 
-  it('sends the entered minutes for a material', () => {
+  it('converts a blank minutes value to null while keeping the row when quality is entered', () => {
     const values: Record<number, StudyLogFormValue> = {
-      1: {
-        minutes: '45',
-        amountCompleted: '8',
-        cycleNumber: '1',
-        qualityValue: '',
-      },
+      1: { minutes: '', qualityValue: '3' },
     }
-    expect(buildStudyLogPayload(values)[0].minutes).toBe(45)
+    expect(buildStudyLogPayload(values)).toEqual([
+      {
+        material_id: 1,
+        minutes: null,
+        quality_value: 3,
+      },
+    ])
   })
 })

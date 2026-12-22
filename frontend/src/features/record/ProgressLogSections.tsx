@@ -1,5 +1,5 @@
 import { t } from '../../locales/t'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import { StudyLogFields } from './StudyLogFields'
 import { ReadingLogFields } from './ReadingLogFields'
 import { WorkLogFields } from './WorkLogFields'
@@ -16,7 +16,7 @@ export type ProgressLogSectionsProps = {
   input: ProgressOnlyInput
   /** 入力欄に並べる対象（教材・書籍・案件）。 */
   targets: VisibleReportTargets
-  quotaItems: QuotaItemRead[]
+  examMaterials: ActiveExamMaterial[]
   draft: DailyReportDraft
   slotNames: Map<number, string>
 }
@@ -31,7 +31,7 @@ export function ProgressLogSections({
   targetDate,
   input,
   targets,
-  quotaItems,
+  examMaterials,
   draft,
   slotNames,
 }: ProgressLogSectionsProps) {
@@ -41,7 +41,7 @@ export function ProgressLogSections({
         <section className="flex flex-col gap-3">
           <h2 className="font-medium text-text-primary">{t('progressOnly.studyLog.title')}</h2>
           <StudyLogFields
-            quotaItems={quotaItems}
+            examMaterials={examMaterials}
             values={draft.studyLogValues}
             showMinutesOptionalNotice
             onChangeField={(materialId, field, value) =>
