@@ -167,7 +167,7 @@ function DailyReportSections({
         <ExamReportSection
           targetDate={targetDate}
           record={record}
-          quotaItems={quota}
+          examMaterials={examMaterials}
           targets={targets}
           draft={draft}
           actions={actions.exam}

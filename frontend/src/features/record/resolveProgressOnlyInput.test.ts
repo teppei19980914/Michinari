@@ -14,7 +14,7 @@ const SCHEDULE_ITEM_ID = 60
 /** 3カテゴリすべてに入力があり、いずれも未確定の状態。各テストで必要な分だけ差し替える。 */
 const FILLED_DRAFT: ProgressOnlyDraftValues = {
   studyLogValues: {
-    [MATERIAL_ID]: { minutes: '', amountCompleted: '5', cycleNumber: '1', qualityValue: '' },
+    [MATERIAL_ID]: { minutes: '5', qualityValue: '' },
   },
   readingLogValues: {
     [BOOK_ID]: { questionAnswers: ['', ''], freeText: 'recall', slotMinutes: {}, currentPage: '' },

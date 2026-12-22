@@ -34,8 +34,8 @@ import * as goalsApi from '../api/goals'
 import * as recordsApi from '../api/records'
 import * as resourcesApi from '../api/resources'
 import * as calendarApi from '../api/calendar'
-import type { BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
-import type { DailyRecordRead, QuotaItemRead } from '../api/records'
+import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
+import type { DailyRecordRead } from '../api/records'
 import type { ResourceSlotRead } from '../api/resources'
 import { DailyReportPage } from './DailyReportPage'
 
@@ -114,13 +114,9 @@ const WORK_ASSIGNMENT: WorkAssignmentRead = {
 const SLOT_NAME = 'morning-slot'
 const SLOT = { id: 40, name: SLOT_NAME } as ResourceSlotRead
 
-const QUOTA_ITEM: QuotaItemRead = {
+const EXAM_MATERIAL: ActiveExamMaterial = {
   material_id: 30,
   material_name: 'material',
-  unit_label: 'page',
-  current_cycle: 1,
-  planned_cycles: 3,
-  daily_quota: 10,
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: EXAM_GOAL_NAME,
@@ -165,7 +161,7 @@ function setupQueries({ goals = [EXAM_GOAL, READING_GOAL, WORK_GOAL], record }: 
     hasWork ? [{ goal: WORK_GOAL, workAssignment: WORK_ASSIGNMENT }] : [],
   )
   vi.mocked(recordsApi.getRecord).mockResolvedValue(record ?? buildRecord())
-  vi.mocked(recordsApi.getQuota).mockResolvedValue([QUOTA_ITEM])
+  vi.mocked(goalsApi.listActiveExamMaterials).mockResolvedValue([EXAM_MATERIAL])
   vi.mocked(recordsApi.getScheduleItemsForReport).mockResolvedValue([])
   vi.mocked(recordsApi.getScheduleItemsHistoryForReport).mockResolvedValue([])
   vi.mocked(recordsApi.getToday).mockResolvedValue({
@@ -568,21 +564,15 @@ describe('DailyReportPage', () => {
     renderPage()
     await waitForTitle()
 
-    const amountInput = await screen.findByLabelText(
-      t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label }),
-    )
-    await user.clear(amountInput)
-    await user.type(amountInput, '12')
+    const minutesInput = await screen.findByLabelText(t('dailyReport.studyLog.minutesLabel'))
+    await user.clear(minutesInput)
+    await user.type(minutesInput, '12')
 
     await user.click(getGoalTab(READING_GOAL_NAME))
     await user.click(getGoalTab(EXAM_GOAL_NAME))
 
     expect(
-      (
-        screen.getByLabelText(
-          t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label }),
-        ) as HTMLInputElement
-      ).value,
+      (screen.getByLabelText(t('dailyReport.studyLog.minutesLabel')) as HTMLInputElement).value,
     ).toBe('12')
   })
 
@@ -593,11 +583,6 @@ describe('DailyReportPage', () => {
     renderPage()
     await waitForTitle()
 
-    // 完了分量が未入力の教材は送信対象から外れる仕様のため、あわせて入力する。
-    await user.type(
-      screen.getByLabelText(t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label })),
-      '3',
-    )
     await user.type(screen.getByLabelText(t('dailyReport.studyLog.minutesLabel')), '45')
     await user.click(screen.getByRole('button', { name: t('dailyReport.studyLog.finalizeButton') }))
 
@@ -684,7 +669,7 @@ describe('DailyReportPage', () => {
     await waitForTitle()
 
     expect(recordsApi.getRecord).toHaveBeenCalledWith(LOGICAL_DATE)
-    expect(recordsApi.getQuota).toHaveBeenCalledWith(LOGICAL_DATE)
+    expect(goalsApi.listActiveExamMaterials).toHaveBeenCalled()
   })
 
   it('shows the zero-record button when every active category is untouched', async () => {

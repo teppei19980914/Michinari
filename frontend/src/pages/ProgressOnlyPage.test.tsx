@@ -18,8 +18,8 @@ import { t } from '../locales/t'
 import * as goalsApi from '../api/goals'
 import * as recordsApi from '../api/records'
 import * as resourcesApi from '../api/resources'
-import type { BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
-import type { DailyRecordRead, QuotaItemRead } from '../api/records'
+import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
+import type { DailyRecordRead } from '../api/records'
 import type { ResourceSlotRead } from '../api/resources'
 import { ProgressOnlyPage } from './ProgressOnlyPage'
 
@@ -70,25 +70,19 @@ const WORK_ASSIGNMENT = {
 const SLOT_NAME = 'morning-slot'
 const SLOT = { id: 40, name: SLOT_NAME } as ResourceSlotRead
 
-const QUOTA_ITEM = {
+const EXAM_MATERIAL = {
   material_id: 30,
   material_name: 'material',
-  unit_label: 'page',
-  current_cycle: 1,
-  planned_cycles: 3,
-  daily_quota: 10,
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: 'exam-goal',
-} as unknown as QuotaItemRead
+} as ActiveExamMaterial
 
 /** 確定済みの資格勉強が持つ保存済み実績。下書きはこの値で初期化される
  * （initStudyLogFormValues）ため、送信対象から外さないと確定済みカテゴリへ再送してしまう。 */
 const REPORTED_STUDY_LOG = {
   id: 1,
-  material_id: QUOTA_ITEM.material_id,
-  amount_completed: 7,
-  cycle_number: 1,
+  material_id: EXAM_MATERIAL.material_id,
   quality_value: null,
   minutes_spent: null,
 } as unknown as DailyRecordRead['study_logs'][number]
@@ -122,7 +116,9 @@ function setupQueries(options: { record?: DailyRecordRead; goals?: GoalRead[] } 
     goals.some((goal) => goal.category === category)
 
   vi.mocked(recordsApi.getRecord).mockResolvedValue(options.record ?? buildRecord())
-  vi.mocked(recordsApi.getQuota).mockResolvedValue(hasCategory('EXAM') ? [QUOTA_ITEM] : [])
+  vi.mocked(goalsApi.listActiveExamMaterials).mockResolvedValue(
+    hasCategory('EXAM') ? [EXAM_MATERIAL] : [],
+  )
   vi.mocked(recordsApi.getScheduleItemsForReport).mockResolvedValue([])
   vi.mocked(recordsApi.getScheduleItemsHistoryForReport).mockResolvedValue([])
   vi.mocked(recordsApi.getToday).mockResolvedValue({
@@ -238,9 +234,7 @@ describe('ProgressOnlyPage', () => {
     // waitForPage()は見出しの描画を捉えるだけで、実績入力欄が同じ描画に乗るとは限らない
     // （負荷の高い並列実行で不安定だった。DailyReportPage.test.tsxと同種の対策）。
     await user.type(
-      await screen.findByLabelText(
-        t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label }),
-      ),
+      await screen.findByLabelText(t('dailyReport.studyLog.minutesLabel')),
       '5',
     )
     expect(registerButton().disabled).toBe(false)
@@ -253,9 +247,7 @@ describe('ProgressOnlyPage', () => {
     await waitForPage()
 
     await user.type(
-      await screen.findByLabelText(
-        t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label }),
-      ),
+      await screen.findByLabelText(t('dailyReport.studyLog.minutesLabel')),
       '5',
     )
     await user.click(registerButton())
@@ -264,7 +256,7 @@ describe('ProgressOnlyPage', () => {
       expect(recordsApi.registerProgress).toHaveBeenCalledWith(
         LOGICAL_DATE,
         expect.objectContaining({
-          study_logs: [expect.objectContaining({ amount_completed: 5 })],
+          study_logs: [expect.objectContaining({ minutes: 5 })],
         }),
       ),
     )
@@ -398,12 +390,9 @@ describe('ProgressOnlyPage（投下時間の入力）', () => {
     await waitForPage()
 
     await user.type(
-      await screen.findByLabelText(
-        t('dailyReport.studyLog.amountLabel', { unit: QUOTA_ITEM.unit_label }),
-      ),
-      '5',
+      await screen.findByLabelText(t('dailyReport.studyLog.minutesLabel')),
+      '30',
     )
-    await user.type(screen.getByLabelText(t('dailyReport.studyLog.minutesLabel')), '30')
     await user.click(registerButton())
 
     // 全体の並列実行では、入力から送信までが既定の待ち時間（1秒）を超えることがあるため

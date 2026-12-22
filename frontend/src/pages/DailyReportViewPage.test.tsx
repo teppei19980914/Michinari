@@ -14,8 +14,8 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { t } from '../locales/t'
 import * as goalsApi from '../api/goals'
 import * as recordsApi from '../api/records'
-import type { BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
-import type { ChatMessageRead, DailyRecordRead, QuotaItemRead } from '../api/records'
+import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
+import type { ChatMessageRead, DailyRecordRead } from '../api/records'
 import { DailyReportViewPage } from './DailyReportViewPage'
 
 vi.mock('../api/goals')
@@ -55,14 +55,13 @@ const WORK_ASSIGNMENT = {
   client_name: CLIENT_NAME,
 } as WorkAssignmentRead
 
-const QUOTA_ITEM = {
+const EXAM_MATERIAL = {
   material_id: 30,
   material_name: 'material',
-  unit_label: 'page',
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: EXAM_GOAL_NAME,
-} as unknown as QuotaItemRead
+} as ActiveExamMaterial
 
 function buildRecord(overrides: Partial<DailyRecordRead> = {}): DailyRecordRead {
   return {
@@ -162,7 +161,7 @@ function setupQueries(goals: GoalRead[], record: DailyRecordRead) {
       : [],
   )
   vi.mocked(recordsApi.getRecord).mockResolvedValue(record)
-  vi.mocked(recordsApi.getQuota).mockResolvedValue([QUOTA_ITEM])
+  vi.mocked(goalsApi.listActiveExamMaterials).mockResolvedValue([EXAM_MATERIAL])
   // SC-08は閲覧専用で本クエリの結果を描画に使わないが、共有フック
   // （useDailyRecordQueries）経由で取得自体は行われるため既定値を与える
   // （DailyReportPage.test.tsxと同じ対応、下書き保持不具合と同種の警告を防ぐ）。
@@ -333,9 +332,7 @@ describe('DailyReportViewPage', () => {
         study_logs: [
           {
             id: 70,
-            material_id: QUOTA_ITEM.material_id,
-            amount_completed: 5,
-            cycle_number: 1,
+            material_id: EXAM_MATERIAL.material_id,
             minutes_spent: null,
             quality_value: null,
           },
@@ -355,7 +352,7 @@ describe('DailyReportViewPage', () => {
     renderPage()
     await waitForTitle()
 
-    expect(screen.getByText(new RegExp(QUOTA_ITEM.material_name))).toBeTruthy()
+    expect(screen.getByText(new RegExp(EXAM_MATERIAL.material_name))).toBeTruthy()
     expect(screen.getByText(new RegExp(BOOK.title))).toBeTruthy()
     expect(screen.getByText(new RegExp(CLIENT_NAME))).toBeTruthy()
   })
