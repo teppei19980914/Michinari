@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DailyRecordRead, QuotaItemRead, TodayRead } from '../../api/records'
+import type { DailyRecordRead, TodayRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import { resolveDailyReportGuard, type DailyReportGuardQueries } from './resolveDailyReportGuard'
 import type { QueryLike } from '../../utils/queryGuard'
 import type { CategoryPresence } from './categoryCompletion'
@@ -15,7 +16,7 @@ const RECORD = {
   work_record_state: null,
 } as unknown as DailyRecordRead
 
-const QUOTA = [] as QuotaItemRead[]
+const EXAM_MATERIALS = [] as ActiveExamMaterial[]
 const TODAY: TodayRead = { logical_date: LOGICAL_DATE, record_state: null }
 
 const EXAM_ONLY: CategoryPresence = {
@@ -32,7 +33,7 @@ function buildQuery<T>(data: T | undefined, overrides: Partial<QueryLike<T>> = {
 function buildQueries(overrides: Partial<DailyReportGuardQueries> = {}): DailyReportGuardQueries {
   return {
     record: buildQuery<DailyRecordRead>(RECORD),
-    quota: buildQuery<QuotaItemRead[]>(QUOTA),
+    examMaterials: buildQuery<ActiveExamMaterial[]>(EXAM_MATERIALS),
     readingBooks: buildQuery<unknown>([]),
     workAssignments: buildQuery<unknown>([]),
     goals: buildQuery<unknown>([]),
@@ -51,7 +52,7 @@ function resolve(
 
 const QUERY_NAMES = [
   'record',
-  'quota',
+  'examMaterials',
   'readingBooks',
   'workAssignments',
   'goals',
@@ -76,16 +77,19 @@ describe('resolveDailyReportGuard', () => {
 
     it('prefers the error of the query listed first', () => {
       const recordError = new Error('record')
-      const quotaError = new Error('quota')
+      const examMaterialsError = new Error('examMaterials')
       const guard = resolve({
         record: buildQuery<DailyRecordRead>(undefined, { isError: true, error: recordError }),
-        quota: buildQuery<QuotaItemRead[]>(undefined, { isError: true, error: quotaError }),
+        examMaterials: buildQuery<ActiveExamMaterial[]>(undefined, {
+          isError: true,
+          error: examMaterialsError,
+        }),
       })
       expect(guard).toEqual({ kind: 'ERROR', error: recordError })
     })
 
     // 取得は成功扱いなのにデータが無い場合も描画できない。この4本のみデータの存在まで要求する。
-    it.each(['record', 'quota', 'goals', 'today'] as const)(
+    it.each(['record', 'examMaterials', 'goals', 'today'] as const)(
       'reports an error when the %s query has no data',
       (name) => {
         const guard = resolve({ [name]: buildQuery(undefined) })
@@ -106,8 +110,8 @@ describe('resolveDailyReportGuard', () => {
   })
 
   describe('EDITABLE', () => {
-    it('returns the fetched record and quota so the caller needs no non-null assertion', () => {
-      expect(resolve()).toEqual({ kind: 'EDITABLE', record: RECORD, quota: QUOTA })
+    it('returns the fetched record and exam materials so the caller needs no non-null assertion', () => {
+      expect(resolve()).toEqual({ kind: 'EDITABLE', record: RECORD, examMaterials: EXAM_MATERIALS })
     })
 
     it('stays editable when only some categories are reported', () => {

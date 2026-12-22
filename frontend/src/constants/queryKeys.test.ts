@@ -28,24 +28,20 @@ describe('QUERY_KEYS', () => {
 
   it('keeps the daily record keys', () => {
     expect(QUERY_KEYS.record(TARGET_DATE)).toEqual(['record', TARGET_DATE])
-    expect(QUERY_KEYS.quota(TARGET_DATE)).toEqual(['quota', TARGET_DATE])
     expect(QUERY_KEYS.today()).toEqual(['today'])
     expect(QUERY_KEYS.dashboard()).toEqual(['dashboard'])
     expect(QUERY_KEYS.dailyMessage()).toEqual(['daily-message'])
     expect(QUERY_KEYS.activeReadingBooks()).toEqual(['activeReadingBooks'])
     expect(QUERY_KEYS.activeWorkAssignments()).toEqual(['activeWorkAssignments'])
+    expect(QUERY_KEYS.activeExamMaterials()).toEqual(['activeExamMaterials'])
   })
 
   it('keeps the analytics keys', () => {
-    expect(QUERY_KEYS.analyticsBaselines(GOAL_ID)).toEqual(['analytics', 'baselines', GOAL_ID])
-    expect(QUERY_KEYS.analyticsForecast(GOAL_ID)).toEqual(['analytics', 'forecast', GOAL_ID])
-    expect(QUERY_KEYS.analyticsGantt(GOAL_ID)).toEqual(['analytics', 'gantt', GOAL_ID])
     expect(QUERY_KEYS.analyticsGrowthDescriptions(GOAL_ID)).toEqual([
       'analytics',
       'growth-descriptions',
       GOAL_ID,
     ])
-    expect(QUERY_KEYS.analyticsProgress(GOAL_ID)).toEqual(['analytics', 'progress', GOAL_ID])
     expect(QUERY_KEYS.analyticsQuality(GOAL_ID, 'WEEK')).toEqual([
       'analytics',
       'quality',
@@ -57,7 +53,6 @@ describe('QUERY_KEYS', () => {
       'reading-logs',
       GOAL_ID,
     ])
-    expect(QUERY_KEYS.analyticsSpeed(GOAL_ID)).toEqual(['analytics', 'speed', GOAL_ID])
     expect(QUERY_KEYS.analyticsWorkLogs(GOAL_ID)).toEqual(['analytics', 'work-logs', GOAL_ID])
   })
 

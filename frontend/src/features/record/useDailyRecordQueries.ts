@@ -48,9 +48,9 @@ export function useDailyRecordQueries(targetDate: string): DailyRecordQueries {
     queryKey: QUERY_KEYS.record(targetDate),
     queryFn: () => getRecord(targetDate),
   })
-  const quota = useQuery({
-    queryKey: QUERY_KEYS.quota(targetDate),
-    queryFn: () => getQuota(targetDate),
+  const examMaterials = useQuery({
+    queryKey: QUERY_KEYS.activeExamMaterials(),
+    queryFn: listActiveExamMaterials,
   })
   const readingBooks = useQuery({
     queryKey: QUERY_KEYS.activeReadingBooks(),
@@ -75,7 +75,7 @@ export function useDailyRecordQueries(targetDate: string): DailyRecordQueries {
 
   return {
     record,
-    quota,
+    examMaterials,
     readingBooks,
     workAssignments,
     goals,

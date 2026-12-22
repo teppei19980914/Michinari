@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { DailyRecordRead, QuotaItemRead, TodayRead } from '../../api/records'
+import type { DailyRecordRead, TodayRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import { resolveProgressOnlyGuard, type ProgressOnlyGuardQueries } from './resolveProgressOnlyGuard'
 import type { CategoryPresence } from './categoryCompletion'
 import type { QueryLike } from '../../utils/queryGuard'
@@ -9,7 +10,7 @@ const LOGICAL_DATE = '2026-09-13'
 const FUTURE_DATE = '2026-09-14'
 
 const RECORD = { exam_record_state: null } as unknown as DailyRecordRead
-const QUOTA = [] as QuotaItemRead[]
+const EXAM_MATERIALS = [] as ActiveExamMaterial[]
 const TODAY: TodayRead = { logical_date: LOGICAL_DATE, record_state: null }
 
 /** 資格試験の目標だけが着手中（従来のEXAM専用実装と同じ前提）。 */
@@ -27,7 +28,7 @@ function buildQuery<T>(data: T | undefined, overrides: Partial<QueryLike<T>> = {
 function buildQueries(overrides: Partial<ProgressOnlyGuardQueries> = {}): ProgressOnlyGuardQueries {
   return {
     record: buildQuery<DailyRecordRead>(RECORD),
-    quota: buildQuery<QuotaItemRead[]>(QUOTA),
+    examMaterials: buildQuery<ActiveExamMaterial[]>(EXAM_MATERIALS),
     readingBooks: buildQuery<unknown>([]),
     workAssignments: buildQuery<unknown>([]),
     goals: buildQuery<unknown>([]),
@@ -46,7 +47,7 @@ function resolve(
 
 const QUERY_NAMES = [
   'record',
-  'quota',
+  'examMaterials',
   'readingBooks',
   'workAssignments',
   'goals',
@@ -57,7 +58,7 @@ const QUERY_NAMES = [
  * （resolveDailyReportGuardと同じ扱い）。 */
 const REQUIRED_DATA_QUERY_NAMES = [
   'record',
-  'quota',
+  'examMaterials',
   'goals',
   'today',
 ] as const satisfies readonly (keyof ProgressOnlyGuardQueries)[]

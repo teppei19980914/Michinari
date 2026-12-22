@@ -1,4 +1,5 @@
-import type { DailyRecordRead, QuotaItemRead, TodayRead } from '../../api/records'
+import type { DailyRecordRead, TodayRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import {
   isAllCategoriesReported,
   toCategoryReportedState,
@@ -10,7 +11,7 @@ import { findFailedQuery, isAnyLoading, type QueryLike } from '../../utils/query
 /** 判定に関与する取得。補助情報（slotNames）は含めない（useDailyReportData参照）。 */
 export type DailyReportGuardQueries = {
   record: QueryLike<DailyRecordRead>
-  quota: QueryLike<QuotaItemRead[]>
+  examMaterials: QueryLike<ActiveExamMaterial[]>
   readingBooks: QueryLike<unknown>
   workAssignments: QueryLike<unknown>
   goals: QueryLike<unknown>
@@ -23,7 +24,7 @@ export type DailyReportGuard =
   | { kind: 'LOADING' }
   | { kind: 'ERROR'; error: unknown }
   | { kind: 'REDIRECT_VIEW' }
-  | { kind: 'EDITABLE'; record: DailyRecordRead; quota: QuotaItemRead[] }
+  | { kind: 'EDITABLE'; record: DailyRecordRead; examMaterials: ActiveExamMaterial[] }
 
 /**
  * SC-06 日次報告（DailyReportPage）の表示状態を決める純粋関数。
@@ -46,9 +47,9 @@ export function resolveDailyReportGuard(
   presence: CategoryPresence,
   targetDate: string,
 ): DailyReportGuard {
-  const { record, quota, readingBooks, workAssignments, goals, today } = queries
+  const { record, examMaterials, readingBooks, workAssignments, goals, today } = queries
   // エラーメッセージの優先順もこの並び順に従う（先に失敗を検出した取得のエラーを表示する）。
-  const allQueries = [record, quota, readingBooks, workAssignments, goals, today]
+  const allQueries = [record, examMaterials, readingBooks, workAssignments, goals, today]
 
   if (isAnyLoading(allQueries)) {
     return { kind: 'LOADING' }
@@ -60,7 +61,7 @@ export function resolveDailyReportGuard(
   if (
     failed ||
     record.data === undefined ||
-    quota.data === undefined ||
+    examMaterials.data === undefined ||
     goals.data === undefined ||
     today.data === undefined
   ) {
@@ -79,5 +80,5 @@ export function resolveDailyReportGuard(
     return { kind: 'REDIRECT_VIEW' }
   }
 
-  return { kind: 'EDITABLE', record: record.data, quota: quota.data }
+  return { kind: 'EDITABLE', record: record.data, examMaterials: examMaterials.data }
 }
