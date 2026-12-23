@@ -433,9 +433,6 @@
       "empty": "登録済みの教材はありません",
       "addTitle": "教材を追加",
       "nameLabel": "教材名",
-      "unitLabel": "分量の単位",
-      "totalAmountLabel": "総量（1周分）",
-      "plannedCyclesLabel": "予定周回数",
       "subjectsLabel": "対策する科目",
       "startDateLabel": "開始日",
       "dueDateLabel": "締切",
@@ -457,11 +454,6 @@
         "SELF_SCORED": "自己採点得点率",
         "SUBJECTIVE": "主観的手応え"
       },
-      "totalWork": "総作業量",
-      "currentCycle": "現在周回",
-      "cycleLabel": "{{current}}周目 / 全{{planned}}周",
-      "cycleProgress": "周回進捗",
-      "overallProgress": "全体進捗",
       "deactivate": "この教材を無効化する"
     },
     "resourceAllocation": {
