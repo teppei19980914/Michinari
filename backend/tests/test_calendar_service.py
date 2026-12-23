@@ -132,6 +132,35 @@ def test_resolve_load_coefficient_uses_matching_profile(db_session):
     )
 
 
+def test_resolve_load_coefficients_handles_multi_day_range_with_partial_match(db_session):
+    """複数日の範囲（5.1の一括解決）を直接検証する。既存のテストは全て
+    `resolve_load_coefficient`（1日だけの範囲）経由のため、`resolve_load_coefficients`の
+    whileループが複数日にわたって回る経路（かつ、一致する日と一致しない日が混在する経路）
+    がどのテストからも検証されていなかった。"""
+    goal = Goal(name="係数検証3", start_date=dt.date(2026, 1, 1), status=GoalStatus.ACTIVE)
+    db_session.add(goal)
+    db_session.flush()
+    db_session.add(
+        LoadProfile(
+            goal_id=goal.id,
+            date_from=dt.date(2026, 6, 2),
+            date_to=dt.date(2026, 6, 2),
+            coefficient=0.5,
+        )
+    )
+    db_session.flush()
+
+    result = calendar_service.resolve_load_coefficients(
+        db_session, goal.id, dt.date(2026, 6, 1), dt.date(2026, 6, 3)
+    )
+
+    assert result == {
+        dt.date(2026, 6, 1): 1.0,
+        dt.date(2026, 6, 2): 0.5,
+        dt.date(2026, 6, 3): 1.0,
+    }
+
+
 # --- 日種別の個別指定（データ構造編6.2、Phase4） ---
 
 

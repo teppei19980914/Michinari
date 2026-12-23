@@ -197,25 +197,21 @@ def _schedule_completion_series(
     （締切超過後も到達済みの比率を描き続けるため、過去時点の件数ではなく現在の件数を使う。
     旧cycle_service実装と同じ考え方）。
     """
-    total = session.scalar(
-        select(func.count()).select_from(ScheduleItem).where(ScheduleItem.goal_id == goal_id)
-    )
-    if not total or date_from > date_to:
+    item_ids = list(session.scalars(select(ScheduleItem.id).where(ScheduleItem.goal_id == goal_id)))
+    if not item_ids or date_from > date_to:
         return dict.fromkeys(_date_range(date_from, date_to), 0.0)
 
-    item_ids = list(session.scalars(select(ScheduleItem.id).where(ScheduleItem.goal_id == goal_id)))
-    done_dates: list[dt.date] = []
-    if item_ids:
-        rows = session.execute(
-            select(ScheduleItemHistory.schedule_item_id, func.min(ScheduleItemHistory.changed_at))
-            .where(
-                ScheduleItemHistory.schedule_item_id.in_(item_ids),
-                ScheduleItemHistory.status == ScheduleItemStatus.DONE,
-            )
-            .group_by(ScheduleItemHistory.schedule_item_id)
-        ).all()
-        done_dates = sorted(changed_at.date() for _item_id, changed_at in rows)
+    rows = session.execute(
+        select(ScheduleItemHistory.schedule_item_id, func.min(ScheduleItemHistory.changed_at))
+        .where(
+            ScheduleItemHistory.schedule_item_id.in_(item_ids),
+            ScheduleItemHistory.status == ScheduleItemStatus.DONE,
+        )
+        .group_by(ScheduleItemHistory.schedule_item_id)
+    ).all()
+    done_dates = sorted(changed_at.date() for _item_id, changed_at in rows)
 
+    total = len(item_ids)
     series: dict[dt.date, float] = {}
     cumulative = 0
     idx = 0
