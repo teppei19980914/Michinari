@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { DashboardRead } from '../../api/dashboard'
 import { resolveDashboardGuard, type DashboardGuardQueries } from './resolveDashboardGuard'
 import type { QueryLike } from '../../utils/queryGuard'
+import { makeDashboard } from '../../test/fixtures'
 
-const DASHBOARD = {
-  goal_cards: [],
-  goal_stats: [],
-  today_quota: [],
-} as unknown as DashboardRead
+const DASHBOARD = makeDashboard({ goal_cards: [], goal_stats: [] })
 
 function buildQuery<T>(data: T | undefined, overrides: Partial<QueryLike<T>> = {}): QueryLike<T> {
   return { isLoading: false, isError: false, error: null, data, ...overrides }

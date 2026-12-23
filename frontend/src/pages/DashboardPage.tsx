@@ -9,7 +9,7 @@ import { ROUTES } from '../constants/routes'
 import { TodayMessage } from '../features/dashboard/TodayMessage'
 import { ScheduleRevisionBanner } from '../features/dashboard/ScheduleRevisionBanner'
 import { TodayStatusSection } from '../features/dashboard/TodayStatusSection'
-import { TodayQuotaSection } from '../features/dashboard/TodayQuotaSection'
+import { TodayScheduleItemsSection } from '../features/dashboard/TodayScheduleItemsSection'
 import { GoalCardList } from '../features/dashboard/GoalCardList'
 import { StatsSummary } from '../features/dashboard/StatsSummary'
 import { WeeklyDigestSection } from '../features/dashboard/WeeklyDigestSection'
@@ -111,7 +111,7 @@ export function DashboardPage() {
       <TodayMessage goalId={targetGoalId} />
       <ScheduleRevisionBanner goalCards={goalCards} />
       <TodayStatusSection logicalDate={dashboard.logical_date} recordState={dashboard.record_state} />
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={todayScheduleItems}
         availableSlotNames={dashboard.available_slot_names}
       />

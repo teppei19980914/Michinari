@@ -5,7 +5,7 @@ import { cleanup, screen } from '@testing-library/react'
 import { t } from '../../locales/t'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { GOAL_ID, makeTodayScheduleItem } from '../../test/fixtures'
-import { TodayQuotaSection } from './TodayQuotaSection'
+import { TodayScheduleItemsSection } from './TodayScheduleItemsSection'
 
 const SLOT_NAMES = ['朝の枠']
 
@@ -13,18 +13,18 @@ afterEach(() => {
   cleanup()
 })
 
-describe('TodayQuotaSection', () => {
+describe('TodayScheduleItemsSection', () => {
   it('tells the user there is nothing to do today', () => {
     renderWithProviders(
-      <TodayQuotaSection todayScheduleItems={[]} availableSlotNames={SLOT_NAMES} />,
+      <TodayScheduleItemsSection todayScheduleItems={[]} availableSlotNames={SLOT_NAMES} />,
     )
 
-    expect(screen.getByText(t('dashboard.todayQuota.empty'))).toBeDefined()
+    expect(screen.getByText(t('dashboard.todaySchedule.empty'))).toBeDefined()
   })
 
   it('shows the title and the status of each item', () => {
     renderWithProviders(
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={[makeTodayScheduleItem({ title: '第1章' })]}
         availableSlotNames={SLOT_NAMES}
       />,
@@ -36,7 +36,7 @@ describe('TodayQuotaSection', () => {
 
   it('uses the theme-aware divider token so the separator is visible in dark mode too', () => {
     const { container } = renderWithProviders(
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={[makeTodayScheduleItem()]}
         availableSlotNames={SLOT_NAMES}
       />,
@@ -49,24 +49,27 @@ describe('TodayQuotaSection', () => {
 
   it('lists the usable slots only when there is any', () => {
     const { unmount } = renderWithProviders(
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={[makeTodayScheduleItem()]}
         availableSlotNames={SLOT_NAMES}
       />,
     )
-    expect(screen.getByText(new RegExp(t('dashboard.todayQuota.availableSlots')))).toBeDefined()
+    expect(screen.getByText(new RegExp(t('dashboard.todaySchedule.availableSlots')))).toBeDefined()
 
     unmount()
     renderWithProviders(
-      <TodayQuotaSection todayScheduleItems={[makeTodayScheduleItem()]} availableSlotNames={[]} />,
+      <TodayScheduleItemsSection
+        todayScheduleItems={[makeTodayScheduleItem()]}
+        availableSlotNames={[]}
+      />,
     )
 
-    expect(screen.queryByText(new RegExp(t('dashboard.todayQuota.availableSlots')))).toBeNull()
+    expect(screen.queryByText(new RegExp(t('dashboard.todaySchedule.availableSlots')))).toBeNull()
   })
 
   it('heads each group with the goal name only when several goals are listed', () => {
     const { unmount } = renderWithProviders(
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={[makeTodayScheduleItem()]}
         availableSlotNames={SLOT_NAMES}
       />,
@@ -76,7 +79,7 @@ describe('TodayQuotaSection', () => {
 
     unmount()
     renderWithProviders(
-      <TodayQuotaSection
+      <TodayScheduleItemsSection
         todayScheduleItems={[
           makeTodayScheduleItem(),
           makeTodayScheduleItem({
