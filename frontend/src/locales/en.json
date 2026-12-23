@@ -96,19 +96,12 @@
       "loading": "Preparing today's message…",
       "fallback": "Let's keep going today at a comfortable pace. Once you set up the AI connection, a message tailored to your goal will appear here."
     },
-    "warningBanner": {
-      "warning": "Your quota exceeds the plan baseline. Consider reviewing your goal.",
-      "forcedReplan": "The gap with your plan has grown large. Your goal needs to be reviewed."
-    },
     "scheduleRevisionBanner": {
       "message": "There is a schedule revision proposal (check the Schedule tab)"
     },
     "todayQuota": {
-      "title": "Today's quota",
-      "empty": "No materials are scheduled for today",
-      "bufferDayNotice": "Today is a buffer day. Your quota is treated as 0, but you can still record progress",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "targetMinutesUnavailable": "Target time: unavailable",
+      "title": "Today's schedule items",
+      "empty": "No schedule items are planned for today",
       "availableSlots": "Time slots available today"
     },
     "goalCard": {
@@ -118,11 +111,6 @@
         "other": "{{days}} days until the exam"
       },
       "remainingDaysUnavailable": "Exam date not set",
-      "forecastDeviation": {
-        "one": "Deviation from forecast completion date: {{days}} day",
-        "other": "Deviation from forecast completion date: {{days}} days"
-      },
-      "forecastDeviationUnavailable": "Deviation from forecast completion date: unavailable",
       "notAvailable": "Unavailable",
       "remainingDaysReading": {
         "one": "{{days}} day until your reading goal",
@@ -157,9 +145,6 @@
       },
       "bufferUsageRate": "Buffer day usage rate",
       "bufferUsageRateUnavailable": "Unavailable (no buffer days elapsed yet)",
-      "effectiveSpeed": "Effective speed",
-      "effectiveSpeedUnavailable": "Unavailable",
-      "perHour": "/hour",
       "analyticsLink": "View analytics"
     },
     "weeklyDigest": {
@@ -241,7 +226,6 @@
       "title": "Create a certification exam goal",
       "stepIndicator": "Step {{current}} of {{total}}",
       "startButton": "Start",
-      "templateAmountDisclaimer": "Material amounts are approximate. Adjust them to match your own materials",
       "step1": {
         "description": "Choose an exam. Selecting a template will automatically fill in example subjects and materials.",
         "dataDisclaimer": "Template content is illustrative and can be edited later. Figures are provisional values pending the FY2026 exam system revision; please check the official IPA exam guidelines for the official scoring.",
@@ -258,7 +242,6 @@
         "addMaterial": "Add material"
       },
       "step5": {
-        "cyclesUnit": "cycle(s)",
         "advancedSettingsNotice": "The load coefficient, required continuous time, environment tags, and quality metric method are created with their defaults. You can change them later from the goal details screen."
       }
     },
@@ -489,9 +472,6 @@
       "empty": "No materials registered yet",
       "addTitle": "Add material",
       "nameLabel": "Material name",
-      "unitLabel": "Amount unit",
-      "totalAmountLabel": "Total amount (per cycle)",
-      "plannedCyclesLabel": "Planned cycles",
       "subjectsLabel": "Subjects covered",
       "startDateLabel": "Start date",
       "dueDateLabel": "Due date",
@@ -513,11 +493,6 @@
         "SELF_SCORED": "Self-scored accuracy rate",
         "SUBJECTIVE": "Subjective confidence"
       },
-      "totalWork": "Total work",
-      "currentCycle": "Current cycle",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "cycleProgress": "Cycle progress",
-      "overallProgress": "Overall progress",
       "deactivate": "Deactivate this material"
     },
     "resourceAllocation": {
@@ -1210,10 +1185,6 @@
     "studyLog": {
       "title": "Enter results",
       "empty": "No materials are scheduled for today",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "quotaLabel": "Today's target: {{quota}} {{unit}}",
-      "amountLabel": "Amount completed ({{unit}})",
-      "cycleNumberLabel": "Cycle",
       "qualityShortLabel": {
         "PERCENT": "Accuracy",
         "SUBJECTIVE_SCALE": "Confidence"
@@ -1324,7 +1295,7 @@
     "workLog": {
       "title": "Work content record"
     },
-    "minutesOptionalNotice": "You can leave time spent blank. If left blank, that day is excluded from effective speed calculations",
+    "minutesOptionalNotice": "You can leave time spent blank",
     "registerButton": "Register"
   },
   "dailyReportView": {
@@ -1335,8 +1306,6 @@
       "unknownMaterial": "Material ID: {{id}}",
       "minutes": "Time spent",
       "minutesUnavailable": "Not entered",
-      "amount": "Amount completed",
-      "cycle": "Cycle",
       "qualityLabel": "Quality metric"
     },
     "diary": {
@@ -1389,10 +1358,6 @@
         "one": "You've finished {{count}} book so far.",
         "other": "You've finished {{count}} books so far."
       },
-      "examMaterialCycleCompleted": {
-        "one": "You've completed {{count}} full round of this material.",
-        "other": "You've completed {{count}} full rounds of this material."
-      },
       "examOverallProgress": "Your overall progress has reached {{count}}%.",
       "workRecordCount": {
         "one": "You've logged {{count}} entry so far.",
@@ -1418,11 +1383,6 @@
     },
     "tabs": {
       "quality": "Quality trend",
-      "progress": "Progress",
-      "forecast": "Forecast",
-      "speed": "Effective speed",
-      "gantt": "Gantt chart",
-      "replanHistory": "Replan history",
       "growthDescription": "Growth notes",
       "readingLog": "Reading log",
       "workLog": "Work log",

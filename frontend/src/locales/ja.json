@@ -1137,10 +1137,6 @@
     "studyLog": {
       "title": "実績入力",
       "empty": "本日対象の教材はありません",
-      "cycleLabel": "{{current}}周目 / 全{{planned}}周",
-      "quotaLabel": "本日の目標: {{quota}}{{unit}}",
-      "amountLabel": "完了分量（{{unit}}）",
-      "cycleNumberLabel": "周回",
       "qualityShortLabel": {
         "PERCENT": "正答率",
         "SUBJECTIVE_SCALE": "手応え"
@@ -1245,7 +1241,7 @@
     "workLog": {
       "title": "業務内容の記録"
     },
-    "minutesOptionalNotice": "投下時間は未入力にできます。未入力の場合、当該日は実効速度の算出対象から除外されます",
+    "minutesOptionalNotice": "投下時間は未入力にできます",
     "registerButton": "登録する"
   },
   "dailyReportView": {
@@ -1256,8 +1252,6 @@
       "unknownMaterial": "教材ID: {{id}}",
       "minutes": "投下時間",
       "minutesUnavailable": "未入力",
-      "amount": "完了分量",
-      "cycle": "周回",
       "qualityLabel": "品質指標"
     },
     "diary": {
@@ -1298,7 +1292,6 @@
       "totalRecordDays": "これまでに{{count}}日、記録を続けています",
       "readingTotalPages": "これまでに{{count}}ページ、読み進めました",
       "readingCompletedBooks": "これまでに{{count}}冊、読み終えました",
-      "examMaterialCycleCompleted": "教材を{{count}}周、完了しました",
       "examOverallProgress": "目標全体の進捗が{{count}}%に達しました",
       "workRecordCount": "これまでに{{count}}回、記録を続けています",
       "workEvaluationPeriodCompleted": "評価期間を通して記録を続けました",
@@ -1318,11 +1311,6 @@
     },
     "tabs": {
       "quality": "品質推移",
-      "progress": "進捗",
-      "forecast": "完了予測",
-      "speed": "実効速度",
-      "gantt": "ガントチャート",
-      "replanHistory": "リプラン履歴",
       "growthDescription": "成長記述",
       "readingLog": "読書記録",
       "workLog": "業務記録",
