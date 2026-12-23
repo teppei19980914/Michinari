@@ -96,19 +96,12 @@
       "loading": "Preparing today's message…",
       "fallback": "Let's keep going today at a comfortable pace. Once you set up the AI connection, a message tailored to your goal will appear here."
     },
-    "warningBanner": {
-      "warning": "Your quota exceeds the plan baseline. Consider reviewing your goal.",
-      "forcedReplan": "The gap with your plan has grown large. Your goal needs to be reviewed."
-    },
     "scheduleRevisionBanner": {
       "message": "There is a schedule revision proposal (check the Schedule tab)"
     },
-    "todayQuota": {
-      "title": "Today's quota",
-      "empty": "No materials are scheduled for today",
-      "bufferDayNotice": "Today is a buffer day. Your quota is treated as 0, but you can still record progress",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "targetMinutesUnavailable": "Target time: unavailable",
+    "todaySchedule": {
+      "title": "Today's schedule items",
+      "empty": "No schedule items are planned for today",
       "availableSlots": "Time slots available today"
     },
     "goalCard": {
@@ -118,11 +111,6 @@
         "other": "{{days}} days until the exam"
       },
       "remainingDaysUnavailable": "Exam date not set",
-      "forecastDeviation": {
-        "one": "Deviation from forecast completion date: {{days}} day",
-        "other": "Deviation from forecast completion date: {{days}} days"
-      },
-      "forecastDeviationUnavailable": "Deviation from forecast completion date: unavailable",
       "notAvailable": "Unavailable",
       "remainingDaysReading": {
         "one": "{{days}} day until your reading goal",
@@ -157,9 +145,6 @@
       },
       "bufferUsageRate": "Buffer day usage rate",
       "bufferUsageRateUnavailable": "Unavailable (no buffer days elapsed yet)",
-      "effectiveSpeed": "Effective speed",
-      "effectiveSpeedUnavailable": "Unavailable",
-      "perHour": "/hour",
       "analyticsLink": "View analytics"
     },
     "weeklyDigest": {
@@ -241,7 +226,6 @@
       "title": "Create a certification exam goal",
       "stepIndicator": "Step {{current}} of {{total}}",
       "startButton": "Start",
-      "templateAmountDisclaimer": "Material amounts are approximate. Adjust them to match your own materials",
       "step1": {
         "description": "Choose an exam. Selecting a template will automatically fill in example subjects and materials.",
         "dataDisclaimer": "Template content is illustrative and can be edited later. Figures are provisional values pending the FY2026 exam system revision; please check the official IPA exam guidelines for the official scoring.",
@@ -258,7 +242,6 @@
         "addMaterial": "Add material"
       },
       "step5": {
-        "cyclesUnit": "cycle(s)",
         "advancedSettingsNotice": "The load coefficient, required continuous time, environment tags, and quality metric method are created with their defaults. You can change them later from the goal details screen."
       }
     },
@@ -286,7 +269,7 @@
         "basicInfoReading": "A tab to view and edit this reading goal's basic information, such as the title, start date, status, and notes.",
         "basicInfoWork": "A tab to view and edit this work goal's basic information, such as the project name, start date, status, and notes.",
         "subjects": "A tab to set the exam date and passing score for each subject, for exams split into multiple subjects (such as certifications where each subject has its own exam date or passing score). Use it to add and edit subjects and manage each one's passing criteria.",
-        "materials": "A tab to register the materials you use to study (textbooks, workbooks, etc.) and manage their links to subjects, planned cycles, and amounts. Use it to add new materials or set the information used to calculate your daily quota.",
+        "materials": "A tab to register the materials you use to study (textbooks, workbooks, etc.) and manage their links to subjects, start date, deadline, and quality metric method. Use it to add new materials or set their study conditions. Day-to-day progress is managed from the Schedule tab.",
         "resourceAllocation": "A tab to set the time (in minutes) allocated to this goal within each time slot. When you're working on multiple goals at once, allocations are controlled so their total never exceeds the time slot's length, preventing goals from competing for the same slot.",
         "loadProfile": "A tab to set a load coefficient (baseline 1.0) for a specific period, when you want to increase or decrease your daily study volume for that period only. Use it to reduce load during busy periods or increase it during a final push.",
         "vocab": "A tab to register exam terms as flashcard decks and quiz yourself on them (flip cards, typed answers, or 4-choice) to check your understanding. You can edit and quiz yourself at any time, regardless of the goal's status (including archived, abandoned, or completed goals).",
@@ -489,9 +472,6 @@
       "empty": "No materials registered yet",
       "addTitle": "Add material",
       "nameLabel": "Material name",
-      "unitLabel": "Amount unit",
-      "totalAmountLabel": "Total amount (per cycle)",
-      "plannedCyclesLabel": "Planned cycles",
       "subjectsLabel": "Subjects covered",
       "startDateLabel": "Start date",
       "dueDateLabel": "Due date",
@@ -513,11 +493,6 @@
         "SELF_SCORED": "Self-scored accuracy rate",
         "SUBJECTIVE": "Subjective confidence"
       },
-      "totalWork": "Total work",
-      "currentCycle": "Current cycle",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "cycleProgress": "Cycle progress",
-      "overallProgress": "Overall progress",
       "deactivate": "Deactivate this material"
     },
     "resourceAllocation": {
@@ -791,11 +766,6 @@
         "troubleshootingStep2Description": "In the list, press the regenerate icon (🔄) on the row for the token Michinari uses. Regenerating the existing token (rather than issuing a brand-new one) keeps the same name while issuing a new value.",
         "troubleshootingStep3Title": "③ Paste the newly issued token into the Personal Access Token field above, and press \"Check connection\""
       }
-    },
-    "threshold": {
-      "title": "Thresholds",
-      "warningRatioLabel": "Warning ratio (%)",
-      "replanOverrunDaysLabel": "Forced replan overrun days"
     },
     "milestoneThreshold": {
       "title": "Milestone thresholds",
@@ -1215,10 +1185,6 @@
     "studyLog": {
       "title": "Enter results",
       "empty": "No materials are scheduled for today",
-      "cycleLabel": "Cycle {{current}} of {{planned}}",
-      "quotaLabel": "Today's target: {{quota}} {{unit}}",
-      "amountLabel": "Amount completed ({{unit}})",
-      "cycleNumberLabel": "Cycle",
       "qualityShortLabel": {
         "PERCENT": "Accuracy",
         "SUBJECTIVE_SCALE": "Confidence"
@@ -1329,7 +1295,7 @@
     "workLog": {
       "title": "Work content record"
     },
-    "minutesOptionalNotice": "You can leave time spent blank. If left blank, that day is excluded from effective speed calculations",
+    "minutesOptionalNotice": "You can leave time spent blank",
     "registerButton": "Register"
   },
   "dailyReportView": {
@@ -1340,8 +1306,6 @@
       "unknownMaterial": "Material ID: {{id}}",
       "minutes": "Time spent",
       "minutesUnavailable": "Not entered",
-      "amount": "Amount completed",
-      "cycle": "Cycle",
       "qualityLabel": "Quality metric"
     },
     "diary": {
@@ -1394,10 +1358,6 @@
         "one": "You've finished {{count}} book so far.",
         "other": "You've finished {{count}} books so far."
       },
-      "examMaterialCycleCompleted": {
-        "one": "You've completed {{count}} full round of this material.",
-        "other": "You've completed {{count}} full rounds of this material."
-      },
       "examOverallProgress": "Your overall progress has reached {{count}}%.",
       "workRecordCount": {
         "one": "You've logged {{count}} entry so far.",
@@ -1423,11 +1383,6 @@
     },
     "tabs": {
       "quality": "Quality trend",
-      "progress": "Progress",
-      "forecast": "Forecast",
-      "speed": "Effective speed",
-      "gantt": "Gantt chart",
-      "replanHistory": "Replan history",
       "growthDescription": "Growth notes",
       "readingLog": "Reading log",
       "workLog": "Work log",
@@ -1605,16 +1560,16 @@
       },
       "dashboard": {
         "title": "Dashboard (the screen shown at startup)",
-        "p1": "This is the first screen shown when you open the app. It shows \"Today's message\" (a short AI-generated message), today's status (not entered / progress only / reported), today's quota, warning banners, schedule revision proposal banners, goal cards, and summary stats (consecutive days reported, recent report rate, buffer day usage rate, effective speed).",
+        "p1": "This is the first screen shown when you open the app. It shows \"Today's message\" (a short AI-generated message), today's status (not entered / progress only / reported), today's schedule items, warning banners, schedule revision proposal banners, goal cards, and summary stats (consecutive days reported, recent report rate, buffer day usage rate).",
         "p2": "The \"Today's report\" button takes you to the daily report screen. Clicking a warning banner or goal card takes you to that goal's details/edit screen. Clicking a schedule revision proposal banner takes you straight to that goal's Schedule tab. You can also go to the analytics screen from the stats cards.",
-        "p3": "If you have 2 or more active goals, a goal tab appears at the top of the screen, letting you select one goal at a time (the same approach as the daily report screen). Today's message, warning banners, today's quota, goal cards, and summary stats show only the selected goal's data. Today's status isn't tied to a goal, so it's shared regardless of which goal tab is selected.",
+        "p3": "If you have 2 or more active goals, a goal tab appears at the top of the screen, letting you select one goal at a time (the same approach as the daily report screen). Today's message, warning banners, today's schedule items, goal cards, and summary stats show only the selected goal's data. Today's status isn't tied to a goal, so it's shared regardless of which goal tab is selected.",
         "p4": "If you have an active certification exam or reading goal, \"This week's recap (by theme)\" is also shown. The AI classifies your diary and recall records into multiple themes and automatically builds up each theme's body over time (not available for work). Clicking a theme name takes you to its detail screen, where you can rename the theme, merge it into another theme, or have the AI rebuild its body.",
         "p5": "Once your recap themes or vocabulary decks (certification exams use both; reading uses themes only) build up, \"Today's review\" starts arriving. You answer AI-generated 4-choice quizzes at spaced intervals, which helps you retain what you've learned through active recall. The \"Review\" button takes you to the question screen, where you see whether you were right or wrong along with the explanation and source right away. The section doesn't appear on days with no questions due."
       },
       "goals": {
         "title": "Goal list / goal detail editing",
         "p1": "The \"Goals\" screen lists every registered goal. Choosing a type (certification exam, reading, or work) from \"Create new goal\" lets you create reading and work goals instantly, while certification exam goals use a wizard: pick a preset exam template or enter the exam name directly, then set the exam date and materials in order (templates cannot be added or edited). Selecting a goal takes you to its details/edit screen. If you forget how to use the app, or on first launch, you can reopen the welcome screen from the link on the Help screen.",
-        "p2": "A certification exam goal's detail screen has 7 tabs: \"Basic info\" (exam name, start date, notes), \"Subjects\" (subject name, exam date, passing criteria), \"Materials\" (total amount, planned cycles, subjects covered, due date, required continuous time, required environment, quality metric method), \"Load profile\" (load coefficient per period), \"Vocabulary\" (register terms and quiz yourself with a non-AI question set; see the \"Vocabulary\" section for details), \"Schedule\" (manage work items as a table and Gantt chart; see the \"Schedule\" section for details), and \"Goal consultation\" (ask the AI free-form questions grounded in your accumulated records; see the \"Goal consultation chat\" section for details). There's also a \"Roadmap\" tab showing your progress as a figure; see the \"Roadmap\" section for details. The load profile and material advanced settings (required continuous time, required environment, quality metric method) are collapsed by default; expand them with \"Show advanced settings.\"",
+        "p2": "A certification exam goal's detail screen has 7 tabs: \"Basic info\" (exam name, start date, notes), \"Subjects\" (subject name, exam date, passing criteria), \"Materials\" (subjects covered, start date, due date, required continuous time, required environment, quality metric method), \"Load profile\" (load coefficient per period), \"Vocabulary\" (register terms and quiz yourself with a non-AI question set; see the \"Vocabulary\" section for details), \"Schedule\" (manage work items as a table and Gantt chart; see the \"Schedule\" section for details), and \"Goal consultation\" (ask the AI free-form questions grounded in your accumulated records; see the \"Goal consultation chat\" section for details). There's also a \"Roadmap\" tab showing your progress as a figure; see the \"Roadmap\" section for details. The load profile and material advanced settings (required continuous time, required environment, quality metric method) are collapsed by default; expand them with \"Show advanced settings.\"",
         "p3": "The goal's action area shows \"Start,\" \"Pause,\" \"Resume,\" \"Mark as complete,\" or \"Abandon,\" depending on its status. After completing or abandoning, the goal becomes read-only; a completed or abandoned goal can be reverted with \"Resume\" to continue it. A certification exam goal cannot be completed until results are in for every subject.",
         "p4": "Completed, abandoned, or paused goals can be hidden from the list with \"Archive\" (view them again with \"Show all\"). Archived goals, or any goal that isn't currently active, can be permanently erased with \"Delete.\" Deletion cannot be undone and removes all related records and data, so you must type the goal's name to confirm.",
         "p5": "A reading goal's detail screen has 5 tabs — \"Basic info,\" \"Book,\" \"Resource allocation,\" \"Schedule,\" and \"Goal consultation\" — and doesn't use a daily quota or effective speed. Since reading is also a flexible activity, it's included in the resource allocation that uses study time slots (you may compete for time slots with other reading goals; setting it is optional, and you can start without it). Registering the title, author, total pages, and target completion date on the \"Book\" tab lets you start, and when you finish reading, choose \"Mark as complete\" from the goal detail actions. The completion report is generated at the same time.",
@@ -1691,7 +1646,7 @@
       "analytics": {
         "title": "Analytics",
         "p1": "Select a goal from the goal tab at the top of the screen to view various analyses in tabs that depend on the goal's type (certification exam / reading / work). Closed goals can also be selected for retrospection. Archived goals are hidden by default; check \"Show archived\" to add them to the goal tab.",
-        "p2": "A certification exam goal has 7 tabs: \"Quality trend\" (quality metric trend by cycle and granularity, with a passing criteria line), \"Progress\" (comparison of actual vs. plan line), \"Forecast\" (forecast completion date and deviation from due date, per material), \"Effective speed\" (effective speed trend by cycle), \"Gantt chart\" (planned period per material), \"Replan history\" (history of quota changes), and \"Growth notes\" (history of AI daily report feedback).",
+        "p2": "A certification exam goal has 5 tabs: \"Quality trend\" (quality metric trend by material, by record date and granularity, with a passing criteria line), \"Growth notes\" (history of AI daily report feedback), \"Milestones\" (list of celebrated milestones), \"Quiz accuracy\" (review quiz accuracy trend), and \"Mood\" (mood trend). Day-to-day progress and delays are checked from the Schedule and Roadmap tabs.",
         "p3": "A reading goal has 2 tabs, \"Reading log\" (list of daily recall records) and \"Growth notes\"; a work goal also has 2 tabs, \"Work log\" (list of daily work records) and \"Growth notes\" (since they don't use quota, effective speed, or similar calculations). \"Growth notes\" shows the history of AI daily report feedback addressed to the selected goal. History generated before goals were separated by feature (pre-migration) is shown as \"Unassigned,\" and can be manually assigned to a goal from the dropdown."
       },
       "examAndExport": {
@@ -1745,9 +1700,9 @@
               "day_type": "Today's day type",
               "load_coefficient": "Today's load coefficient",
               "goal_summary": "Goal name, subject composition, exam date per subject, days remaining",
-              "material_status": "Per material: total amount, planned cycles, current cycle, remaining amount, due date, daily quota, required speed, effective speed, forecast completion date, deviation days",
+              "material_status": "Per goal: list of schedule item status (planned start date, planned end date, status, actual start date, actual end date, whether delayed)",
               "buffer_usage_rate": "Buffer day usage rate",
-              "today_logs": "Today's results by material (time spent, amount completed, cycle, quality metric)",
+              "today_logs": "Today's results by material (time spent, quality metric)",
               "diary_body": "Previous diary entry (legacy input; empty for new entries)",
               "diary_learned": "What you learned / understood today",
               "glossary": "Vocabulary reference terms (priority order: checked, then longest wrong streak, then lowest accuracy, then unanswered, then everything else, with accuracy)",
@@ -1783,10 +1738,10 @@
             "title": "Retrospective report",
             "variables": {
               "goal_summary": "Exam name, study period, subject composition",
-              "material_summary": "Per material: total amount, planned cycles, actual cycles, time spent",
+              "material_summary": "Time spent per material",
               "overall_metrics": "Total time spent, days studied, report rate, buffer day usage rate, replan count",
-              "quality_trend": "Quality metric trend (by cycle, aggregated monthly)",
-              "replan_history": "Replan history (date, reason, quota before/after, remaining amount and days at that time)",
+              "quality_trend": "Quality metric trend (by record date, aggregated monthly)",
+              "replan_history": "Replan history (approved schedule revisions: date, work item, period before/after)",
               "weekly_summaries": "All weekly summaries",
               "exam_results": "Pass/fail and score per subject",
               "anonymize": "Anonymization instruction (inserted only when generating an anonymized version)"
@@ -1881,9 +1836,9 @@
             "variables": {
               "goal_summary": "Goal name, subject composition, exam date per subject, days remaining",
               "exam_results": "Pass/fail and score per subject",
-              "material_summary": "Per material: total amount, planned cycles, actual cycles, time spent",
-              "quality_trend": "Quality metric trend (by cycle, aggregated monthly)",
-              "replan_history": "Replan history (date, reason, quota before/after, remaining amount and days at that time)",
+              "material_summary": "Time spent per material",
+              "quality_trend": "Quality metric trend (by record date, aggregated monthly)",
+              "replan_history": "Replan history (approved schedule revisions: date, work item, period before/after)",
               "glossary": "Vocabulary reference terms (priority order: checked, then longest wrong streak, then lowest accuracy, then unanswered, then everything else, with accuracy)",
               "weekly_summaries": "Generated weekly summaries (for long periods, used in place of raw logs for earlier periods)",
               "recent_logs": "Records (raw logs) for periods without a weekly summary yet",
@@ -1948,7 +1903,6 @@
     "EXAM_SUBJECT_REQUIRED": "You need to register an exam subject to start this goal. Please register at least one on the \"Subjects\" tab",
     "MATERIAL_REQUIRED": "You need to register a material to start this goal. Please register at least one on the \"Materials\" tab",
     "RESOURCE_EXCEEDED": "You've scheduled more than the secured time in the selected time range. Please reduce the allocated time or move it to a different time range",
-    "CYCLE_CONFLICT": "The planned cycle count can't be set below the number of cycles already completed. Please review the cycle count",
     "BOOK_ALREADY_EXISTS": "A book is already registered for this goal. Only 1 book can be registered",
     "CURRENT_PAGE_EXCEEDS_TOTAL_PAGES": "The current page exceeds the book's total pages. Please enter a value at or below the total pages",
     "WORK_ASSIGNMENT_ALREADY_EXISTS": "Project information is already registered for this goal. Only 1 project can be registered",

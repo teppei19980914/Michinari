@@ -36,9 +36,6 @@ def _add_material(client, goal_id, subject_ids, name="教材A"):
         f"/api/v1/goals/{goal_id}/materials",
         json={
             "name": name,
-            "unit_label": "ページ",
-            "total_amount": 100,
-            "planned_cycles": 1,
             "subject_ids": subject_ids,
             "start_date": "2026-01-01",
             "due_date_is_manual": False,
@@ -280,8 +277,7 @@ def test_generate_retrospective_on_exam_goal_includes_weekly_summary_and_recent_
         StudyLog(
             daily_record_id=covered_record.id,
             material_id=material["id"],
-            amount_completed=777.0,
-            cycle_number=1,
+            minutes_spent=777,
         )
     )
     # 週次要約が無い直近日の実績（{{recent_logs}}として注入されることを確認する）
@@ -293,8 +289,7 @@ def test_generate_retrospective_on_exam_goal_includes_weekly_summary_and_recent_
         StudyLog(
             daily_record_id=recent_record.id,
             material_id=material["id"],
-            amount_completed=444.0,
-            cycle_number=1,
+            minutes_spent=444,
         )
     )
     seeded_session.commit()
@@ -310,8 +305,8 @@ def test_generate_retrospective_on_exam_goal_includes_weekly_summary_and_recent_
     assert response.status_code == 200, response.text
     message = calls[0]["message"]
     assert "OLDER_WEEK_SUMMARY" in message
-    assert "777.0" not in message
-    assert "444.0" in message
+    assert "777分" not in message
+    assert "444分" in message
 
 
 def test_generate_retrospective_on_exam_goal_degrades_weekly_summary_before_recent_logs(
@@ -357,8 +352,7 @@ def test_generate_retrospective_on_exam_goal_degrades_weekly_summary_before_rece
         StudyLog(
             daily_record_id=recent_record.id,
             material_id=material["id"],
-            amount_completed=1.0,
-            cycle_number=1,
+            minutes_spent=1,
         )
     )
     seeded_session.commit()

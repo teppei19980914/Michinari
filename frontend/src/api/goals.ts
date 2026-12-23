@@ -6,7 +6,6 @@ export type GoalDetailRead = components['schemas']['GoalDetailRead']
 export type GoalCreate = components['schemas']['GoalCreate']
 export type GoalUpdate = components['schemas']['GoalUpdate']
 export type GoalResumeRead = components['schemas']['GoalResumeRead']
-export type PlanBaselineRead = components['schemas']['PlanBaselineRead']
 export type SlotAllocationRead = components['schemas']['SlotAllocationRead']
 export type SlotAllocationUpdate = components['schemas']['SlotAllocationUpdate']
 export type SubjectRead = components['schemas']['SubjectRead']
@@ -15,7 +14,6 @@ export type SubjectUpdate = components['schemas']['SubjectUpdate']
 export type MaterialRead = components['schemas']['MaterialRead']
 export type MaterialCreate = components['schemas']['MaterialCreate']
 export type MaterialUpdate = components['schemas']['MaterialUpdate']
-export type MaterialCycleProgressRead = components['schemas']['MaterialCycleProgressRead']
 export type LoadProfileRead = components['schemas']['LoadProfileRead']
 export type LoadProfileCreate = components['schemas']['LoadProfileCreate']
 export type LoadProfileUpdate = components['schemas']['LoadProfileUpdate']
@@ -39,6 +37,16 @@ export type ActiveReadingBook = { goal: GoalRead; book: BookRead }
 export type CompletedReadingBook = { goal: GoalRead; book: BookRead }
 /** 進行中の仕事目標とその案件（listActiveWorkAssignmentsの戻り）。 */
 export type ActiveWorkAssignment = { goal: GoalRead; workAssignment: WorkAssignmentRead }
+/** 進行中の資格試験目標に属する有効な教材（listActiveExamMaterialsの戻り）。実績入力欄
+ * （日次報告・進捗のみ登録）の対象教材一覧に使う。分量・ノルマは持たない
+ * （開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-02・D-03）。 */
+export type ActiveExamMaterial = {
+  goal_id: number
+  goal_name: string
+  material_id: number
+  material_name: string
+  quality_metric_type: MaterialRead['quality_metric_type']
+}
 
 export function listGoals(): Promise<GoalRead[]> {
   return apiClient.get<GoalRead[]>('/goals')
@@ -96,10 +104,6 @@ export function abandonGoal(goalId: number): Promise<GoalRead> {
   return apiClient.post<GoalRead>(`/goals/${goalId}/abandon`)
 }
 
-export function getBaselines(goalId: number): Promise<PlanBaselineRead[]> {
-  return apiClient.get<PlanBaselineRead[]>(`/goals/${goalId}/baselines`)
-}
-
 export function createSubject(goalId: number, payload: SubjectCreate): Promise<SubjectRead> {
   return apiClient.post<SubjectRead>(`/goals/${goalId}/subjects`, payload)
 }
@@ -135,12 +139,6 @@ export function deleteMaterial(materialId: number): Promise<void> {
 
 export function deactivateMaterial(materialId: number): Promise<MaterialRead> {
   return apiClient.post<MaterialRead>(`/materials/${materialId}/deactivate`)
-}
-
-export function getMaterialCycleProgress(
-  materialId: number,
-): Promise<MaterialCycleProgressRead[]> {
-  return apiClient.get<MaterialCycleProgressRead[]>(`/materials/${materialId}/cycles`)
 }
 
 export function listLoadProfiles(goalId: number): Promise<LoadProfileRead[]> {
@@ -206,6 +204,27 @@ export async function listCompletedReadingBooks(): Promise<CompletedReadingBook[
   return details
     .filter((detail): detail is GoalDetailRead & { book: BookRead } => detail.book !== null)
     .map((detail) => ({ goal: detail, book: detail.book }))
+}
+
+/**
+ * 進行中の資格試験目標に属する有効な教材を一覧する（実績入力欄の対象。listActiveReadingBooks
+ * と同じ理由でN+1構成を許容する）。
+ */
+export async function listActiveExamMaterials(): Promise<ActiveExamMaterial[]> {
+  const goals = await listGoals()
+  const activeExamGoals = goals.filter((g) => g.category === 'EXAM' && g.status === 'ACTIVE')
+  const details = await Promise.all(activeExamGoals.map((g) => getGoal(g.id)))
+  return details.flatMap((detail) =>
+    detail.materials
+      .filter((material) => material.is_active)
+      .map((material) => ({
+        goal_id: detail.id,
+        goal_name: detail.name,
+        material_id: material.id,
+        material_name: material.name,
+        quality_metric_type: material.quality_metric_type,
+      })),
+  )
 }
 
 export function createWorkAssignment(

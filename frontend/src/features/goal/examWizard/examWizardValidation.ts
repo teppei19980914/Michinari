@@ -18,13 +18,7 @@ export function canProceedFromSubjects(subjects: ExamSubjectDraft[]): boolean {
 }
 
 export function isMaterialDraftValid(draft: ExamMaterialDraft): boolean {
-  return (
-    draft.name.trim() !== '' &&
-    draft.unitLabel.trim() !== '' &&
-    draft.totalAmount.trim() !== '' &&
-    Number(draft.totalAmount) >= 0 &&
-    draft.subjectNames.length > 0
-  )
+  return draft.name.trim() !== '' && draft.subjectNames.length > 0
 }
 
 export function canProceedFromMaterials(materials: ExamMaterialDraft[]): boolean {

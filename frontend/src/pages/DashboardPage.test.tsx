@@ -1,6 +1,6 @@
 /** ダッシュボードの読み込み・エラー表示と、選択中の目標での絞り込みを固定する（Phase 35）。
  *
- * 絞り込みが壊れると、複数目標が同時進行しているときに他の目標の進捗・ノルマが混ざって
+ * 絞り込みが壊れると、複数目標が同時進行しているときに他の目標の進捗・作業項目が混ざって
  * 表示される。Phase25・26 で実際に起きた「別目標の情報が混在する」不具合と同じ経路であり、
  * 数字が出ている以上は画面を見ても気づきにくいため、テストで固定する。
  *
@@ -20,7 +20,7 @@ import {
   makeGoalCard,
   makeGoalQuizCount,
   makeGoalStats,
-  makeTodayQuotaEntry,
+  makeTodayScheduleItem,
   makeWeeklyDigest,
 } from '../test/fixtures'
 import { DashboardPage } from './DashboardPage'
@@ -54,7 +54,7 @@ const syncAutostart = vi.hoisted(() => vi.fn())
 vi.mock('../api/desktop', () => ({ syncAutostart }))
 
 const OTHER_GOAL_ID = GOAL_ID + 1
-const OTHER_MATERIAL_NAME = '別目標の教材'
+const OTHER_SCHEDULE_ITEM_TITLE = '別目標の作業項目'
 const WELCOME_MARKER = 'welcome-marker'
 
 /** `/welcome`へのリダイレクトを検証するためのルータ込みの描画
@@ -86,12 +86,12 @@ function twoActiveGoals() {
         makeGoalStats(),
         makeGoalStats({ goal_id: OTHER_GOAL_ID, goal_name: '目標B' }),
       ],
-      today_quota: [
-        makeTodayQuotaEntry(),
-        makeTodayQuotaEntry({
+      today_schedule_items: [
+        makeTodayScheduleItem(),
+        makeTodayScheduleItem({
           goal_id: OTHER_GOAL_ID,
           goal_name: '目標B',
-          material_name: OTHER_MATERIAL_NAME,
+          title: OTHER_SCHEDULE_ITEM_TITLE,
         }),
       ],
       weekly_digests: [
@@ -179,16 +179,16 @@ describe('DashboardPage の目標の絞り込み', () => {
     )
     renderWithProviders(<DashboardPage />)
 
-    // 初期表示は先頭の目標。別目標のノルマ・先週のまとめは混ざらない。
-    expect(await screen.findByText('教材A')).toBeDefined()
-    expect(screen.queryByText(OTHER_MATERIAL_NAME)).toBeNull()
+    // 初期表示は先頭の目標。別目標の作業項目・先週のまとめは混ざらない。
+    expect(await screen.findByText('作業項目A')).toBeDefined()
+    expect(screen.queryByText(OTHER_SCHEDULE_ITEM_TITLE)).toBeNull()
     expect(await screen.findByText('テーマA')).toBeDefined()
     expect(screen.queryByText('テーマB')).toBeNull()
 
     await user.click(screen.getByRole('button', { name: /目標B/ }))
 
-    await waitFor(() => expect(screen.getByText(OTHER_MATERIAL_NAME)).toBeDefined())
-    expect(screen.queryByText('教材A')).toBeNull()
+    await waitFor(() => expect(screen.getByText(OTHER_SCHEDULE_ITEM_TITLE)).toBeDefined())
+    expect(screen.queryByText('作業項目A')).toBeNull()
     expect(screen.getByText('テーマB')).toBeDefined()
     expect(screen.queryByText('テーマA')).toBeNull()
   })
@@ -278,7 +278,12 @@ describe('DashboardPage の初回記録バナー', () => {
 
   it('hides the banner while there are no active goals yet', async () => {
     getDashboard.mockResolvedValue(
-      makeDashboard({ has_ever_reported_record: false, goal_cards: [], goal_stats: [], today_quota: [] }),
+      makeDashboard({
+        has_ever_reported_record: false,
+        goal_cards: [],
+        goal_stats: [],
+        today_schedule_items: [],
+      }),
     )
     renderWithProviders(<DashboardPage />)
 

@@ -75,7 +75,7 @@ function buildDraft(): DailyReportDraft {
 function buildTargets(): VisibleReportTargets {
   return {
     presence: { hasExamCategory: true, hasReadingCategory: false, hasWorkCategory: false },
-    quotaItems: [],
+    examMaterials: [],
     diaryGoals: [
       {
         id: EXAM_GOAL_ID,
@@ -119,7 +119,7 @@ function renderSection(overrides: Partial<ExamReportSectionProps> = {}) {
     <ExamReportSection
       targetDate="2026-09-13"
       record={buildRecord()}
-      quotaItems={[]}
+      examMaterials={[]}
       targets={buildTargets()}
       draft={buildDraft()}
       actions={buildActions()}

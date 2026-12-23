@@ -111,7 +111,6 @@ def send_daily_feedback(
     diary_entries = [entry for entry in diary_entries if entry.goal_id == goal.id]
 
     active_goals = [goal]
-    active_materials = ai_context_exam.list_active_materials(active_goals)
     treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
     day_type = calendar_service.resolve_day_type(session, target_date, treat_holiday_as_buffer)
 
@@ -177,7 +176,7 @@ def send_daily_feedback(
         goal_summary=ai_context_exam.build_goal_summary(active_goals, target_date),
         exam_results=ai_context_exam.build_exam_results_text(session, goal),
         material_entries=ai_context_exam.build_material_status_entries(
-            session, active_materials, target_date, treat_holiday_as_buffer
+            session, active_goals, target_date
         ),
         buffer_usage_rate=ai_context_exam.build_buffer_usage_rate_text(
             session, active_goals, target_date, treat_holiday_as_buffer

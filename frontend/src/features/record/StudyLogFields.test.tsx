@@ -11,13 +11,15 @@
  * 「画面に何が出るか」「どの教材の変更として通知されるか」に絞る。
  *
  * 投下時間は2026-12（開発Todo_資格目標スロット撤廃_v1.0）より教材ごとの単一入力欄
- * （minutes）となり、時間枠別の内訳はREADING専用として残る（SlotMinutesFields.test.tsx等）。 */
+ * （minutes）となり、時間枠別の内訳はREADING専用として残る（SlotMinutesFields.test.tsx等）。
+ * 分量・周回の入力欄は教材分量廃止（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+ * D-04）により撤廃した。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../test/renderWithProviders'
 import { t } from '../../locales/t'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import type { StudyLogFormValue } from './studyLogForm'
 import { StudyLogFields } from './StudyLogFields'
 
@@ -26,14 +28,10 @@ const GOAL_B = { id: 2, name: '目標B' }
 const MATERIAL_A_ID = 11
 const MATERIAL_B_ID = 12
 
-function makeQuotaItem(overrides: Partial<QuotaItemRead> = {}): QuotaItemRead {
+function makeExamMaterial(overrides: Partial<ActiveExamMaterial> = {}): ActiveExamMaterial {
   return {
     material_id: MATERIAL_A_ID,
     material_name: '教材A',
-    unit_label: '問',
-    current_cycle: 1,
-    planned_cycles: 3,
-    daily_quota: 12.34,
     quality_metric_type: 'NONE',
     goal_id: GOAL_A.id,
     goal_name: GOAL_A.name,
@@ -42,19 +40,19 @@ function makeQuotaItem(overrides: Partial<QuotaItemRead> = {}): QuotaItemRead {
 }
 
 function makeValue(overrides: Partial<StudyLogFormValue> = {}): StudyLogFormValue {
-  return { minutes: '', amountCompleted: '', cycleNumber: '', qualityValue: '', ...overrides }
+  return { minutes: '', qualityValue: '', ...overrides }
 }
 
 const onChangeField = vi.fn()
 
 function renderFields({
-  quotaItems = [makeQuotaItem()],
+  examMaterials = [makeExamMaterial()],
   values = { [MATERIAL_A_ID]: makeValue() } as Record<number, StudyLogFormValue>,
   showMinutesOptionalNotice = false,
 } = {}) {
   return renderWithProviders(
     <StudyLogFields
-      quotaItems={quotaItems}
+      examMaterials={examMaterials}
       values={values}
       onChangeField={onChangeField}
       showMinutesOptionalNotice={showMinutesOptionalNotice}
@@ -63,10 +61,6 @@ function renderFields({
 }
 
 const minutesInput = () => screen.getByLabelText(t('dailyReport.studyLog.minutesLabel'))
-/** 完了分量の入力欄。単位がラベルに埋め込まれるため、教材の単位から組み立てて引く。 */
-const amountInput = (unitLabel = '問') =>
-  screen.getByLabelText(t('dailyReport.studyLog.amountLabel', { unit: unitLabel }))
-const cycleInput = () => screen.getByLabelText(t('dailyReport.studyLog.cycleNumberLabel'))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -78,20 +72,13 @@ afterEach(() => {
 
 describe('StudyLogFields', () => {
   it('tells the user there is nothing to record when no material is due', () => {
-    renderFields({ quotaItems: [] })
+    renderFields({ examMaterials: [] })
     expect(screen.getByText(t('dailyReport.studyLog.empty'))).toBeTruthy()
   })
 
-  it('shows the material name, the cycle and the rounded daily quota', () => {
+  it('shows the material name', () => {
     renderFields()
     expect(screen.getByText('教材A')).toBeTruthy()
-    expect(
-      screen.getByText(t('dailyReport.studyLog.cycleLabel', { current: 1, planned: 3 })),
-    ).toBeTruthy()
-    // ノルマは小数第1位までに丸めて出す（12.34 → 12.3）。
-    expect(
-      screen.getByText(t('dailyReport.studyLog.quotaLabel', { quota: 12.3, unit: '問' })),
-    ).toBeTruthy()
   })
 
   it('skips a material that has no form value yet', () => {
@@ -107,20 +94,6 @@ describe('StudyLogFields', () => {
     expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'minutes', '4')
   })
 
-  it('reports the typed amount for the material it belongs to', async () => {
-    const user = userEvent.setup()
-    renderFields()
-    await user.type(amountInput(), '7')
-    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'amountCompleted', '7')
-  })
-
-  it('reports the typed cycle number for the material it belongs to', async () => {
-    const user = userEvent.setup()
-    renderFields()
-    await user.type(cycleInput(), '2')
-    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_A_ID, 'cycleNumber', '2')
-  })
-
   it('hides the quality input when the material has no quality metric', () => {
     renderFields()
     expect(
@@ -133,7 +106,7 @@ describe('StudyLogFields', () => {
 
   it('offers a percentage input for an objective quality metric', async () => {
     const user = userEvent.setup()
-    renderFields({ quotaItems: [makeQuotaItem({ quality_metric_type: 'OBJECTIVE' })] })
+    renderFields({ examMaterials: [makeExamMaterial({ quality_metric_type: 'OBJECTIVE' })] })
     const input = screen.getByLabelText(t('dailyReport.studyLog.qualityShortLabel.PERCENT'))
     expect(input.getAttribute('type')).toBe('number')
     expect(input.getAttribute('max')).toBe('100')
@@ -143,7 +116,7 @@ describe('StudyLogFields', () => {
 
   it('offers the five-step scale for a subjective quality metric', async () => {
     const user = userEvent.setup()
-    renderFields({ quotaItems: [makeQuotaItem({ quality_metric_type: 'SUBJECTIVE' })] })
+    renderFields({ examMaterials: [makeExamMaterial({ quality_metric_type: 'SUBJECTIVE' })] })
     const select = screen.getByLabelText(
       t('dailyReport.studyLog.qualityShortLabel.SUBJECTIVE_SCALE'),
     )
@@ -161,9 +134,9 @@ describe('StudyLogFields', () => {
 
   it('heads each group with its goal name once two goals are mixed', () => {
     renderFields({
-      quotaItems: [
-        makeQuotaItem(),
-        makeQuotaItem({
+      examMaterials: [
+        makeExamMaterial(),
+        makeExamMaterial({
           material_id: MATERIAL_B_ID,
           material_name: '教材B',
           goal_id: GOAL_B.id,
@@ -179,20 +152,20 @@ describe('StudyLogFields', () => {
   it('reports the change against the material the input belongs to when goals are mixed', async () => {
     const user = userEvent.setup()
     renderFields({
-      quotaItems: [
-        makeQuotaItem(),
-        makeQuotaItem({
+      examMaterials: [
+        makeExamMaterial(),
+        makeExamMaterial({
           material_id: MATERIAL_B_ID,
           material_name: '教材B',
-          unit_label: '頁',
           goal_id: GOAL_B.id,
           goal_name: GOAL_B.name,
         }),
       ],
       values: { [MATERIAL_A_ID]: makeValue(), [MATERIAL_B_ID]: makeValue() },
     })
-    await user.type(amountInput('頁'), '3')
-    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_B_ID, 'amountCompleted', '3')
+    const minutesInputs = screen.getAllByLabelText(t('dailyReport.studyLog.minutesLabel'))
+    await user.type(minutesInputs[1], '3')
+    expect(onChangeField).toHaveBeenCalledWith(MATERIAL_B_ID, 'minutes', '3')
   })
 
   it('notes that the minutes are optional only when the caller asks for it', () => {

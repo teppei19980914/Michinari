@@ -42,7 +42,7 @@ export function DailyReportViewPage() {
 
   const {
     record: recordQuery,
-    quota: quotaQuery,
+    examMaterials: examMaterialsQuery,
     readingBooks: readingBooksQuery,
     workAssignments: workAssignmentsQuery,
     goals: goalsQuery,
@@ -54,7 +54,7 @@ export function DailyReportViewPage() {
   // 全フックの呼び出しが済んだ後で評価する必要があるため、ここで呼ぶ。
   const guard = resolveDailyReportViewGuard({
     record: recordQuery,
-    quota: quotaQuery,
+    examMaterials: examMaterialsQuery,
     readingBooks: readingBooksQuery,
     workAssignments: workAssignmentsQuery,
     goals: goalsQuery,
@@ -68,7 +68,7 @@ export function DailyReportViewPage() {
 
   const record = guard.record
   const diaryEntries = filterWrittenDiaryEntries(record.diary_entries)
-  const materialLabels = buildMaterialLabels(quotaQuery.data ?? [])
+  const materialLabels = buildMaterialLabels(examMaterialsQuery.data ?? [])
   const bookLabels = buildBookLabels(readingBooksQuery.data ?? [])
   const workAssignmentLabels = buildWorkAssignmentLabels(workAssignmentsQuery.data ?? [])
   const sections = resolveDailyReportViewSections({

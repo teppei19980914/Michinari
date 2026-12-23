@@ -87,7 +87,3 @@ def is_operation_allowed(operation: GoalOperation, status: GoalStatus) -> bool:
 NON_REPORTING_STATUSES: frozenset[GoalStatus] = frozenset(
     {GoalStatus.PAUSED, GoalStatus.CLOSED_WITHOUT_RESULT}
 )
-
-
-#: 再開時の警告コード（資格試験）。画面の文言は ja.json の resumeWarnings.<コード> が持つ。
-RESUME_WARNING_QUOTA_INCREASED = "QUOTA_INCREASED"

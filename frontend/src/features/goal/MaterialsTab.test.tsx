@@ -64,9 +64,6 @@ function setDate(input: HTMLInputElement, value: string) {
 async function openAddFormWithValidInput(user: ReturnType<typeof userEvent.setup>) {
   await user.click(addButton())
   await user.type(screen.getByLabelText(t('goals.materials.nameLabel')), '新しい教材')
-  await user.type(screen.getByLabelText(t('goals.materials.unitLabel')), '問')
-  await user.clear(screen.getByLabelText(t('goals.materials.totalAmountLabel')))
-  await user.type(screen.getByLabelText(t('goals.materials.totalAmountLabel')), '50')
   await user.click(subjectCheckbox())
   setDate(screen.getByLabelText<HTMLInputElement>(t('goals.materials.startDateLabel')), START_DATE)
 }
@@ -166,9 +163,6 @@ describe('MaterialsTab の送信内容', () => {
     await waitFor(() => expect(createMaterial).toHaveBeenCalledOnce())
     expect(createMaterial).toHaveBeenCalledWith(GOAL_ID, {
       name: '新しい教材',
-      unit_label: '問',
-      total_amount: 50,
-      planned_cycles: 1,
       subject_ids: [SUBJECT_ID],
       start_date: START_DATE,
       due_date_is_manual: false,
@@ -251,13 +245,11 @@ describe('MaterialsTab の送信内容', () => {
     })
   })
 
-  it('sends the planned cycles, environment and quality metric as entered', async () => {
+  it('sends the environment and quality metric as entered', async () => {
     const user = userEvent.setup()
     renderWithProviders(<MaterialsTab goal={makeGoalDetail()} readOnly={false} />)
 
     await openAddFormWithValidInput(user)
-    await user.clear(screen.getByLabelText(t('goals.materials.plannedCyclesLabel')))
-    await user.type(screen.getByLabelText(t('goals.materials.plannedCyclesLabel')), '3')
     await openAdvancedSection(user)
     await user.selectOptions(selects()[0], 'PC')
     await user.selectOptions(selects()[1], 'SELF_SCORED')
@@ -265,7 +257,6 @@ describe('MaterialsTab の送信内容', () => {
 
     await waitFor(() => expect(createMaterial).toHaveBeenCalledOnce())
     expect(createMaterial.mock.calls[0][1]).toMatchObject({
-      planned_cycles: 3,
       required_environment: 'PC',
       quality_metric_type: 'SELF_SCORED',
     })

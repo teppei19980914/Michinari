@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { BookRead, GoalRead, WorkAssignmentRead } from '../../api/goals'
-import type { GoalScheduleItemsForReportRead, QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../../api/goals'
+import type { GoalScheduleItemsForReportRead } from '../../api/records'
 import {
   resolveVisibleReportTargets,
   type VisibleReportTargetsInput,
@@ -39,8 +39,20 @@ const OTHER_EXAM_GOAL = buildGoal(2, 'EXAM')
 const READING_GOAL = buildGoal(3, 'READING')
 const WORK_GOAL = buildGoal(4, 'WORK')
 
-const EXAM_QUOTA = { material_id: 10, goal_id: EXAM_GOAL.id } as QuotaItemRead
-const OTHER_EXAM_QUOTA = { material_id: 11, goal_id: OTHER_EXAM_GOAL.id } as QuotaItemRead
+const EXAM_MATERIAL = {
+  material_id: 10,
+  goal_id: EXAM_GOAL.id,
+  goal_name: EXAM_GOAL.name,
+  material_name: 'material-10',
+  quality_metric_type: 'NONE',
+} as ActiveExamMaterial
+const OTHER_EXAM_MATERIAL = {
+  material_id: 11,
+  goal_id: OTHER_EXAM_GOAL.id,
+  goal_name: OTHER_EXAM_GOAL.name,
+  material_name: 'material-11',
+  quality_metric_type: 'NONE',
+} as ActiveExamMaterial
 const BOOK = { id: 20, title: 'book' } as BookRead
 const WORK_ASSIGNMENT = { id: 30, client_name: 'client' } as WorkAssignmentRead
 
@@ -49,7 +61,7 @@ function buildInput(overrides: Partial<VisibleReportTargetsInput> = {}): Visible
     showGoalSelector: false,
     selectedGoal: undefined,
     goals: [EXAM_GOAL],
-    quotaItems: [EXAM_QUOTA],
+    examMaterials: [EXAM_MATERIAL],
     readingBooks: [{ goal: READING_GOAL, book: BOOK }],
     workAssignments: [{ goal: WORK_GOAL, workAssignment: WORK_ASSIGNMENT }],
     scheduleItems: [],
@@ -63,7 +75,7 @@ describe('resolveVisibleReportTargets', () => {
     it('shows every category that has a target, without filtering', () => {
       const result = resolveVisibleReportTargets(buildInput())
 
-      expect(result.quotaItems).toEqual([EXAM_QUOTA])
+      expect(result.examMaterials).toEqual([EXAM_MATERIAL])
       expect(result.diaryGoals).toEqual([EXAM_GOAL])
       expect(result.books).toEqual([BOOK])
       expect(result.workAssignments).toEqual([WORK_ASSIGNMENT])
@@ -83,11 +95,11 @@ describe('resolveVisibleReportTargets', () => {
       expect(result.showWorkSection).toBe(false)
     })
 
-    it('keeps the exam section visible even when the goal has no material with a quota', () => {
-      const result = resolveVisibleReportTargets(buildInput({ quotaItems: [] }))
+    it('keeps the exam section visible even when the goal has no active material', () => {
+      const result = resolveVisibleReportTargets(buildInput({ examMaterials: [] }))
 
       expect(result.showExamSection).toBe(true)
-      expect(result.quotaItems).toEqual([])
+      expect(result.examMaterials).toEqual([])
     })
 
     it('splits scheduleItems by category without filtering by goal (単位4)', () => {
@@ -141,11 +153,11 @@ describe('resolveVisibleReportTargets', () => {
           showGoalSelector: true,
           selectedGoal: EXAM_GOAL,
           goals: [EXAM_GOAL, OTHER_EXAM_GOAL],
-          quotaItems: [EXAM_QUOTA, OTHER_EXAM_QUOTA],
+          examMaterials: [EXAM_MATERIAL, OTHER_EXAM_MATERIAL],
         }),
       )
 
-      expect(result.quotaItems).toEqual([EXAM_QUOTA])
+      expect(result.examMaterials).toEqual([EXAM_MATERIAL])
       expect(result.diaryGoals).toEqual([EXAM_GOAL])
       expect(result.showExamSection).toBe(true)
       expect(result.showReadingSection).toBe(false)
@@ -160,7 +172,7 @@ describe('resolveVisibleReportTargets', () => {
       expect(result.books).toEqual([BOOK])
       expect(result.showReadingSection).toBe(true)
       expect(result.showExamSection).toBe(false)
-      expect(result.quotaItems).toEqual([])
+      expect(result.examMaterials).toEqual([])
       expect(result.diaryGoals).toEqual([])
     })
 

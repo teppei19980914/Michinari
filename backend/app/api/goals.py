@@ -20,7 +20,6 @@ from app.schemas.goal import (
     GoalRead,
     GoalResumeRead,
     GoalUpdate,
-    PlanBaselineRead,
 )
 from app.schemas.load_profile import LoadProfileCreate, LoadProfileRead, LoadProfileUpdate
 from app.schemas.material import MaterialCreate, MaterialRead
@@ -284,13 +283,6 @@ def abandon_goal(goal_id: int, session: Session = Depends(get_db)) -> GoalRead:
     )
     session.commit()
     return serialize_goal(goal)
-
-
-@router.get("/goals/{goal_id}/baselines", response_model=list[PlanBaselineRead])
-def get_baselines(goal_id: int, session: Session = Depends(get_db)) -> list[PlanBaselineRead]:
-    goal = goal_service.get_goal(session, goal_id)
-    baselines = goal_service.get_baselines(session, goal)
-    return [PlanBaselineRead.model_validate(b) for b in baselines]
 
 
 def serialize_roadmap(roadmap: roadmap_service.Roadmap) -> GoalRoadmapRead:

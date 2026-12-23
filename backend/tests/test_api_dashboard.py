@@ -3,15 +3,20 @@
 logical_date は calendar.day_boundary_hour=0（初期値）のため常にシステム日付と一致する
 （test_api_records.pyと同じ前提）。日種別は実行日の曜日に依存させないよう、必要な範囲を
 CalendarDayOverrideでPLANに固定してから検証する。
+
+目標カードの進捗率・完了予測・警告・本日のノルマは、教材分量の廃止に伴い作業項目
+（ScheduleItem）ベースへ一本化された（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+D-06・D-11・D-14）。完了予測日との乖離・警告・強制リプラン・実効速度は廃止済み。
 """
 
 import datetime as dt
 
 from app.api.dashboard import _goal_remaining_days
-from app.constants.enums import DayType, GoalStatus, RecordState
+from app.constants.enums import DayType, GoalStatus, RecordState, ScheduleItemStatus
 from app.models.goal import Goal
 from app.models.record import DailyRecord, StudyLog, WeeklySummary
-from app.models.setting import AppSetting, CalendarDayOverride
+from app.models.schedule import ScheduleItem
+from app.models.setting import CalendarDayOverride
 from app.services import metrics_service
 
 TODAY = dt.date.today()
@@ -45,9 +50,6 @@ def _create_goal_with_subject(client, exam_date_from, exam_date_to, name="目標
 def _create_material(client, goal_id, subject_ids, **overrides):
     payload = {
         "name": "教材A",
-        "unit_label": "ページ",
-        "total_amount": 100,
-        "planned_cycles": 1,
         "subject_ids": subject_ids,
         "start_date": (TODAY - dt.timedelta(days=60)).isoformat(),
         "due_date_is_manual": True,
@@ -70,22 +72,30 @@ def _make_active_goal_with_material(
     return goal, material
 
 
-def _add_study_log(session, record_date: dt.date, material_id: int, cycle_number: int = 1) -> None:
+def _add_study_log(session, record_date: dt.date, material_id: int) -> None:
     record = session.query(DailyRecord).filter(DailyRecord.record_date == record_date).first()
     if record is None:
         record = DailyRecord(record_date=record_date, exam_record_state=RecordState.PROGRESS_ONLY)
     session.add(record)
     session.flush()
-    session.add(
-        StudyLog(
-            daily_record_id=record.id,
-            material_id=material_id,
-            minutes_spent=60,
-            amount_completed=10,
-            cycle_number=cycle_number,
-        )
-    )
+    session.add(StudyLog(daily_record_id=record.id, material_id=material_id, minutes_spent=60))
     session.flush()
+
+
+def _make_schedule_item(session, goal_id, **overrides):
+    defaults = dict(
+        goal_id=goal_id,
+        title="作業項目A",
+        planned_start_date=TODAY,
+        planned_end_date=TODAY,
+        status=ScheduleItemStatus.NOT_STARTED,
+        display_order=1,
+    )
+    defaults.update(overrides)
+    item = ScheduleItem(**defaults)
+    session.add(item)
+    session.flush()
+    return item
 
 
 def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_session):
@@ -103,7 +113,7 @@ def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_sessi
         "report_rate_window_days": 30,
         "goal_cards": [],
         "goal_stats": [],
-        "today_quota": [],
+        "today_schedule_items": [],
         "available_slot_names": [],
         "has_ever_reported_record": False,
         "weekly_digests": [],
@@ -125,11 +135,7 @@ def test_dashboard_includes_logical_date_and_record_state_without_a_separate_cal
     target = TODAY.isoformat()
     response = client.post(
         f"/api/v1/records/{target}/progress",
-        json={
-            "study_logs": [
-                {"material_id": material["id"], "minutes_spent": 30, "amount_completed": 10}
-            ]
-        },
+        json={"study_logs": [{"material_id": material["id"], "minutes": 30}]},
     )
     assert response.status_code == 200, response.text
 
@@ -149,10 +155,13 @@ def test_dashboard_reports_buffer_day_type(client, seeded_session):
 
 
 def test_dashboard_goal_card_progress_rate_and_remaining_days(client, seeded_session):
+    """全体進捗率は作業項目（ScheduleItem）のDONE件数比率（D-14）。"""
     _override_day_types(seeded_session, TODAY - dt.timedelta(days=1), TODAY)
     seeded_session.commit()
-    goal, material = _make_active_goal_with_material(client, exam_offset_days=200)
-    _add_study_log(seeded_session, TODAY - dt.timedelta(days=1), material["id"])
+    goal, _material = _make_active_goal_with_material(client, exam_offset_days=200)
+    done_item = _make_schedule_item(seeded_session, goal["id"], display_order=1)
+    _make_schedule_item(seeded_session, goal["id"], display_order=2, title="作業項目B")
+    done_item.status = ScheduleItemStatus.DONE
     seeded_session.commit()
 
     body = client.get("/api/v1/dashboard").json()
@@ -160,108 +169,59 @@ def test_dashboard_goal_card_progress_rate_and_remaining_days(client, seeded_ses
     assert len(body["goal_cards"]) == 1
     card = body["goal_cards"][0]
     assert card["goal_id"] == goal["id"]
-    assert card["progress_rate"] == 10 / 100  # 単一教材のため教材自身の進捗率と一致
+    assert card["progress_rate"] == 0.5
     assert card["remaining_days"] == 200
-    assert card["has_warning"] is False
 
 
-def test_dashboard_goal_card_has_warning_true_when_quota_ratio_exceeds_threshold(
-    client, seeded_session
-):
-    _override_day_types(seeded_session, TODAY, TODAY)
-    seeded_session.commit()
+def test_dashboard_goal_card_progress_rate_zero_when_goal_has_no_schedule_items(client):
     goal, _material = _make_active_goal_with_material(client)
-    # 活動時点のbaselineに対し、閾値を極端に下げることでノルマ比率の超過を発生させる。
-    seeded_session.query(AppSetting).filter_by(key="threshold.warning_ratio").update(
-        {"value": "0.01"}
+
+    body = client.get("/api/v1/dashboard").json()
+
+    assert body["goal_cards"][0]["progress_rate"] == 0.0
+
+
+def test_dashboard_today_schedule_items_excludes_item_not_due_today(client, seeded_session):
+    goal, _material = _make_active_goal_with_material(client)
+    _make_schedule_item(
+        seeded_session,
+        goal["id"],
+        planned_start_date=TODAY + dt.timedelta(days=5),
+        planned_end_date=TODAY + dt.timedelta(days=10),
     )
     seeded_session.commit()
 
     body = client.get("/api/v1/dashboard").json()
 
-    assert body["goal_cards"][0]["has_warning"] is True
+    assert body["today_schedule_items"] == []
 
 
-def test_dashboard_goal_card_no_warning_for_material_before_start_date(client, seeded_session):
-    """学習期間開始前の教材は、閾値を極端に下げても警告バッジの対象にならないこと。
-
-    quota_service.compute_material_quotaが今日のノルマを0として扱うため、活動時点の
-    baseline自体が0で記録され、check_warningのbaseline<=0ガードで常にFalseとなる。
-    """
-    _override_day_types(seeded_session, TODAY, TODAY)
-    seeded_session.commit()
-    goal, _material = _make_active_goal_with_material(
-        client, start_date=(TODAY + dt.timedelta(days=1)).isoformat()
+def test_dashboard_today_schedule_items_excludes_non_exam_goal(client, seeded_session):
+    """本日のノルマ（D-11）は資格試験目標のみが対象（読書・仕事は対象外）。"""
+    exam_goal, _material = _make_active_goal_with_material(client)
+    _make_schedule_item(seeded_session, exam_goal["id"], title="資格試験の項目")
+    reading_goal = client.post(
+        "/api/v1/goals",
+        json={"category": "READING", "name": "読書目標A", "start_date": TODAY.isoformat()},
+    ).json()
+    client.post(
+        f"/api/v1/goals/{reading_goal['id']}/book",
+        json={
+            "title": "達人プログラマー",
+            "total_pages": 300,
+            "start_date": TODAY.isoformat(),
+            "due_date": (TODAY + dt.timedelta(days=30)).isoformat(),
+        },
     )
-    seeded_session.query(AppSetting).filter_by(key="threshold.warning_ratio").update(
-        {"value": "0.01"}
-    )
+    activated = client.post(f"/api/v1/goals/{reading_goal['id']}/activate")
+    assert activated.status_code == 200, activated.text
+    _make_schedule_item(seeded_session, reading_goal["id"], title="読書目標の項目")
     seeded_session.commit()
 
     body = client.get("/api/v1/dashboard").json()
 
-    assert body["goal_cards"][0]["has_warning"] is False
-
-
-def test_dashboard_goal_card_empty_when_all_materials_inactive(client, seeded_session):
-    goal, material = _make_active_goal_with_material(client)
-    client.post(f"/api/v1/materials/{material['id']}/deactivate")
-
-    body = client.get("/api/v1/dashboard").json()
-
-    card = body["goal_cards"][0]
-    assert card["progress_rate"] is None
-    assert card["forecast_deviation_days"] is None
-    assert card["has_warning"] is False
-    assert card["has_forced_replan"] is False
-    assert body["goal_stats"][0]["material_speeds"] == []
-
-
-def test_dashboard_material_speed_and_target_minutes_available_after_three_samples(
-    client, seeded_session
-):
-    _override_day_types(seeded_session, TODAY - dt.timedelta(days=3), TODAY)
-    seeded_session.commit()
-    _goal, material = _make_active_goal_with_material(client)
-    for offset in (3, 2, 1):
-        _add_study_log(seeded_session, TODAY - dt.timedelta(days=offset), material["id"])
-    seeded_session.commit()
-
-    body = client.get("/api/v1/dashboard").json()
-
-    speeds = body["goal_stats"][0]["material_speeds"]
-    assert len(speeds) == 1
-    assert speeds[0]["speed"] == 10.0  # 30サンプル分（10分量/1時間）× 3件
-
-    quota_entries = [e for e in body["today_quota"] if e["material_id"] == material["id"]]
-    assert len(quota_entries) == 1
-    assert quota_entries[0]["target_minutes"] is not None
-
-
-def test_dashboard_today_quota_target_minutes_none_when_speed_unavailable(client, seeded_session):
-    _override_day_types(seeded_session, TODAY, TODAY)
-    seeded_session.commit()
-    _goal, material = _make_active_goal_with_material(client)
-
-    body = client.get("/api/v1/dashboard").json()
-
-    quota_entries = [e for e in body["today_quota"] if e["material_id"] == material["id"]]
-    assert len(quota_entries) == 1
-    assert quota_entries[0]["target_minutes"] is None
-    assert quota_entries[0]["current_cycle"] == 1
-
-
-def test_dashboard_today_quota_excludes_material_before_start_date(client, seeded_session):
-    _override_day_types(seeded_session, TODAY, TODAY)
-    seeded_session.commit()
-    _goal, material = _make_active_goal_with_material(
-        client, start_date=(TODAY + dt.timedelta(days=1)).isoformat()
-    )
-
-    body = client.get("/api/v1/dashboard").json()
-
-    quota_entries = [e for e in body["today_quota"] if e["material_id"] == material["id"]]
-    assert quota_entries == []
+    titles = {item["title"] for item in body["today_schedule_items"]}
+    assert titles == {"資格試験の項目"}
 
 
 def test_dashboard_available_slot_names_filtered_by_weekday(client):
@@ -292,13 +252,16 @@ def test_dashboard_available_slot_names_filtered_by_weekday(client):
     assert body["available_slot_names"] == ["本日のスロット"]
 
 
-def test_dashboard_multiple_active_goals_each_produce_own_card_and_stats(client):
-    goal_a, material_a = _make_active_goal_with_material(
+def test_dashboard_multiple_active_goals_each_produce_own_card_and_stats(client, seeded_session):
+    goal_a, _material_a = _make_active_goal_with_material(
         client, exam_offset_days=100, goal_name="目標A"
     )
-    goal_b, material_b = _make_active_goal_with_material(
+    goal_b, _material_b = _make_active_goal_with_material(
         client, exam_offset_days=50, goal_name="目標B"
     )
+    _make_schedule_item(seeded_session, goal_a["id"], title="項目A")
+    _make_schedule_item(seeded_session, goal_b["id"], title="項目B")
+    seeded_session.commit()
 
     body = client.get("/api/v1/dashboard").json()
 
@@ -306,12 +269,12 @@ def test_dashboard_multiple_active_goals_each_produce_own_card_and_stats(client)
     assert goal_ids == {goal_a["id"], goal_b["id"]}
     assert len(body["goal_stats"]) == 2
 
-    # 「本日のノルマ」一覧も、教材ごとに正しい目標へ帰属していること（L-04関連）。
-    quota_by_material = {item["material_id"]: item for item in body["today_quota"]}
-    assert quota_by_material[material_a["id"]]["goal_id"] == goal_a["id"]
-    assert quota_by_material[material_a["id"]]["goal_name"] == "目標A"
-    assert quota_by_material[material_b["id"]]["goal_id"] == goal_b["id"]
-    assert quota_by_material[material_b["id"]]["goal_name"] == "目標B"
+    # 「本日のノルマ」一覧も、作業項目ごとに正しい目標へ帰属していること（L-04関連）。
+    items_by_title = {item["title"]: item for item in body["today_schedule_items"]}
+    assert items_by_title["項目A"]["goal_id"] == goal_a["id"]
+    assert items_by_title["項目A"]["goal_name"] == "目標A"
+    assert items_by_title["項目B"]["goal_id"] == goal_b["id"]
+    assert items_by_title["項目B"]["goal_name"] == "目標B"
 
 
 def test_dashboard_reading_goal_card_shows_book_progress(client, seeded_session):
@@ -339,8 +302,6 @@ def test_dashboard_reading_goal_card_shows_book_progress(client, seeded_session)
     card = body["goal_cards"][0]
     assert card["category"] == "READING"
     assert card["remaining_days"] == 30
-    assert card["forecast_deviation_days"] is None
-    assert card["has_warning"] is False
     assert card["book"]["id"] == book["id"]
     assert card["book"]["title"] == "達人プログラマー"
     assert card["book"]["current_streak"] == 0
@@ -372,8 +333,6 @@ def test_dashboard_work_goal_card_shows_work_assignment_progress(client, seeded_
     assert card["category"] == "WORK"
     assert card["progress_rate"] is None
     assert card["remaining_days"] is None
-    assert card["forecast_deviation_days"] is None
-    assert card["has_warning"] is False
     assert card["work_assignment"]["id"] == work_assignment["id"]
     assert card["work_assignment"]["client_name"] == "A社"
     assert card["work_assignment"]["elapsed_days"] == 0
@@ -399,7 +358,7 @@ def test_dashboard_has_ever_reported_record_true_after_finalize(client, seeded_s
     response = client.post(
         f"/api/v1/records/{target}/finalize",
         json={
-            "study_logs": [{"material_id": material["id"], "amount_completed": 10}],
+            "study_logs": [{"material_id": material["id"], "minutes": 10}],
         },
     )
     assert response.status_code == 200, response.text

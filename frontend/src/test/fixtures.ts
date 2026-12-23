@@ -58,9 +58,6 @@ export function makeMaterial(overrides: Partial<MaterialRead> = {}): MaterialRea
     id: MATERIAL_ID,
     goal_id: GOAL_ID,
     name: '教材A',
-    unit_label: '問',
-    total_amount: 100,
-    planned_cycles: 1,
     subject_ids: [SUBJECT_ID],
     start_date: '2026-09-01',
     due_date: '2026-11-30',
@@ -70,12 +67,6 @@ export function makeMaterial(overrides: Partial<MaterialRead> = {}): MaterialRea
     quality_metric_type: 'NONE',
     is_active: true,
     display_order: 1,
-    total_work: 100,
-    current_cycle: 1,
-    remaining: 100,
-    completed: 0,
-    progress_rate_in_cycle: 0,
-    progress_rate: 0,
     ...overrides,
   }
 }
@@ -194,7 +185,7 @@ export function makeDashboard(overrides: Partial<DashboardRead> = {}): Dashboard
     report_rate_window_days: 14,
     goal_cards: [makeGoalCard()],
     goal_stats: [makeGoalStats()],
-    today_quota: [makeTodayQuotaEntry()],
+    today_schedule_items: [makeTodayScheduleItem()],
     available_slot_names: ['朝の枠'],
     // 既定は「初回記録バナー(S-4 4-2)が出ない、確立した利用者」の状態。
     // バナー表示を検証するテストは明示的にfalseへ上書きすること。
@@ -244,12 +235,8 @@ export function makeGoalCard(
     category: 'EXAM',
     progress_rate: 0.3,
     remaining_days: 80,
-    forecast_deviation_days: 0,
-    has_warning: false,
-    has_forced_replan: false,
     roadmap_progress_ratio: 0.3,
     roadmap_is_achieved: false,
-    roadmap_overrun_days: 0,
     has_pending_schedule_revision: false,
     ...overrides,
   }
@@ -264,22 +251,19 @@ export function makeGoalStats(
     consecutive_report_days: 3,
     recent_report_rate: 0.8,
     buffer_usage_rate: null,
-    material_speeds: [],
     ...overrides,
   }
 }
 
-export function makeTodayQuotaEntry(
-  overrides: Partial<DashboardRead['today_quota'][number]> = {},
-): DashboardRead['today_quota'][number] {
+export function makeTodayScheduleItem(
+  overrides: Partial<DashboardRead['today_schedule_items'][number]> = {},
+): DashboardRead['today_schedule_items'][number] {
   return {
-    material_id: MATERIAL_ID,
-    material_name: '教材A',
-    current_cycle: 1,
-    planned_cycles: 1,
-    daily_quota: 10,
-    unit_label: '問',
-    target_minutes: 30,
+    schedule_item_id: 1,
+    title: '作業項目A',
+    planned_start_date: '2026-09-13',
+    planned_end_date: '2026-09-13',
+    status: 'NOT_STARTED',
     goal_id: GOAL_ID,
     goal_name: '目標A',
     ...overrides,

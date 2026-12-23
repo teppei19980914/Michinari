@@ -1,17 +1,17 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import {
-  getQuota,
   getRecord,
   getScheduleItemsForReport,
   getScheduleItemsHistoryForReport,
   type DailyRecordRead,
   type GoalScheduleItemsForReportRead,
-  type QuotaItemRead,
 } from '../../api/records'
 import {
+  listActiveExamMaterials,
   listActiveReadingBooks,
   listActiveWorkAssignments,
   listGoals,
+  type ActiveExamMaterial,
   type ActiveReadingBook,
   type ActiveWorkAssignment,
   type GoalRead,
@@ -20,7 +20,7 @@ import { QUERY_KEYS } from '../../constants/queryKeys'
 
 export type DailyRecordQueries = {
   record: UseQueryResult<DailyRecordRead>
-  quota: UseQueryResult<QuotaItemRead[]>
+  examMaterials: UseQueryResult<ActiveExamMaterial[]>
   readingBooks: UseQueryResult<ActiveReadingBook[]>
   workAssignments: UseQueryResult<ActiveWorkAssignment[]>
   goals: UseQueryResult<GoalRead[]>
@@ -48,9 +48,9 @@ export function useDailyRecordQueries(targetDate: string): DailyRecordQueries {
     queryKey: QUERY_KEYS.record(targetDate),
     queryFn: () => getRecord(targetDate),
   })
-  const quota = useQuery({
-    queryKey: QUERY_KEYS.quota(targetDate),
-    queryFn: () => getQuota(targetDate),
+  const examMaterials = useQuery({
+    queryKey: QUERY_KEYS.activeExamMaterials(),
+    queryFn: listActiveExamMaterials,
   })
   const readingBooks = useQuery({
     queryKey: QUERY_KEYS.activeReadingBooks(),
@@ -75,7 +75,7 @@ export function useDailyRecordQueries(targetDate: string): DailyRecordQueries {
 
   return {
     record,
-    quota,
+    examMaterials,
     readingBooks,
     workAssignments,
     goals,

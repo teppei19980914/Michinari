@@ -30,11 +30,7 @@ export function Step5Confirm({
         </ul>
         <ul className="flex flex-col gap-1 text-sm text-text-secondary">
           {materials.map((material) => (
-            <li key={material.name}>
-              {material.name}（{material.totalAmount}
-              {material.unitLabel} × {material.plannedCycles}
-              {t('goals.examWizard.step5.cyclesUnit')}）
-            </li>
+            <li key={material.name}>{material.name}</li>
           ))}
         </ul>
       </Card>

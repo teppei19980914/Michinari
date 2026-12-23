@@ -1,8 +1,9 @@
 """節目のお祝い（開発Todo_節目のお祝い_v1.0）：資格試験（category=EXAM）固有の判定。
 
-教材1周完了（閾値を持たないイベント型、周回ごとに1件）・目標全体の進捗率(%)・単語帳の
-習得用語数（開発Todo_単語帳_v1.0 要件E E-U2）の節目を判定する。連続/累計記録日数は
-3種別共通のため`milestone_service_common.py`が判定する。
+目標全体の進捗率(%)・単語帳の習得用語数（開発Todo_単語帳_v1.0 要件E E-U2）の節目を判定する。
+教材1周完了の節目は、教材の分量・周回数の廃止に伴い廃止した（開発Todo_資格試験教材分量廃止・
+スケジュール統合_v1.0 D-13）。連続/累計記録日数は3種別共通のため`milestone_service_common.py`
+が判定する。
 """
 
 from __future__ import annotations
@@ -18,13 +19,7 @@ from app.constants.app_setting_keys import (
 )
 from app.constants.enums import MilestoneType
 from app.models.goal import Goal
-from app.services import (
-    cycle_service,
-    material_service,
-    metrics_service,
-    setting_reader,
-    vocab_service,
-)
+from app.services import schedule_service, setting_reader, vocab_service
 from app.services.milestone_service_common import PendingMilestone, threshold_milestones
 
 
@@ -43,48 +38,23 @@ def _detect_vocab_mastery_milestones(session: Session, goal: Goal) -> list[Pendi
     )
 
 
-def _detect_material_milestones(session: Session, goal: Goal) -> list[PendingMilestone]:
-    """教材1周完了・目標全体の進捗率(%)の節目を判定する。有効な教材が1件も無い場合は
-    空リストを返す（dry-reviewerレビューでの指摘を受け、`detect_exam_milestones`の
-    ネストを浅くするため分離、2026-11-21）。
-    """
-    materials = material_service.list_active_materials(goal)
-    if not materials:
-        return []
-
-    pending: list[PendingMilestone] = []
-    progresses = {m.id: cycle_service.get_material_progress(session, m) for m in materials}
-
-    for material in materials:
-        progress = progresses[material.id]
-        completed_cycles = cycle_service.compute_completed_cycles(material, progress)
-        for cycle_number in range(1, completed_cycles + 1):
-            pending.append(
-                PendingMilestone(
-                    MilestoneType.EXAM_MATERIAL_CYCLE_COMPLETED,
-                    f"{material.id}:{cycle_number}",
-                )
-            )
-
-    # materialsは上の早期returnで空リストを排除済みのため、ここでは必ずfloatが返る
-    # （compute_goal_overall_progress_rateがNoneを返すのはmaterialsが空の場合のみ）。
+def _detect_overall_progress_milestones(session: Session, goal: Goal) -> list[PendingMilestone]:
+    """目標全体の進捗率(%)の節目を判定する（スケジュール行の完了件数比率を指標とする、D-13）。"""
     overall_progress_percent = (
-        metrics_service.compute_goal_overall_progress_rate(materials, progresses) * 100
+        schedule_service.compute_goal_completion_ratio(session, goal.id) * 100
     )
-    pending += threshold_milestones(
+    return threshold_milestones(
         session,
         MILESTONE_EXAM_OVERALL_PROGRESS_THRESHOLDS,
         overall_progress_percent,
         MilestoneType.EXAM_OVERALL_PROGRESS,
     )
-    return pending
 
 
 def detect_exam_milestones(session: Session, goal: Goal, today: dt.date) -> list[PendingMilestone]:
     """資格試験目標の節目を判定する。`today`は他種別の判定関数と形を揺らせないための
-    引数で、ここでは使わない（教材1周完了・全体進捗率・単語帳の習得用語数はいずれも
-    日付に依存しない）。
+    引数で、ここでは使わない（全体進捗率・単語帳の習得用語数はいずれも日付に依存しない）。
     """
-    return _detect_material_milestones(session, goal) + _detect_vocab_mastery_milestones(
+    return _detect_overall_progress_milestones(session, goal) + _detect_vocab_mastery_milestones(
         session, goal
     )

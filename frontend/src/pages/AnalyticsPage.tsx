@@ -7,11 +7,6 @@ import { listGoals } from '../api/goals'
 import { GoalTabBar } from '../features/record/GoalTabBar'
 import { resolveByGoalCategory } from '../features/goal/goalCategoryVariant'
 import { QualityTrendTab } from '../features/analytics/QualityTrendTab'
-import { ProgressTab } from '../features/analytics/ProgressTab'
-import { ForecastTab } from '../features/analytics/ForecastTab'
-import { SpeedTrendTab } from '../features/analytics/SpeedTrendTab'
-import { GanttTab } from '../features/analytics/GanttTab'
-import { ReplanHistoryTab } from '../features/analytics/ReplanHistoryTab'
 import { GrowthDescriptionTab } from '../features/analytics/GrowthDescriptionTab'
 import { ReadingLogHistoryTab } from '../features/analytics/ReadingLogHistoryTab'
 import { WorkLogHistoryTab } from '../features/analytics/WorkLogHistoryTab'
@@ -26,19 +21,14 @@ import { QUERY_KEYS } from '../constants/queryKeys'
 
 const EXAM_TABS = [
   { key: 'quality', labelKey: 'analytics.tabs.quality' },
-  { key: 'progress', labelKey: 'analytics.tabs.progress' },
-  { key: 'forecast', labelKey: 'analytics.tabs.forecast' },
-  { key: 'speed', labelKey: 'analytics.tabs.speed' },
-  { key: 'gantt', labelKey: 'analytics.tabs.gantt' },
-  { key: 'replanHistory', labelKey: 'analytics.tabs.replanHistory' },
   { key: 'growthDescription', labelKey: 'analytics.tabs.growthDescription' },
   { key: 'milestones', labelKey: 'analytics.tabs.milestones' },
   { key: 'quizAccuracy', labelKey: 'analytics.tabs.quizAccuracy' },
   { key: 'mood', labelKey: 'analytics.tabs.mood' },
 ] as const
 
-/** 読書目標（category=READING）は品質推移等の5タブ+リプラン履歴がMaterial（教材）に
- * 依存し適用できないため、想起記録の一覧（読書記録）に置き換える（仕様書6.8補足）。 */
+/** 読書目標（category=READING）は品質推移タブがMaterial（教材）に依存し適用できないため、
+ * 想起記録の一覧（読書記録）に置き換える（仕様書6.8補足）。 */
 const READING_TABS = [
   { key: 'readingLog', labelKey: 'analytics.tabs.readingLog' },
   { key: 'growthDescription', labelKey: 'analytics.tabs.growthDescription' },
@@ -146,14 +136,7 @@ export function AnalyticsPage() {
           </div>
 
           {selectedGoalId !== undefined && selectedGoal?.category === 'EXAM' && (
-            <>
-              {activeTab === 'quality' && <QualityTrendTab goalId={selectedGoalId} />}
-              {activeTab === 'progress' && <ProgressTab goalId={selectedGoalId} />}
-              {activeTab === 'forecast' && <ForecastTab goalId={selectedGoalId} />}
-              {activeTab === 'speed' && <SpeedTrendTab goalId={selectedGoalId} />}
-              {activeTab === 'gantt' && <GanttTab goalId={selectedGoalId} />}
-              {activeTab === 'replanHistory' && <ReplanHistoryTab goalId={selectedGoalId} />}
-            </>
+            <>{activeTab === 'quality' && <QualityTrendTab goalId={selectedGoalId} />}</>
           )}
           {selectedGoalId !== undefined && selectedGoal?.category === 'READING' && (
             <>{activeTab === 'readingLog' && <ReadingLogHistoryTab goalId={selectedGoalId} />}</>

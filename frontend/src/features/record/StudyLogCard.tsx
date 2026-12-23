@@ -16,14 +16,14 @@ import {
   SUBJECTIVE_SCALE_OPTIONS,
 } from './qualityInput'
 import type { StudyLogFormValue } from './studyLogForm'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 
 export function StudyLogCard({
   item,
   value,
   onChangeField,
 }: {
-  item: QuotaItemRead
+  item: ActiveExamMaterial
   value: StudyLogFormValue
   onChangeField: (materialId: number, field: keyof StudyLogFormValue, value: string) => void
 }) {
@@ -31,21 +31,7 @@ export function StudyLogCard({
 
   return (
     <Card>
-      <div className="flex items-center justify-between">
-        <p className="font-medium text-text-primary">{item.material_name}</p>
-        <p className="text-sm text-text-faint">
-          {t('dailyReport.studyLog.cycleLabel', {
-            current: item.current_cycle,
-            planned: item.planned_cycles,
-          })}
-        </p>
-      </div>
-      <p className="mt-1 text-xs text-text-faint">
-        {t('dailyReport.studyLog.quotaLabel', {
-          quota: Math.round(item.daily_quota * 10) / 10,
-          unit: item.unit_label,
-        })}
-      </p>
+      <p className="font-medium text-text-primary">{item.material_name}</p>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <label className="flex flex-col gap-1 text-xs text-text-muted">
           {t('dailyReport.studyLog.minutesLabel')}
@@ -54,24 +40,6 @@ export function StudyLogCard({
             min={0}
             value={value.minutes}
             onChange={(e) => onChangeField(item.material_id, 'minutes', e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t('dailyReport.studyLog.amountLabel', { unit: item.unit_label })}
-          <Input
-            type="number"
-            min={0}
-            value={value.amountCompleted}
-            onChange={(e) => onChangeField(item.material_id, 'amountCompleted', e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-text-muted">
-          {t('dailyReport.studyLog.cycleNumberLabel')}
-          <Input
-            type="number"
-            min={1}
-            value={value.cycleNumber}
-            onChange={(e) => onChangeField(item.material_id, 'cycleNumber', e.target.value)}
           />
         </label>
         {qualityKind !== 'HIDDEN' && (

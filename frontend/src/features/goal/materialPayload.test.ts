@@ -9,9 +9,6 @@ import { buildMaterialPayload, type MaterialFormValues } from './materialPayload
 /** 全項目が入力済みの状態。各テストは検証したい項目だけを上書きする。 */
 const FILLED: MaterialFormValues = {
   name: '教材A',
-  unitLabel: '問',
-  totalAmount: '100',
-  plannedCycles: '2',
   subjectIds: [11, 12],
   startDate: '2026-09-01',
   dueDateIsManual: true,
@@ -25,9 +22,6 @@ describe('buildMaterialPayload', () => {
   it('sends the entered values, converting the numeric fields', () => {
     expect(buildMaterialPayload(FILLED)).toEqual({
       name: '教材A',
-      unit_label: '問',
-      total_amount: 100,
-      planned_cycles: 2,
       subject_ids: [11, 12],
       start_date: '2026-09-01',
       due_date_is_manual: true,

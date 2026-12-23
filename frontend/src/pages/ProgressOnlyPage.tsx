@@ -52,7 +52,7 @@ export function ProgressOnlyPage() {
     showGoalSelector: false,
     selectedGoal: undefined,
     goals: queries.goals.data ?? [],
-    quotaItems: queries.quota.data ?? [],
+    examMaterials: queries.examMaterials.data ?? [],
     readingBooks: queries.readingBooks.data ?? [],
     workAssignments: queries.workAssignments.data ?? [],
     scheduleItems: queries.scheduleItems.data ?? [],
@@ -102,7 +102,7 @@ export function ProgressOnlyPage() {
         targetDate={targetDate}
         input={input}
         targets={targets}
-        quotaItems={guard.quota}
+        examMaterials={guard.examMaterials}
         draft={draft}
         slotNames={slotNames}
       />

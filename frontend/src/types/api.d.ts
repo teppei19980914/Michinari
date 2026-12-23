@@ -231,23 +231,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/goals/{goal_id}/baselines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Baselines */
-        get: operations["get_baselines_api_v1_goals__goal_id__baselines_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/goals/{goal_id}/roadmap": {
         parameters: {
             query?: never;
@@ -471,23 +454,6 @@ export interface paths {
         put?: never;
         /** Deactivate Material */
         post: operations["deactivate_material_api_v1_materials__material_id__deactivate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/materials/{material_id}/cycles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Cycle Progress */
-        get: operations["get_cycle_progress_api_v1_materials__material_id__cycles_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1392,23 +1358,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/records/{target_date}/quota": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Quota */
-        get: operations["get_quota_api_v1_records__target_date__quota_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/records/{target_date}/comments": {
         parameters: {
             query?: never;
@@ -1968,74 +1917,6 @@ export interface paths {
         };
         /** Get Quality Analytics */
         get: operations["get_quality_analytics_api_v1_analytics_quality_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/analytics/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Progress Analytics */
-        get: operations["get_progress_analytics_api_v1_analytics_progress_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/analytics/forecast": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Forecast Analytics */
-        get: operations["get_forecast_analytics_api_v1_analytics_forecast_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/analytics/speed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Speed Analytics */
-        get: operations["get_speed_analytics_api_v1_analytics_speed_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/analytics/gantt": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Gantt Analytics */
-        get: operations["get_gantt_analytics_api_v1_analytics_gantt_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3019,7 +2900,6 @@ export interface components {
         /** AppSettingsRead */
         AppSettingsRead: {
             ai_connection: components["schemas"]["AiConnectionSettingsRead"];
-            threshold: components["schemas"]["ThresholdSettingsRead"];
             prompt_degradation: components["schemas"]["PromptDegradationSettingsRead"];
             display: components["schemas"]["DisplaySettingsRead"];
             desktop: components["schemas"]["DesktopSettingsRead"];
@@ -3034,7 +2914,6 @@ export interface components {
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
             ai_connection?: components["schemas"]["AiConnectionSettingsUpdate"] | null;
-            threshold?: components["schemas"]["ThresholdSettingsUpdate"] | null;
             prompt_degradation?: components["schemas"]["PromptDegradationSettingsUpdate"] | null;
             display?: components["schemas"]["DisplaySettingsUpdate"] | null;
             desktop?: components["schemas"]["DesktopSettingsUpdate"] | null;
@@ -3082,17 +2961,6 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
-        /**
-         * BaselineReason
-         * @description 計画基準値の再設定契機（ロジック・プロンプト編12.1）。
-         *
-         *     REPLANは予約値であり、現時点でこの値が記録される経路は存在しない。仕様書は
-         *     「リプラン」を独立した操作として定義しておらず（警告バナー・MD-01からは目標編集画面へ
-         *     誘導する）、実際の再設定はMATERIAL_CHANGED・CYCLE_CHANGED・EXAM_DATE_FIXEDの
-         *     いずれかとして記録されるため（12.1「REPLANが予約値である理由」）。
-         * @enum {string}
-         */
-        BaselineReason: "INITIAL" | "REPLAN" | "EXAM_DATE_FIXED" | "MATERIAL_CHANGED" | "CYCLE_CHANGED" | "RESUMED";
         /** Body_import_data_api_v1_data_import_post */
         Body_import_data_api_v1_data_import_post: {
             /** File */
@@ -3295,16 +3163,6 @@ export interface components {
             /** Body */
             body: string;
         };
-        /** CycleBoundaryRead */
-        CycleBoundaryRead: {
-            /** Cycle Number */
-            cycle_number: number;
-            /**
-             * Record Date
-             * Format: date
-             */
-            record_date: string;
-        };
         /** DailyMessageRead */
         DailyMessageRead: {
             /**
@@ -3401,8 +3259,8 @@ export interface components {
             goal_cards: components["schemas"]["GoalCardRead"][];
             /** Goal Stats */
             goal_stats: components["schemas"]["GoalStatsRead"][];
-            /** Today Quota */
-            today_quota: components["schemas"]["TodayQuotaEntryRead"][];
+            /** Today Schedule Items */
+            today_schedule_items: components["schemas"]["TodayScheduleItemRead"][];
             /** Available Slot Names */
             available_slot_names: string[];
             /** Has Ever Reported Record */
@@ -3604,19 +3462,14 @@ export interface components {
             /** Note */
             note?: string | null;
         };
-        /** ExamTemplateMaterial */
+        /**
+         * ExamTemplateMaterial
+         * @description 教材分量（unit_label・total_amount・planned_cycles）は廃止済み（開発Todo_資格試験
+         *     教材分量廃止・スケジュール統合_v1.0 D-02、教材作成ウィザードからの分量入力撤廃）。
+         */
         ExamTemplateMaterial: {
             /** Name */
             name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Total Amount */
-            total_amount: number;
-            /**
-             * Planned Cycles
-             * @default 1
-             */
-            planned_cycles: number;
             /** Subject Names */
             subject_names: string[];
         };
@@ -3657,70 +3510,6 @@ export interface components {
             schedule_item_updates?: components["schemas"]["ScheduleItemUpdateInput"][];
         };
         /**
-         * ForecastAnalyticsRead
-         * @description GET /analytics/forecast（仕様書6.8「完了予測」タブ、ANL-05）。
-         */
-        ForecastAnalyticsRead: {
-            /** Materials */
-            materials: components["schemas"]["ForecastEntryRead"][];
-        };
-        /** ForecastEntryRead */
-        ForecastEntryRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Unit Label */
-            unit_label: string;
-            /**
-             * Due Date
-             * Format: date
-             */
-            due_date: string;
-            /** Forecast Date */
-            forecast_date: string | null;
-            /** Overrun Days */
-            overrun_days: number | null;
-            /** Unavailable Reason */
-            unavailable_reason: string | null;
-        };
-        /**
-         * GanttAnalyticsRead
-         * @description GET /analytics/gantt（仕様書6.8「ガントチャート」タブ、ANL-04）。
-         */
-        GanttAnalyticsRead: {
-            /**
-             * Today
-             * Format: date
-             */
-            today: string;
-            /** Materials */
-            materials: components["schemas"]["GanttEntryRead"][];
-        };
-        /** GanttEntryRead */
-        GanttEntryRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /**
-             * Start Date
-             * Format: date
-             */
-            start_date: string;
-            /**
-             * Due Date
-             * Format: date
-             */
-            due_date: string;
-            /** Progress Rate */
-            progress_rate: number;
-            /** Current Cycle */
-            current_cycle: number;
-            /** Planned Cycles */
-            planned_cycles: number;
-        };
-        /**
          * GoalAllocationRead
          * @description スロット1件に対する、目標ごとの配分時間（仕様書6.3「各目標への配分状況」）。
          */
@@ -3734,22 +3523,21 @@ export interface components {
         };
         /**
          * GoalCardRead
-         * @description 目標カード（仕様書6.1「進行中の各目標について、全体進捗率、残日数、
-         *     完了予測日との乖離を表示」）。
+         * @description 目標カード（仕様書6.1「進行中の各目標について、全体進捗率、残日数を表示」）。
+         *     完了予測日との乖離・警告・強制リプランは教材分量の廃止に伴い算出根拠（速度・ノルマ）
+         *     ごと廃止した（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-06・D-11）。
          *
          *     category=READINGの場合、progress_rate・remaining_daysは書籍の派生値（ページ進捗・
-         *     読了目標日までの残日数）で上書きし、forecast_deviation_days・has_warning・
-         *     has_forced_replanは対象外（常にNone/false）とする（要件定義書R-71、Phase17）。
+         *     読了目標日までの残日数）で上書きする（要件定義書R-71、Phase17）。
          *     bookには読書進捗の全体（直近記録日・連続記録日数を含む）を格納する。
          *
-         *     category=WORKの場合、progress_rate・remaining_days・forecast_deviation_days・
-         *     has_warning・has_forced_replanはいずれも対象外（materials・exam_subjectsを
+         *     category=WORKの場合、progress_rate・remaining_daysは対象外（materials・exam_subjectsを
          *     持たないため元々Noneのまま。要件定義書R-74）。work_assignmentに仕事進捗の全体
          *     （経過日数・直近記録日・連続記録日数・直近の月次報告有無を含む）を格納する
          *     （実装フェーズ分割計画書Phase23、読書のDSH-06相当のDSH-07）。
          *
          *     roadmap_* は道のりマップの縮小版（開発Todo_道のりマップ_v1.0.md §0 U15）用の軽量フィールド。
-         *     線データ・目印データは返さず、既存のprogress_rate・forecast_deviation_daysを再利用する
+         *     線データ・目印データは返さず、既存のprogress_rateを再利用する
          *     （初期表示2秒要件を損なわない。重い算出はGET /goals/{id}/roadmapへ分離）。
          */
         GoalCardRead: {
@@ -3762,12 +3550,6 @@ export interface components {
             progress_rate: number | null;
             /** Remaining Days */
             remaining_days: number | null;
-            /** Forecast Deviation Days */
-            forecast_deviation_days: number | null;
-            /** Has Warning */
-            has_warning: boolean;
-            /** Has Forced Replan */
-            has_forced_replan: boolean;
             book?: components["schemas"]["BookRead"] | null;
             work_assignment?: components["schemas"]["WorkAssignmentRead"] | null;
             /** Roadmap Progress Ratio */
@@ -3777,8 +3559,6 @@ export interface components {
              * @default false
              */
             roadmap_is_achieved: boolean;
-            /** Roadmap Overrun Days */
-            roadmap_overrun_days?: number | null;
             /**
              * Has Pending Schedule Revision
              * @default false
@@ -4111,7 +3891,8 @@ export interface components {
         };
         /**
          * GoalStatsRead
-         * @description 統計サマリ（仕様書6.1「連続報告日数、直近30日の報告率、バッファ消費率、実効速度」）。
+         * @description 統計サマリ（仕様書6.1「連続報告日数、直近30日の報告率、バッファ消費率」）。
+         *     実効速度は教材分量の廃止に伴い算出根拠が無くなったため廃止した（D-06）。
          *
          *     連続報告日数・報告率・バッファ消費率はgoal.start_dateを起点に算出するため、
          *     ACTIVEな目標ごとに1件を返す。
@@ -4127,8 +3908,6 @@ export interface components {
             recent_report_rate: number;
             /** Buffer Usage Rate */
             buffer_usage_rate: number | null;
-            /** Material Speeds */
-            material_speeds: components["schemas"]["MaterialSpeedRead"][];
         };
         /**
          * GoalStatus
@@ -4466,15 +4245,6 @@ export interface components {
         MaterialCreate: {
             /** Name */
             name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Total Amount */
-            total_amount: number;
-            /**
-             * Planned Cycles
-             * @default 1
-             */
-            planned_cycles: number;
             /** Subject Ids */
             subject_ids: number[];
             /**
@@ -4496,37 +4266,10 @@ export interface components {
             /** @default NONE */
             quality_metric_type: components["schemas"]["QualityMetricType"];
         };
-        /** MaterialCycleProgressRead */
-        MaterialCycleProgressRead: {
-            /** Cycle Number */
-            cycle_number: number;
-            /** Completed Amount */
-            completed_amount: number;
-            /** Speed */
-            speed: number | null;
-            /** Sample Count */
-            sample_count: number;
-            /** Quality Average */
-            quality_average: number | null;
-        };
-        /** MaterialProgressTrendRead */
-        MaterialProgressTrendRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Total Work */
-            total_work: number;
-            /** Actual Points */
-            actual_points: components["schemas"]["ProgressPointRead"][];
-            /** Plan Points */
-            plan_points: components["schemas"]["ProgressPointRead"][];
-            /** Cycle Boundaries */
-            cycle_boundaries: components["schemas"]["CycleBoundaryRead"][];
-        };
-        /** MaterialQualityTrendRead */
+        /**
+         * MaterialQualityTrendRead
+         * @description 教材の品質指標の推移（D-15、グルーピング単位は周回番号→記録日に変更）。
+         */
         MaterialQualityTrendRead: {
             /** Material Id */
             material_id: number;
@@ -4534,8 +4277,8 @@ export interface components {
             material_name: string;
             /** Passing Score */
             passing_score: number | null;
-            /** Series */
-            series: components["schemas"]["QualityTrendSeriesRead"][];
+            /** Points */
+            points: components["schemas"]["QualityTrendPointRead"][];
         };
         /** MaterialRead */
         MaterialRead: {
@@ -4545,12 +4288,6 @@ export interface components {
             goal_id: number;
             /** Name */
             name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Total Amount */
-            total_amount: number;
-            /** Planned Cycles */
-            planned_cycles: number;
             /** Subject Ids */
             subject_ids: number[];
             /**
@@ -4573,51 +4310,11 @@ export interface components {
             is_active: boolean;
             /** Display Order */
             display_order: number;
-            /** Total Work */
-            total_work: number;
-            /** Current Cycle */
-            current_cycle: number;
-            /** Remaining */
-            remaining: number;
-            /** Completed */
-            completed: number;
-            /** Progress Rate In Cycle */
-            progress_rate_in_cycle: number;
-            /** Progress Rate */
-            progress_rate: number;
-        };
-        /** MaterialSpeedRead */
-        MaterialSpeedRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Speed */
-            speed: number | null;
-        };
-        /** MaterialSpeedTrendRead */
-        MaterialSpeedTrendRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Series */
-            series: components["schemas"]["SpeedTrendSeriesRead"][];
         };
         /** MaterialUpdate */
         MaterialUpdate: {
             /** Name */
             name?: string | null;
-            /** Unit Label */
-            unit_label?: string | null;
-            /** Total Amount */
-            total_amount?: number | null;
-            /** Planned Cycles */
-            planned_cycles?: number | null;
             /** Subject Ids */
             subject_ids?: number[] | null;
             /** Start Date */
@@ -4686,7 +4383,7 @@ export interface components {
          *     （`GoalCategory`との対応は`milestone_service_<category>.py`側が持つ）。
          * @enum {string}
          */
-        MilestoneType: "CONSECUTIVE_DAYS" | "TOTAL_RECORD_DAYS" | "READING_TOTAL_PAGES" | "READING_COMPLETED_BOOKS" | "EXAM_MATERIAL_CYCLE_COMPLETED" | "EXAM_OVERALL_PROGRESS" | "VOCAB_MASTERED_TERMS" | "WORK_RECORD_COUNT" | "WORK_EVALUATION_PERIOD_COMPLETED";
+        MilestoneType: "CONSECUTIVE_DAYS" | "TOTAL_RECORD_DAYS" | "READING_TOTAL_PAGES" | "READING_COMPLETED_BOOKS" | "EXAM_OVERALL_PROGRESS" | "VOCAB_MASTERED_TERMS" | "WORK_RECORD_COUNT" | "WORK_EVALUATION_PERIOD_COMPLETED";
         /** MonthlyReportUpdateRequest */
         MonthlyReportUpdateRequest: {
             /** Target Goal Text */
@@ -4767,27 +4464,6 @@ export interface components {
          * @enum {string}
          */
         PassingScoreType: "PERCENTAGE" | "RAW_SCORE";
-        /** PlanBaselineRead */
-        PlanBaselineRead: {
-            /** Id */
-            id: number;
-            /** Material Id */
-            material_id: number;
-            /**
-             * Effective From
-             * Format: date
-             */
-            effective_from: string;
-            /** Baseline Daily Quota */
-            baseline_daily_quota: number;
-            /** Remaining At Baseline */
-            remaining_at_baseline: number;
-            /** Plan Days At Baseline */
-            plan_days_at_baseline: number;
-            /** Planned Cycles At Baseline */
-            planned_cycles_at_baseline: number;
-            reason: components["schemas"]["BaselineReason"];
-        };
         /**
          * PreviousEntryRead
          * @description 「前回の記録」ヒント表示（仕様書6.5改、記録画面改善タスク2026-09-17）。
@@ -4803,27 +4479,6 @@ export interface components {
             record_date: string;
             /** Body */
             body: string;
-        };
-        /**
-         * ProgressAnalyticsRead
-         * @description GET /analytics/progress（仕様書6.8「進捗」タブ）。
-         */
-        ProgressAnalyticsRead: {
-            /** Materials */
-            materials: components["schemas"]["MaterialProgressTrendRead"][];
-        };
-        /**
-         * ProgressPointRead
-         * @description 累積完了量の1点。実績系列・計画線系列の双方で共通の形状を使う。
-         */
-        ProgressPointRead: {
-            /**
-             * Record Date
-             * Format: date
-             */
-            record_date: string;
-            /** Cumulative Completed */
-            cumulative_completed: number;
         };
         /**
          * ProgressRegisterRequest
@@ -5022,16 +4677,6 @@ export interface components {
             sample_count: number;
         };
         /**
-         * QualityTrendSeriesRead
-         * @description 周回別に分離された品質指標の系列（14.3）。
-         */
-        QualityTrendSeriesRead: {
-            /** Cycle Number */
-            cycle_number: number;
-            /** Points */
-            points: components["schemas"]["QualityTrendPointRead"][];
-        };
-        /**
          * QuickRecordSettingsRead
          * @description ひとこと記録モード（開発Todo「ひとこと記録」v1.0）の設定。
          *
@@ -5167,33 +4812,6 @@ export interface components {
             answer_count: number;
             /** Correct Count */
             correct_count: number;
-        };
-        /**
-         * QuotaItemRead
-         * @description 日次記録画面（SC-06/SC-07）の実績入力行に必要な教材情報（仕様書6.5）。
-         *
-         *     unit_label・quality_metric_type は、投下量の単位表示と品質指標の入力形式切替
-         *     （客観正答率/自己採点得点率＝0〜100の数値、主観的手応え＝5段階選択、NONE＝入力欄なし）
-         *     をフロントエンド側で判定するために含める（14.1、技術選定書4.5「品質指標の入力形式切替」）。
-         */
-        QuotaItemRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Unit Label */
-            unit_label: string;
-            /** Current Cycle */
-            current_cycle: number;
-            /** Planned Cycles */
-            planned_cycles: number;
-            /** Daily Quota */
-            daily_quota: number;
-            quality_metric_type: components["schemas"]["QualityMetricType"];
-            /** Goal Id */
-            goal_id: number;
-            /** Goal Name */
-            goal_name: string;
         };
         /**
          * ReadingChatRequest
@@ -5960,41 +5578,12 @@ export interface components {
             /** Minutes */
             minutes: number;
         };
-        /**
-         * SpeedAnalyticsRead
-         * @description GET /analytics/speed（仕様書6.8「実効速度」タブ、ANL-06）。
-         */
-        SpeedAnalyticsRead: {
-            /** Materials */
-            materials: components["schemas"]["MaterialSpeedTrendRead"][];
-        };
-        /** SpeedTrendPointRead */
-        SpeedTrendPointRead: {
-            /**
-             * Record Date
-             * Format: date
-             */
-            record_date: string;
-            /** Speed */
-            speed: number;
-        };
-        /** SpeedTrendSeriesRead */
-        SpeedTrendSeriesRead: {
-            /** Cycle Number */
-            cycle_number: number;
-            /** Points */
-            points: components["schemas"]["SpeedTrendPointRead"][];
-        };
         /** StudyLogInput */
         StudyLogInput: {
             /** Material Id */
             material_id: number;
             /** Minutes */
             minutes?: number | null;
-            /** Amount Completed */
-            amount_completed: number;
-            /** Cycle Number */
-            cycle_number?: number | null;
             /** Quality Value */
             quality_value?: number | null;
         };
@@ -6006,10 +5595,6 @@ export interface components {
             material_id: number;
             /** Minutes Spent */
             minutes_spent: number | null;
-            /** Amount Completed */
-            amount_completed: number;
-            /** Cycle Number */
-            cycle_number: number;
             /** Quality Value */
             quality_value: number | null;
         };
@@ -6130,45 +5715,6 @@ export interface components {
             /** Frontend Libraries */
             frontend_libraries: components["schemas"]["LibraryInfoRead"][];
         };
-        /** ThresholdSettingsRead */
-        ThresholdSettingsRead: {
-            /** Warning Ratio */
-            warning_ratio: number;
-            /** Replan Overrun Days */
-            replan_overrun_days: number;
-        };
-        /** ThresholdSettingsUpdate */
-        ThresholdSettingsUpdate: {
-            /** Warning Ratio */
-            warning_ratio?: number | null;
-            /** Replan Overrun Days */
-            replan_overrun_days?: number | null;
-        };
-        /**
-         * TodayQuotaEntryRead
-         * @description 本日のノルマ（仕様書6.1「進行中の全教材について、目標分量・目標時間・
-         *     使用予定スロット・現在周回を一覧」）。使用予定スロットはavailable_slot_namesを参照する。
-         */
-        TodayQuotaEntryRead: {
-            /** Material Id */
-            material_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Current Cycle */
-            current_cycle: number;
-            /** Planned Cycles */
-            planned_cycles: number;
-            /** Daily Quota */
-            daily_quota: number;
-            /** Unit Label */
-            unit_label: string;
-            /** Target Minutes */
-            target_minutes: number | null;
-            /** Goal Id */
-            goal_id: number;
-            /** Goal Name */
-            goal_name: string;
-        };
         /** TodayRead */
         TodayRead: {
             /**
@@ -6177,6 +5723,34 @@ export interface components {
              */
             logical_date: string;
             record_state: components["schemas"]["RecordState"] | null;
+        };
+        /**
+         * TodayScheduleItemRead
+         * @description 本日のノルマ（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-03）。
+         *     数量（目標分量・目標時間・現在周回）は廃止し、本日の報告対象になる作業項目
+         *     （ScheduleItem）の一覧とする。判定は`GET /records/{date}/schedule-items`と同じ
+         *     （CLAUDE.md DRYの原則）。対象は資格試験目標のみ。
+         */
+        TodayScheduleItemRead: {
+            /** Schedule Item Id */
+            schedule_item_id: number;
+            /** Title */
+            title: string;
+            /**
+             * Planned Start Date
+             * Format: date
+             */
+            planned_start_date: string;
+            /**
+             * Planned End Date
+             * Format: date
+             */
+            planned_end_date: string;
+            status: components["schemas"]["ScheduleItemStatus"];
+            /** Goal Id */
+            goal_id: number;
+            /** Goal Name */
+            goal_name: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -7296,37 +6870,6 @@ export interface operations {
             };
         };
     };
-    get_baselines_api_v1_goals__goal_id__baselines_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlanBaselineRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_goal_roadmap_api_v1_goals__goal_id__roadmap_get: {
         parameters: {
             query?: never;
@@ -7899,37 +7442,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MaterialRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_cycle_progress_api_v1_materials__material_id__cycles_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaterialCycleProgressRead"][];
                 };
             };
             /** @description Validation Error */
@@ -9667,37 +9179,6 @@ export interface operations {
             };
         };
     };
-    get_quota_api_v1_records__target_date__quota_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                target_date: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QuotaItemRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_comment_api_v1_records__target_date__comments_post: {
         parameters: {
             query?: never;
@@ -10645,130 +10126,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QualityAnalyticsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_progress_analytics_api_v1_analytics_progress_get: {
-        parameters: {
-            query: {
-                goal_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProgressAnalyticsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_forecast_analytics_api_v1_analytics_forecast_get: {
-        parameters: {
-            query: {
-                goal_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ForecastAnalyticsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_speed_analytics_api_v1_analytics_speed_get: {
-        parameters: {
-            query: {
-                goal_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SpeedAnalyticsRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_gantt_analytics_api_v1_analytics_gantt_get: {
-        parameters: {
-            query: {
-                goal_id: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GanttAnalyticsRead"];
                 };
             };
             /** @description Validation Error */

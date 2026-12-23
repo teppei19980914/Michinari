@@ -3,6 +3,7 @@
 | 版 | 日付 | 内容 |
 | --- | --- | --- |
 | 1.0 | 2026-12-17 | 初版。技術検証・懸念点の洗い出しを経て決定事項を確定 |
+| 1.1 | 2026-12-17 | 着手前の全ソースコード再スキャンで新規判明した依存（節目のお祝い機能・道のりマップ機能）を反映。D-13〜D-15・開発単位分割案を改訂 |
 
 本書は、資格試験（EXAM）目標の教材が持つ「分量の単位」「総量（1周分）」「予定周回数」を廃止し、
 日次ノルマ・進捗率・完了予測・リプランのすべてを「スケジュール・ガントチャート機能」
@@ -50,6 +51,9 @@
 | D-10 | リプランの起点 | 資格試験のリプランは、スケジュール画面＋AI修正案（`schedule_revision_service`、既存機能）に一本化する。新規の承認フローは追加しない |
 | D-11 | ダッシュボード | `dashboard.py`のゴールカード組み立てで、Material依存部分（進捗率・ノルマ・完了予測の算出呼び出し）とカテゴリ共通部分（連続報告日数・直近報告率・バッファ使用率・週次実績集計）が同一関数内に混在しているため、切り分けてMaterial依存部分のみ削除する。READING/WORKのダッシュボード表示に影響を与えないことをテストで保証する |
 | D-12 | 教材作成フォーム | 目標作成ウィザード・教材編集画面から、分量の単位・総量・予定周回数の入力欄を削除する |
+| D-13 | 節目のお祝い | `EXAM_MATERIAL_CYCLE_COMPLETED`（教材1周完了）は周回という単位が無くなるため廃止する。`EXAM_OVERALL_PROGRESS`（目標全体の進捗率）は存続させ、算出元を「Material総量に対する累積完了量」から「その目標に属する`ScheduleItem`のうち`status=DONE`の件数÷全件数」（D-14と同じ比率、新設する共通ユーティリティを両機能で共有）に差し替える。`ScheduleItem`が1件も無い目標は進捗率0%として扱う |
+| D-14 | 道のりマップ | 資格試験（EXAM）の「山」の可視化は、D-13と同じ「`ScheduleItem`の完了件数比率」を進捗指標として使う（総量ベースの累積完了率を置き換え）。READING/WORKの道のりマップは無関係・変更なし |
+| D-15 | 周回別分析の整理 | `material_service.py`の周回ごとの速度・品質一覧APIは周回概念の廃止に伴い廃止する。`metrics_service.py`の周回ごとの品質トレンドは、グルーピング単位を「周回番号」から「記録日」に変更して存続させる（品質指標自体はD-02によりMaterialの設定として維持するため、傾向把握の価値は残す） |
 
 ---
 
@@ -71,6 +75,11 @@
 - `backend/app/services/ai_context_exam.py`：教材分量の埋め込み（複数箇所）をスケジュール行ベースに差し替え
 - `backend/app/services/export_service_exam.py`：エクスポート内容を同様に差し替え
 - `backend/app/services/goal_service.py`：`record_baseline_for_material`等のPlanBaseline関連処理を削除
+- `backend/app/services/milestone_service_exam.py`：`EXAM_MATERIAL_CYCLE_COMPLETED`判定を削除、`EXAM_OVERALL_PROGRESS`判定をD-13の新指標に差し替え
+- `backend/app/models/milestone.py`：`milestone_key`の形式（`"{material_id}:{cycle_number}"`）を目標単位の進捗率節目用の形式に整理
+- `backend/app/services/roadmap_service.py`：EXAM（山）セクションの進捗率算出をD-14の新指標に差し替え
+- `backend/app/services/material_service.py`（320-360付近）：周回ごとの速度・品質一覧APIを削除（D-15）
+- `backend/app/services/metrics_service.py`（362-408付近）：周回ごとの品質トレンドを記録日グルーピングに変更（D-15）
 
 ### バックエンド：API・スキーマ
 - `backend/app/api/materials.py`・`backend/app/schemas/material.py`：3フィールド・派生フィールド（`total_work`/`current_cycle`/`remaining`/`progress_rate`等）を削除
@@ -83,12 +92,15 @@
 - `frontend/src/features/analytics/GanttTab.tsx`・`ganttGeometry.ts`・`ProgressTab.tsx`・`SpeedTrendTab.tsx`：教材ガント・進捗率・速度トレンド表示を削除
 - `frontend/src/features/dashboard/TodayQuotaSection.tsx`：数量ベース表示をスケジュール行一覧表示に差し替え
 - `frontend/src/features/record/StudyLogCard.tsx`・`StudyLogSummaryList.tsx`：分量入力欄を削除し、時間入力のみに簡略化
+- `frontend/src/features/dashboard/StatsSummary.tsx`：節目のお祝い・進捗率表示をD-13の新指標に合わせて改修
 - `frontend/src/types/api.d.ts`：`openapi-typescript`で再生成（手で編集しない）
 - `frontend/src/locales/ja.json`・`en.json`：削除する文言の整理、新しい「今日のノルマ」表示文言の追加
 
 ### テスト
 - バックエンド36ファイル・約236箇所、フロントエンド16ファイル・約84箇所（事前調査の概算）。
   Material生成を伴うテストの大半で型・デフォルト値の見直しが必要。
+- `backend/tests/test_milestone_service_exam.py`・`backend/tests/test_roadmap_service.py`：
+  着手前の全ソースコード再スキャンで判明した追加分（D-13・D-14対応）。
 
 ---
 
@@ -104,10 +116,11 @@
 ## 5. 開発単位分割案（着手順）
 
 1. **単位1：日次実績・教材モデルの簡略化**（D-02・D-04・D-05・D-12、マイグレーション含む）
-2. **単位2：計算エンジンの廃止**（D-06、cycle_service・quota_service・speed_service廃止、metrics_serviceの切り分け）
-3. **単位3：ダッシュボード・分析画面の作り直し**（D-03・D-07・D-11）
-4. **単位4：AI・エクスポートの差し替え**（D-09）
-5. **単位5：リプラン履歴の統合**（D-08、PlanBaseline廃止・ScheduleRevisionProposalへの一本化確認）
+2. **単位2：計算エンジンの廃止**（D-06・D-15、cycle_service・quota_service・speed_service廃止、metrics_serviceの切り分け）
+3. **単位3：節目のお祝い・道のりマップの再定義**（D-13・D-14。`ScheduleItem`完了件数比率を算出する共通ユーティリティを新設し、milestone_service_exam・roadmap_serviceの両方から利用する。単位2完了後、cycle_service依存が無くなった状態で着手する）
+4. **単位4：ダッシュボード・分析画面の作り直し**（D-03・D-07・D-11）
+5. **単位5：AI・エクスポートの差し替え**（D-09）
+6. **単位6：リプラン履歴の統合**（D-08、PlanBaseline廃止・ScheduleRevisionProposalへの一本化確認）
 
 各単位の着手時に、本書2章の該当D-IDと影響範囲（3章）を入力として、単位ごとの開発Todoを
 別途作成する。

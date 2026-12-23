@@ -6,9 +6,17 @@ S02、`export_service.py`からの分割）。
 import datetime as dt
 from collections.abc import Callable
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.constants.enums import AiPurpose, ChatRole, Granularity, PassingScoreType, RecordState
+from app.constants.enums import (
+    AiPurpose,
+    ChatRole,
+    Granularity,
+    PassingScoreType,
+    RecordState,
+    ScheduleRevisionDecision,
+)
 from app.constants.export_markdown import (
     EXPORT_DEFAULT_TITLE,
     EXPORT_HEADING_AI_DIALOGUE,
@@ -42,7 +50,6 @@ from app.constants.export_markdown import (
     EXPORT_TABLE_HEAD_EXAM_RESULTS,
     EXPORT_TABLE_HEAD_MATERIALS,
     EXPORT_TABLE_HEAD_REPLAN,
-    EXPORT_UNIT_CYCLE,
     EXPORT_UNIT_DAYS,
     EXPORT_UNIT_HOURS,
     EXPORT_UNIT_MINUTES_PER_DAY,
@@ -57,25 +64,18 @@ from app.models.record import (
     StudyLog,
     WeeklySummary,
 )
+from app.models.schedule import ScheduleItem
+from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
 from app.services import (
-    baseline_service,
-    cycle_service,
-    goal_service,
     material_service,
     metrics_service,
     recap_service,
     retrospective_service,
+    schedule_revision_service,
 )
 from app.services.export_service_common import ExportSelection
 
 _RESULT_LABELS = {"PASS": "合格", "FAIL": "不合格", "PENDING": "未判定"}
-_REASON_LABELS = {
-    "INITIAL": "初期設定",
-    "REPLAN": "リプラン",
-    "EXAM_DATE_FIXED": "受験日確定",
-    "MATERIAL_CHANGED": "教材変更",
-    "CYCLE_CHANGED": "周回数変更",
-}
 
 
 def _build_goal_and_subjects(goal: Goal) -> tuple[dict, list[dict]]:
@@ -112,18 +112,21 @@ def _format_passing_score(subject_data: dict) -> str:
 
 
 def _build_materials(session: Session, materials: list[Material]) -> list[dict]:
+    """教材構成（総量・周回は廃止済み、開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+    D-02・D-12）。投下時間は実績（StudyLog.minutes_spent）の合計を使う。
+    """
     result = []
     for material in materials:
-        progress = cycle_service.get_material_progress(session, material)
-        completed_cycles = cycle_service.compute_completed_cycles(material, progress)
+        total_minutes = (
+            session.query(func.sum(StudyLog.minutes_spent))
+            .filter(StudyLog.material_id == material.id)
+            .scalar()
+            or 0
+        )
         result.append(
             {
                 "name": material.name,
-                "unit": material.unit_label,
-                "total_amount": material.total_amount,
-                "planned_cycles": material.planned_cycles,
-                "completed_amount": progress.completed,
-                "completed_cycles": completed_cycles,
+                "total_minutes": total_minutes,
                 "start_date": material.start_date.isoformat(),
                 "due_date": material.due_date.isoformat(),
                 "required_block_minutes": material.required_block_minutes,
@@ -147,7 +150,9 @@ def _build_summary(
         "buffer_usage_rate": metrics_service.compute_buffer_usage_rate(
             session, goal, today, treat_holiday_as_buffer
         ),
-        "replan_count": metrics_service.compute_replan_count(session, goal),
+        # リプラン回数は承認済みのスケジュール修正件数（旧metrics_service.compute_replan_count
+        # 〈plan_baselineの件数〉の代替、D-08）。
+        "replan_count": schedule_revision_service.count_approved_changes(session, goal),
         "average_minutes_per_day": (total_minutes / study_days) if study_days else 0.0,
     }
 
@@ -166,8 +171,6 @@ def _build_daily_records(session: Session, goal: Goal) -> list[dict]:
             DailyRecord.record_date,
             StudyLog.material_id,
             StudyLog.minutes_spent,
-            StudyLog.amount_completed,
-            StudyLog.cycle_number,
             StudyLog.quality_value,
         )
         .join(StudyLog, StudyLog.daily_record_id == DailyRecord.id)
@@ -180,47 +183,64 @@ def _build_daily_records(session: Session, goal: Goal) -> list[dict]:
             "date": record_date.isoformat(),
             "material": material_names[material_id],
             "minutes": minutes,
-            "amount": amount,
-            "cycle": cycle,
             "quality": quality,
         }
-        for record_date, material_id, minutes, amount, cycle, quality in rows
+        for record_date, material_id, minutes, quality in rows
     ]
 
 
 def _build_quality_trend(session: Session, materials: list[Material]) -> list[dict]:
+    """品質指標の推移（記録日別、月次集約、D-15でグルーピング単位を周回別から変更）。"""
     result = []
     for material in materials:
-        trend = metrics_service.compute_quality_trend(session, material.id, Granularity.MONTH)
-        for cycle_number in sorted(trend):
-            result.append(
-                {
-                    "material": material.name,
-                    "cycle": cycle_number,
-                    "series": [
-                        {"date": point.period_start.isoformat(), "value": point.value}
-                        for point in trend[cycle_number]
-                    ],
-                }
-            )
+        points = metrics_service.compute_quality_trend(session, material.id, Granularity.MONTH)
+        if not points:
+            continue
+        result.append(
+            {
+                "material": material.name,
+                "series": [
+                    {"date": point.period_start.isoformat(), "value": point.value}
+                    for point in points
+                ],
+            }
+        )
     return result
 
 
 def _build_replan_history(session: Session, goal: Goal) -> list[dict]:
-    baselines = goal_service.get_baselines(session, goal)
-    changes = baseline_service.compute_baseline_changes(baselines)
-    material_names = {material.id: material.name for material in goal.materials}
+    """リプラン履歴（承認済みのスケジュール修正、D-08でPlanBaselineから
+    ScheduleRevisionProposalItemへ置き換え）。"""
+    rows = (
+        session.query(ScheduleRevisionProposalItem, ScheduleItem.title)
+        .join(
+            ScheduleRevisionProposal,
+            ScheduleRevisionProposalItem.proposal_id == ScheduleRevisionProposal.id,
+        )
+        .join(ScheduleItem, ScheduleRevisionProposalItem.schedule_item_id == ScheduleItem.id)
+        .filter(
+            ScheduleRevisionProposal.goal_id == goal.id,
+            ScheduleRevisionProposalItem.decision == ScheduleRevisionDecision.APPROVED,
+        )
+        .order_by(ScheduleRevisionProposalItem.decided_at)
+        .all()
+    )
     return [
         {
-            "date": change.effective_from.isoformat(),
-            "material": material_names.get(change.material_id, ""),
-            "reason": change.reason.value,
-            "quota_before": change.quota_before,
-            "quota_after": change.quota_after,
-            "remaining": change.remaining_at_baseline,
-            "plan_days": change.plan_days_at_baseline,
+            "date": change.decided_at.isoformat() if change.decided_at else "",
+            "item": title,
+            "before_period": (
+                f"{change.before_planned_start_date.isoformat()}〜"
+                f"{change.before_planned_end_date.isoformat()}"
+            ),
+            "after_period": (
+                f"{change.applied_planned_start_date.isoformat()}〜"
+                f"{change.applied_planned_end_date.isoformat()}"
+                if change.applied_planned_start_date is not None
+                else ""
+            ),
         }
-        for change in changes
+        for change, title in rows
     ]
 
 
@@ -396,14 +416,11 @@ def _render_study_volume_section(data: dict) -> str:
 
 def _render_materials_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {m['name']} | {m['total_amount']}{m['unit']} | {m['planned_cycles']} | "
-        f"{m['completed_cycles']} | {m['due_date']} |"
+        f"| {m['name']} | {m['total_minutes'] / 60:.1f}{EXPORT_UNIT_HOURS} | {m['due_date']} |"
         for m in data["materials"]
     )
     return (
-        f"{EXPORT_HEADING_MATERIALS}\n\n"
-        f"{EXPORT_TABLE_HEAD_MATERIALS}\n| --- | --- | --- | --- | --- |\n"
-        f"{rows}"
+        f"{EXPORT_HEADING_MATERIALS}\n\n{EXPORT_TABLE_HEAD_MATERIALS}\n| --- | --- | --- |\n{rows}"
     )
 
 
@@ -411,7 +428,7 @@ def _render_quality_trend_section(data: dict) -> str:
     lines = []
     for entry in data["quality_trend"]:
         points = "、".join(f"{p['date']}: {p['value']:.1f}" for p in entry["series"])
-        lines.append(f"- {entry['material']} {entry['cycle']}{EXPORT_UNIT_CYCLE}: {points}")
+        lines.append(f"- {entry['material']}: {points}")
     return f"{EXPORT_HEADING_QUALITY_TREND}\n\n" + (
         "\n".join(lines) or EXPORT_PLACEHOLDER_NO_RECORDS
     )
@@ -419,13 +436,12 @@ def _render_quality_trend_section(data: dict) -> str:
 
 def _render_replan_history_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {r['date']} | {r['material']} | {_REASON_LABELS.get(r['reason'], r['reason'])} | "
-        f"{r['quota_before']} → {r['quota_after']} |"
+        f"| {r['date']} | {r['item']} | {r['before_period']} → {r['after_period']} |"
         for r in data["replan_history"]
     )
     return (
         f"{EXPORT_HEADING_REPLAN_HISTORY}\n\n"
-        f"{EXPORT_TABLE_HEAD_REPLAN}\n| --- | --- | --- | --- |\n"
+        f"{EXPORT_TABLE_HEAD_REPLAN}\n| --- | --- | --- |\n"
         f"{rows}"
     )
 
@@ -445,14 +461,14 @@ def _render_recap_themes_section(data: dict) -> str:
 
 def _render_daily_records_section(data: dict) -> str:
     rows = "\n".join(
-        f"| {r['date']} | {r['material']} | {r['minutes'] or '-'} | {r['amount']} | "
-        f"{r['cycle']} | {r['quality'] if r['quality'] is not None else '-'} |"
+        f"| {r['date']} | {r['material']} | {r['minutes'] or '-'} | "
+        f"{r['quality'] if r['quality'] is not None else '-'} |"
         for r in data["daily_records"]
     )
     return (
         f"{EXPORT_HEADING_APPENDIX_DAILY_RECORDS}\n\n"
         f"{EXPORT_TABLE_HEAD_DAILY_RECORDS}\n"
-        "| --- | --- | --- | --- | --- | --- |\n"
+        "| --- | --- | --- | --- |\n"
         f"{rows}"
     )
 

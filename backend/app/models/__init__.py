@@ -11,7 +11,7 @@ from app.models.goal import (
     GoalStatusHistory,
     LoadProfile,
 )
-from app.models.material import Material, MaterialSubject, PlanBaseline
+from app.models.material import Material, MaterialSubject
 from app.models.milestone import GoalMilestoneAchievement
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.models.quiz import QuizAnswerLog, QuizQuestion
@@ -66,7 +66,6 @@ __all__ = [
     "GoalConsultationLog",
     "Material",
     "MaterialSubject",
-    "PlanBaseline",
     "DailyRecord",
     "StudyLog",
     "Book",

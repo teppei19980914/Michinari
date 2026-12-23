@@ -13,7 +13,9 @@ type StatsSummaryProps = {
   reportRateWindowDays: number
 }
 
-/** 統計サマリ（仕様書6.1「連続報告日数、直近30日の報告率、バッファ消費率、実効速度」）。
+/** 統計サマリ（仕様書6.1「連続報告日数、直近30日の報告率、バッファ消費率」）。実効速度は
+ * 教材分量の廃止に伴い算出根拠が無くなったため廃止した（開発Todo_資格試験教材分量廃止・
+ * スケジュール統合_v1.0 D-06）。
  * 連続報告日数・報告率・予備日消費率は目標開始日を起点に算出するため、目標ごとに表示する。
  * 予備日消費率は資格試験目標にのみ表示する（読書・仕事目標は日種別による計画運用の対象外の
  * ため。statsVisibility.ts参照）。
@@ -62,18 +64,6 @@ export function StatsSummary({ goalStats, goalCards, reportRateWindowDays }: Sta
                 </div>
               )}
             </dl>
-            {stats.material_speeds.length > 0 && (
-              <ul className="mt-1 text-xs text-text-faint">
-                {stats.material_speeds.map((entry) => (
-                  <li key={entry.material_id}>
-                    {t('dashboard.stats.effectiveSpeed')}（{entry.material_name}）：
-                    {entry.speed === null
-                      ? t('dashboard.stats.effectiveSpeedUnavailable')
-                      : `${entry.speed.toFixed(2)}${entry.unit_label}${t('dashboard.stats.perHour')}`}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         ))}
       </div>

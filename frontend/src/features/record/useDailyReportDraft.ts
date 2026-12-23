@@ -36,14 +36,14 @@ type IncomingDraftValues = {
  * （CODING_RULES.md「①DRYの原則」）。 */
 function computeIncomingDraftValues(queries: DailyRecordQueries): IncomingDraftValues | null {
   const recordData = queries.record.data
-  const quotaData = queries.quota.data
+  const examMaterialsData = queries.examMaterials.data
   const readingBooksData = queries.readingBooks.data
   const workAssignmentsData = queries.workAssignments.data
   const goalsData = queries.goals.data
   const scheduleItemsData = queries.scheduleItems.data
   if (
     !recordData ||
-    !quotaData ||
+    !examMaterialsData ||
     !readingBooksData ||
     !workAssignmentsData ||
     !goalsData ||
@@ -52,7 +52,7 @@ function computeIncomingDraftValues(queries: DailyRecordQueries): IncomingDraftV
     return null
   }
   return {
-    studyLogValues: initStudyLogFormValues(quotaData, recordData.study_logs),
+    studyLogValues: initStudyLogFormValues(examMaterialsData, recordData.study_logs),
     readingLogValues: initReadingLogFormValues(
       readingBooksData.map((entry) => entry.book),
       recordData.reading_logs,
@@ -96,7 +96,7 @@ function useHydrateDraftOnce(
   queries: DailyRecordQueries,
 ): void {
   const recordData = queries.record.data
-  const quotaData = queries.quota.data
+  const examMaterialsData = queries.examMaterials.data
   const readingBooksData = queries.readingBooks.data
   const workAssignmentsData = queries.workAssignments.data
   const goalsData = queries.goals.data
@@ -120,7 +120,7 @@ function useHydrateDraftOnce(
   }, [
     hydrated,
     recordData,
-    quotaData,
+    examMaterialsData,
     readingBooksData,
     workAssignmentsData,
     goalsData,
@@ -141,7 +141,7 @@ function useMergeNewlyCreatedEntries(
   queries: DailyRecordQueries,
 ): void {
   const recordData = queries.record.data
-  const quotaData = queries.quota.data
+  const examMaterialsData = queries.examMaterials.data
   const readingBooksData = queries.readingBooks.data
   const workAssignmentsData = queries.workAssignments.data
   const goalsData = queries.goals.data
@@ -192,7 +192,7 @@ function useMergeNewlyCreatedEntries(
   }, [
     draftState.hydrated,
     recordData,
-    quotaData,
+    examMaterialsData,
     readingBooksData,
     workAssignmentsData,
     goalsData,

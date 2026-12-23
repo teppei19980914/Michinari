@@ -13,13 +13,12 @@ import pytest
 
 from app.constants.enums import (
     GoalCategory,
-    GoalStatus,
     QualityMetricType,
     RecordState,
 )
 from app.models.material import Material
 from app.models.record import DailyRecord, WeeklySummary
-from app.services import cycle_service, record_service_common, record_service_exam
+from app.services import record_service_common, record_service_exam
 from app.services.exceptions import (
     BackdateLimitExceededError,
     ImmutableRecordError,
@@ -36,9 +35,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         due_date_is_manual=True,
@@ -53,13 +49,7 @@ def _make_material(session, goal, **overrides):
 
 
 def _log(material_id, **overrides):
-    defaults = dict(
-        material_id=material_id,
-        minutes=None,
-        amount_completed=10,
-        cycle_number=1,
-        quality_value=None,
-    )
+    defaults = dict(material_id=material_id, minutes=None, quality_value=None)
     defaults.update(overrides)
     return StudyLogItem(**defaults)
 
@@ -73,12 +63,12 @@ def test_register_progress_creates_record_and_study_log(seeded_session):
     today = dt.date(2026, 3, 10)
 
     record = record_service_common.register_progress(
-        seeded_session, today, [_log(material.id, cycle_number=None)], today
+        seeded_session, today, [_log(material.id, minutes=30)], today
     )
 
     assert record.exam_record_state == RecordState.PROGRESS_ONLY
     assert len(record.study_logs) == 1
-    assert record.study_logs[0].cycle_number == 1  # 既定値=算出された現在周回（Phase4完了条件）
+    assert record.study_logs[0].minutes_spent == 30
 
 
 def test_register_progress_updates_existing_study_log_for_same_material(seeded_session):
@@ -90,12 +80,11 @@ def test_register_progress_updates_existing_study_log_for_same_material(seeded_s
     record = record_service_common.register_progress(
         seeded_session,
         today,
-        [_log(material.id, minutes=45, amount_completed=15)],
+        [_log(material.id, minutes=45)],
         today,
     )
 
     assert len(record.study_logs) == 1
-    assert record.study_logs[0].amount_completed == 15
     assert record.study_logs[0].minutes_spent == 45
 
 
@@ -131,9 +120,9 @@ def test_finalize_record_duplicate_goal_in_diary_entries_last_one_wins(seeded_se
     assert entries[0].diary_body == "2件目"
 
 
-def test_register_progress_time_not_entered_is_excluded_from_speed_by_design(seeded_session):
+def test_register_progress_time_not_entered_is_stored_as_null_not_zero(seeded_session):
     """投下時間の入力が無くても登録自体は成立し、投下時間はNULL（0ではない）となる
-    （実効速度算出からの除外はspeed_service側の責務、ロジック・プロンプト編8.4）。"""
+    （「未入力」と「0分」を区別するため、ロジック・プロンプト編8.4）。"""
     goal = _make_goal(seeded_session)
     material = _make_material(seeded_session, goal)
     today = dt.date(2026, 3, 10)
@@ -142,33 +131,6 @@ def test_register_progress_time_not_entered_is_excluded_from_speed_by_design(see
         seeded_session, today, [_log(material.id, minutes=None)], today
     )
     assert record.study_logs[0].minutes_spent is None
-
-
-def test_register_progress_cycle_number_override_is_respected(seeded_session):
-    """周回番号の既定値は算出値だが、利用者が明示指定した値で上書きできる（Phase4完了条件）。
-
-    total_amount=10・planned_cycles=2の教材で1周目(10)を完了させると、既定値としての
-    現在周回は2に進む。この状態で2件目のstudy_logにcycle_number=1を明示指定すると、
-    既定値(2)ではなく指定値(1)が保存されることを検証する。
-    """
-    goal = _make_goal(seeded_session)
-    material = _make_material(seeded_session, goal, total_amount=10.0, planned_cycles=2)
-    today = dt.date(2026, 3, 10)
-
-    record_service_common.register_progress(
-        seeded_session, today, [_log(material.id, amount_completed=10, cycle_number=None)], today
-    )
-    assert cycle_service.get_material_progress(seeded_session, material).current_cycle == 2
-
-    tomorrow = today + dt.timedelta(days=1)
-    record = record_service_common.register_progress(
-        seeded_session,
-        tomorrow,
-        [_log(material.id, amount_completed=2, cycle_number=1)],
-        tomorrow,
-    )
-
-    assert record.study_logs[0].cycle_number == 1
 
 
 def test_subjective_quality_rejects_non_integer_value(seeded_session):
@@ -346,89 +308,6 @@ def test_quality_rejects_value_when_metric_type_is_none(seeded_session):
         record_service_common.register_progress(
             seeded_session, today, [_log(material.id, quality_value=50)], today
         )
-
-
-# --- 日次ノルマ（GET /records/{date}/quota） ---
-
-
-def test_compute_daily_quota_includes_active_goal_materials_before_due_date(seeded_session):
-    goal = _make_goal(seeded_session, status=GoalStatus.ACTIVE)
-    material = _make_material(
-        seeded_session,
-        goal,
-        due_date=dt.date(2026, 3, 31),
-        total_amount=100.0,
-        planned_cycles=1,
-        unit_label="問",
-        quality_metric_type=QualityMetricType.SUBJECTIVE,
-    )
-    target_date = dt.date(2026, 3, 10)  # 火曜（平日=PLAN既定）
-
-    items = record_service_exam.compute_daily_quota(seeded_session, target_date)
-
-    assert len(items) == 1
-    assert items[0].material_id == material.id
-    assert items[0].daily_quota > 0
-    # 実績入力欄（SC-06/SC-07）の単位表示・品質指標の入力形式切替に必要な値（仕様書6.5）。
-    assert items[0].unit_label == "問"
-    assert items[0].quality_metric_type == QualityMetricType.SUBJECTIVE
-    # 複数目標が同時進行する場合の表示グルーピング（ダッシュボード/日次報告）に必要な値。
-    assert items[0].goal_id == goal.id
-    assert items[0].goal_name == goal.name
-
-
-def test_compute_daily_quota_attributes_each_material_to_its_own_goal(seeded_session):
-    """複数目標が同時進行する場合、教材ごとに正しい目標へ帰属すること（L-04関連）。"""
-    goal_a = _make_goal(seeded_session, name="目標A")
-    goal_b = _make_goal(seeded_session, name="目標B")
-    material_a = _make_material(seeded_session, goal_a, due_date=dt.date(2026, 3, 31))
-    material_b = _make_material(seeded_session, goal_b, due_date=dt.date(2026, 3, 31))
-    target_date = dt.date(2026, 3, 10)
-
-    items = record_service_exam.compute_daily_quota(seeded_session, target_date)
-
-    items_by_material = {item.material_id: item for item in items}
-    assert items_by_material[material_a.id].goal_id == goal_a.id
-    assert items_by_material[material_a.id].goal_name == "目標A"
-    assert items_by_material[material_b.id].goal_id == goal_b.id
-    assert items_by_material[material_b.id].goal_name == "目標B"
-
-
-def test_compute_daily_quota_excludes_past_due_material(seeded_session):
-    goal = _make_goal(seeded_session, status=GoalStatus.ACTIVE)
-    _make_material(seeded_session, goal, due_date=dt.date(2026, 3, 1))
-
-    items = record_service_exam.compute_daily_quota(seeded_session, dt.date(2026, 3, 10))
-    assert items == []
-
-
-def test_compute_daily_quota_excludes_material_before_start_date(seeded_session):
-    goal = _make_goal(seeded_session, status=GoalStatus.ACTIVE)
-    _make_material(
-        seeded_session,
-        goal,
-        start_date=dt.date(2026, 4, 1),
-        due_date=dt.date(2026, 12, 31),
-    )
-
-    items = record_service_exam.compute_daily_quota(seeded_session, dt.date(2026, 3, 10))
-    assert items == []
-
-
-def test_compute_daily_quota_excludes_inactive_goal(seeded_session):
-    goal = _make_goal(seeded_session, status=GoalStatus.PAUSED)
-    _make_material(seeded_session, goal, due_date=dt.date(2026, 12, 31))
-
-    items = record_service_exam.compute_daily_quota(seeded_session, dt.date(2026, 3, 10))
-    assert items == []
-
-
-def test_compute_daily_quota_excludes_inactive_material(seeded_session):
-    goal = _make_goal(seeded_session, status=GoalStatus.ACTIVE)
-    _make_material(seeded_session, goal, due_date=dt.date(2026, 12, 31), is_active=False)
-
-    items = record_service_exam.compute_daily_quota(seeded_session, dt.date(2026, 3, 10))
-    assert items == []
 
 
 # --- 前回の記録（記録画面改善タスク2026-09-17、get_previous_diary_entry） ---

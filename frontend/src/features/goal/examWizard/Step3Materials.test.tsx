@@ -13,9 +13,6 @@ const SUBJECTS: ExamSubjectDraft[] = [
 
 const MATERIAL: ExamMaterialDraft = {
   name: '教科書',
-  unitLabel: 'ページ',
-  totalAmount: '500',
-  plannedCycles: '1',
   subjectNames: ['科目A'],
 }
 
@@ -58,36 +55,14 @@ describe('Step3Materials', () => {
     expect(screen.getByText(t('goals.examWizard.step3.unnamedSubject'))).toBeDefined()
   })
 
-  it('updates the total amount field', async () => {
-    const user = userEvent.setup()
-    const onChange = vi.fn()
-    render(<Harness initial={[MATERIAL]} onChange={onChange} />)
-
-    await user.clear(screen.getByLabelText(t('goals.materials.totalAmountLabel')))
-    await user.type(screen.getByLabelText(t('goals.materials.totalAmountLabel')), '300')
-
-    expect(onChange).toHaveBeenLastCalledWith([{ ...MATERIAL, totalAmount: '300' }])
-  })
-
-  it('updates the name, unit and planned cycles fields', async () => {
+  it('updates the name field', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     render(<Harness initial={[MATERIAL]} onChange={onChange} />)
 
     await user.type(screen.getByLabelText(t('goals.materials.nameLabel')), 'X')
-    await user.type(screen.getByLabelText(t('goals.materials.unitLabel')), 'Y')
-    await user.clear(screen.getByLabelText(t('goals.materials.plannedCyclesLabel')))
-    await user.type(screen.getByLabelText(t('goals.materials.plannedCyclesLabel')), '3')
 
-    expect(onChange).toHaveBeenLastCalledWith([
-      {
-        name: '教科書X',
-        unitLabel: 'ページY',
-        totalAmount: '500',
-        plannedCycles: '3',
-        subjectNames: ['科目A'],
-      },
-    ])
+    expect(onChange).toHaveBeenLastCalledWith([{ name: '教科書X', subjectNames: ['科目A'] }])
   })
 
   it('toggles a subject checkbox off and back on', async () => {

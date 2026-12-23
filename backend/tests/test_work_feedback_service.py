@@ -93,9 +93,6 @@ def _make_exam_goal_with_material(session, name="資格目標A"):
     material = Material(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         display_order=1,
@@ -350,8 +347,6 @@ def test_work_feedback_conversation_history_does_not_leak_exam_messages(
             StudyLogItem(
                 material_id=material.id,
                 minutes=30,
-                amount_completed=10.0,
-                cycle_number=1,
                 quality_value=None,
             )
         ],

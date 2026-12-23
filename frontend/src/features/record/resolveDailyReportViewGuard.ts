@@ -4,7 +4,7 @@ import { isAnyLoading, type QueryLike } from '../../utils/queryGuard'
 /** 判定に関与する取得。5本すべての完了を待つが、エラー扱いするのはrecordのみ（下記参照）。 */
 export type DailyReportViewGuardQueries = {
   record: QueryLike<DailyRecordRead>
-  quota: QueryLike<unknown>
+  examMaterials: QueryLike<unknown>
   readingBooks: QueryLike<unknown>
   workAssignments: QueryLike<unknown>
   goals: QueryLike<unknown>
@@ -34,9 +34,9 @@ export type DailyReportViewGuard =
 export function resolveDailyReportViewGuard(
   queries: DailyReportViewGuardQueries,
 ): DailyReportViewGuard {
-  const { record, quota, readingBooks, workAssignments, goals } = queries
+  const { record, examMaterials, readingBooks, workAssignments, goals } = queries
 
-  if (isAnyLoading([record, quota, readingBooks, workAssignments, goals])) {
+  if (isAnyLoading([record, examMaterials, readingBooks, workAssignments, goals])) {
     return { kind: 'LOADING' }
   }
 

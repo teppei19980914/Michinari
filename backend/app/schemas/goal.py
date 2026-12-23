@@ -6,7 +6,7 @@ import datetime as dt
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.constants.enums import BaselineReason, GoalCategory, GoalStatus
+from app.constants.enums import GoalCategory, GoalStatus
 from app.constants.goal_transitions import GoalOperation
 from app.schemas.book import BookRead
 from app.schemas.load_profile import LoadProfileRead
@@ -62,16 +62,3 @@ class GoalDetailRead(GoalRead):
     load_profiles: list[LoadProfileRead]
     book: BookRead | None = None
     work_assignment: WorkAssignmentRead | None = None
-
-
-class PlanBaselineRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    material_id: int
-    effective_from: dt.date
-    baseline_daily_quota: float
-    remaining_at_baseline: float
-    plan_days_at_baseline: int
-    planned_cycles_at_baseline: int
-    reason: BaselineReason

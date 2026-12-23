@@ -1,5 +1,4 @@
-import type { ActiveReadingBook, ActiveWorkAssignment } from '../../api/goals'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial, ActiveReadingBook, ActiveWorkAssignment } from '../../api/goals'
 import type { MaterialLabel } from './StudyLogSummaryList'
 import type { BookLabel } from './ReadingLogSummaryList'
 import type { WorkAssignmentLabel } from './WorkLogSummaryList'
@@ -12,13 +11,14 @@ import type { WorkAssignmentLabel } from './WorkLogSummaryList'
  * （SC-06）と日次報告閲覧（SC-08）で同一で、従来は両画面に同じ組み立てが書かれていた
  * （CODING_RULES.md「①DRYの原則」。表示項目を1つ増やすと2箇所の修正が必要だった）。
  */
-export function buildMaterialLabels(quotaItems: QuotaItemRead[]): Map<number, MaterialLabel> {
+export function buildMaterialLabels(
+  examMaterials: ActiveExamMaterial[],
+): Map<number, MaterialLabel> {
   return new Map(
-    quotaItems.map((item) => [
+    examMaterials.map((item) => [
       item.material_id,
       {
         name: item.material_name,
-        unitLabel: item.unit_label,
         qualityMetricType: item.quality_metric_type,
       },
     ]),

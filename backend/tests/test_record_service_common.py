@@ -35,9 +35,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         due_date_is_manual=True,
@@ -55,8 +52,6 @@ def _log(material_id, **overrides):
     defaults = dict(
         material_id=material_id,
         minutes=None,
-        amount_completed=10,
-        cycle_number=1,
         quality_value=None,
     )
     defaults.update(overrides)

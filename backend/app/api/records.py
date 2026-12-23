@@ -25,7 +25,6 @@ from app.schemas.record import (
     FinalizeRequest,
     PreviousEntryRead,
     ProgressRegisterRequest,
-    QuotaItemRead,
     ReadingChatRequest,
     ReadingFinalizeRequest,
     ReadingLogInput,
@@ -74,8 +73,6 @@ def _to_study_log_items(inputs: list[StudyLogInput]) -> list[StudyLogItem]:
         StudyLogItem(
             material_id=item.material_id,
             minutes=item.minutes,
-            amount_completed=item.amount_completed,
-            cycle_number=item.cycle_number,
             quality_value=item.quality_value,
         )
         for item in inputs
@@ -100,8 +97,6 @@ def _serialize_study_log(log) -> StudyLogRead:
         id=log.id,
         material_id=log.material_id,
         minutes_spent=log.minutes_spent,
-        amount_completed=log.amount_completed,
-        cycle_number=log.cycle_number,
         quality_value=log.quality_value,
     )
 
@@ -489,25 +484,6 @@ def get_previous_work_log(
     """記録画面の「前回はこう書いていました」ヒント表示用（仕事、仕様書6.5改）。"""
     entry = record_service_work.get_previous_work_log(session, work_assignment_id, target_date)
     return PreviousEntryRead(record_date=entry.record_date, body=entry.body) if entry else None
-
-
-@router.get("/records/{target_date}/quota", response_model=list[QuotaItemRead])
-def get_quota(target_date: dt.date, session: Session = Depends(get_db)) -> list[QuotaItemRead]:
-    items = record_service_exam.compute_daily_quota(session, target_date)
-    return [
-        QuotaItemRead(
-            material_id=item.material_id,
-            material_name=item.material_name,
-            unit_label=item.unit_label,
-            current_cycle=item.current_cycle,
-            planned_cycles=item.planned_cycles,
-            daily_quota=item.daily_quota,
-            quality_metric_type=item.quality_metric_type,
-            goal_id=item.goal_id,
-            goal_name=item.goal_name,
-        )
-        for item in items
-    ]
 
 
 @router.post(

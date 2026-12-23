@@ -6,10 +6,10 @@ import type { components } from '../../types/api.d.ts'
 type StudyLogRead = components['schemas']['StudyLogRead']
 type QualityMetricType = components['schemas']['QualityMetricType']
 
-export type MaterialLabel = { name: string; unitLabel: string; qualityMetricType: QualityMetricType }
+export type MaterialLabel = { name: string; qualityMetricType: QualityMetricType }
 
 /** 実績の読み取り専用表示（SC-08 日次報告閲覧、および進捗のみ登録済で2日以上前の閲覧、
- * 仕様書6.7）。教材名・単位はGET /records/{date}/quotaから取得したものを
+ * 仕様書6.7）。教材名は有効な教材一覧（listActiveExamMaterials）から取得したものを
  * materialLabels経由で受け取る（当該日の対象教材と一致しない場合は教材IDで代替表示する）。 */
 export function StudyLogSummaryList({
   studyLogs,
@@ -39,17 +39,6 @@ export function StudyLogSummaryList({
                     ? t('dailyReportView.studyLog.minutesUnavailable')
                     : `${log.minutes_spent}${t('common.unit.minutes')}`}
                 </dd>
-              </div>
-              <div>
-                <dt className="text-text-disabled">{t('dailyReportView.studyLog.amount')}</dt>
-                <dd>
-                  {log.amount_completed}
-                  {label?.unitLabel ?? ''}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-text-disabled">{t('dailyReportView.studyLog.cycle')}</dt>
-                <dd>{log.cycle_number}</dd>
               </div>
               {log.quality_value !== null && (
                 <div>

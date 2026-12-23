@@ -1,33 +1,33 @@
 import { t } from '../../locales/t'
 import { StudyLogCard } from './StudyLogCard'
 import type { StudyLogFormValue } from './studyLogForm'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial } from '../../api/goals'
 import { groupByGoal } from '../../utils/groupByGoal'
 
 type StudyLogFieldsProps = {
-  quotaItems: QuotaItemRead[]
+  examMaterials: ActiveExamMaterial[]
   values: Record<number, StudyLogFormValue>
   onChangeField: (materialId: number, field: keyof StudyLogFormValue, value: string) => void
   /** SC-07専用: 投下時間が任意入力である旨を明示する（仕様書6.6）。 */
   showMinutesOptionalNotice?: boolean
 }
 
-/** 実績入力欄（教材別の投下時間・完了分量・周回・品質指標）。SC-06/SC-07で共有する
+/** 実績入力欄（教材別の投下時間・品質指標）。SC-06/SC-07で共有する
  * （仕様書6.5・6.6は同一の入力表を前提としており、CLAUDE.md DRYの原則に従い共通化する）。
  *
  * 教材1件分の入力欄は StudyLogCard.tsx へ切り出してある（CODING_RULES.md「保守性
  * （複雑度）」）。この関数は「出すかどうか」と目標ごとのグルーピングを担う。 */
 export function StudyLogFields({
-  quotaItems,
+  examMaterials,
   values,
   onChangeField,
   showMinutesOptionalNotice = false,
 }: StudyLogFieldsProps) {
-  if (quotaItems.length === 0) {
+  if (examMaterials.length === 0) {
     return <p className="text-sm text-text-faint">{t('dailyReport.studyLog.empty')}</p>
   }
 
-  const goalGroups = groupByGoal(quotaItems)
+  const goalGroups = groupByGoal(examMaterials)
 
   return (
     <div className="flex flex-col gap-3">

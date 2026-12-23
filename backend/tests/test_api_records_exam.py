@@ -38,9 +38,6 @@ def _create_goal_with_subject(
 def _create_material(client, goal_id, subject_ids, **overrides):
     payload = {
         "name": "教材A",
-        "unit_label": "ページ",
-        "total_amount": 100,
-        "planned_cycles": 1,
         "subject_ids": subject_ids,
         "start_date": "2026-01-01",
         "due_date_is_manual": True,
@@ -69,22 +66,13 @@ def test_register_progress_endpoint_creates_progress_only_record(client):
 
     response = client.post(
         f"/api/v1/records/{target}/progress",
-        json={
-            "study_logs": [
-                {
-                    "material_id": material["id"],
-                    "minutes": 30,
-                    "amount_completed": 10,
-                }
-            ]
-        },
+        json={"study_logs": [{"material_id": material["id"], "minutes": 30}]},
     )
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["exam_record_state"] == "PROGRESS_ONLY"
     assert len(body["study_logs"]) == 1
-    assert body["study_logs"][0]["cycle_number"] == 1
     # 投下時間は教材ごとの合計分数を直接入力する（2026-12、スロット別内訳を撤廃）。
     assert body["study_logs"][0]["minutes_spent"] == 30
 
@@ -95,15 +83,7 @@ def test_register_progress_endpoint_rejects_future_date(client):
 
     response = client.post(
         f"/api/v1/records/{future}/progress",
-        json={
-            "study_logs": [
-                {
-                    "material_id": material["id"],
-                    "minutes": 30,
-                    "amount_completed": 10,
-                }
-            ]
-        },
+        json={"study_logs": [{"material_id": material["id"], "minutes": 30}]},
     )
 
     assert response.status_code == 400
@@ -115,7 +95,7 @@ def test_register_progress_endpoint_rejects_unknown_material(client):
 
     response = client.post(
         f"/api/v1/records/{target}/progress",
-        json={"study_logs": [{"material_id": 9999, "amount_completed": 10}]},
+        json={"study_logs": [{"material_id": 9999}]},
     )
 
     assert response.status_code == 404
@@ -132,13 +112,7 @@ def test_finalize_endpoint_marks_reported_and_reflects_in_today(client):
     response = client.post(
         f"/api/v1/records/{target}/finalize",
         json={
-            "study_logs": [
-                {
-                    "material_id": material["id"],
-                    "minutes": 30,
-                    "amount_completed": 10,
-                }
-            ],
+            "study_logs": [{"material_id": material["id"], "minutes": 30}],
             "diary_entries": [
                 {
                     "goal_id": goal["id"],
@@ -315,13 +289,7 @@ def test_finalize_endpoint_rejects_study_logs_together_with_invalid_schedule_ite
     response = client.post(
         f"/api/v1/records/{target}/finalize",
         json={
-            "study_logs": [
-                {
-                    "material_id": material["id"],
-                    "minutes": 30,
-                    "amount_completed": 10,
-                }
-            ],
+            "study_logs": [{"material_id": material["id"], "minutes": 30}],
             "diary_entries": [],
             "schedule_item_updates": [{"schedule_item_id": 9999, "status": "NOT_STARTED"}],
         },
@@ -344,70 +312,11 @@ def test_progress_endpoint_rejects_update_after_reported(client):
 
     response = client.post(
         f"/api/v1/records/{target}/progress",
-        json={
-            "study_logs": [
-                {
-                    "material_id": material["id"],
-                    "minutes": 30,
-                    "amount_completed": 10,
-                }
-            ]
-        },
+        json={"study_logs": [{"material_id": material["id"], "minutes": 30}]},
     )
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "IMMUTABLE_RECORD"
-
-
-# --- GET /records/{date}/quota ---
-
-
-def test_quota_endpoint_returns_items_for_active_goal_material(client):
-    _goal, material = _make_active_goal_with_material(
-        client, total_amount=100, planned_cycles=1, quality_metric_type="OBJECTIVE"
-    )
-    target = dt.date.today().isoformat()
-
-    response = client.get(f"/api/v1/records/{target}/quota")
-
-    assert response.status_code == 200
-    body = response.json()
-    assert len(body) == 1
-    assert body[0]["material_id"] == material["id"]
-    assert body[0]["current_cycle"] == 1
-    # unit_label・quality_metric_type はSC-06/SC-07の実績入力欄（単位表示・品質指標の
-    # 入力形式切替）に必要なため、レスポンスに含まれることを確認する（仕様書6.5）。
-    assert body[0]["unit_label"] == "ページ"
-    assert body[0]["quality_metric_type"] == "OBJECTIVE"
-    # 複数目標が同時進行する場合の表示グルーピング（ダッシュボード/日次報告）に必要な値。
-    assert body[0]["goal_id"] == _goal["id"]
-    assert body[0]["goal_name"] == "目標A"
-
-
-def test_quota_endpoint_attributes_each_material_to_its_own_goal_when_multiple_active(client):
-    """複数目標が同時進行する場合、レスポンスの各項目が正しい目標へ帰属すること（L-04関連）。"""
-    goal_a, material_a = _make_active_goal_with_material(client, goal_name="目標A")
-    goal_b, material_b = _make_active_goal_with_material(client, goal_name="目標B")
-    target = dt.date.today().isoformat()
-
-    response = client.get(f"/api/v1/records/{target}/quota")
-
-    assert response.status_code == 200
-    body_by_material = {item["material_id"]: item for item in response.json()}
-    assert body_by_material[material_a["id"]]["goal_id"] == goal_a["id"]
-    assert body_by_material[material_a["id"]]["goal_name"] == "目標A"
-    assert body_by_material[material_b["id"]]["goal_id"] == goal_b["id"]
-    assert body_by_material[material_b["id"]]["goal_name"] == "目標B"
-
-
-def test_quota_endpoint_excludes_material_before_start_date(client):
-    _goal, _material = _make_active_goal_with_material(client, start_date="2026-07-01")
-    target = "2026-03-10"
-
-    response = client.get(f"/api/v1/records/{target}/quota")
-
-    assert response.status_code == 200
-    assert response.json() == []
 
 
 # --- POST /records/{date}/chat（Phase5） ---

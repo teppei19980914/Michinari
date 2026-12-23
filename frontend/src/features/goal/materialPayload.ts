@@ -10,9 +10,6 @@ import type { MaterialEnvironment, MaterialQualityMetricType } from './materialO
 /** 教材フォームの入力値。数値項目も入力途中の状態を保てるよう文字列で持つ。 */
 export interface MaterialFormValues {
   name: string
-  unitLabel: string
-  totalAmount: string
-  plannedCycles: string
   subjectIds: number[]
   startDate: string
   dueDateIsManual: boolean
@@ -32,9 +29,6 @@ export interface MaterialFormValues {
 export function buildMaterialPayload(values: MaterialFormValues): MaterialCreate {
   return {
     name: values.name,
-    unit_label: values.unitLabel,
-    total_amount: Number(values.totalAmount),
-    planned_cycles: Number(values.plannedCycles),
     subject_ids: values.subjectIds,
     start_date: values.startDate,
     due_date_is_manual: values.dueDateIsManual,

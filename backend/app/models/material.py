@@ -1,16 +1,17 @@
 """教材系モデル（設計書 データ構造編 5.3）。
 
-current_cycle は保存しない（累積完了量から導出する派生値のため）。
+分量・周回数は廃止済み（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-02・D-08）。
+進捗・ノルマ・リプラン履歴はスケジュール機能（ScheduleItem・ScheduleRevisionProposal）側で扱う。
 """
 
 from datetime import date
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Date, Enum, Float, ForeignKey, Index, Integer, String
+from sqlalchemy import Boolean, Date, Enum, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.constants.enums import BaselineReason, Environment, QualityMetricType
-from app.models.base import Base, CreatedAtMixin, TimestampMixin
+from app.constants.enums import Environment, QualityMetricType
+from app.models.base import Base, TimestampMixin
 
 if TYPE_CHECKING:  # pragma: no cover (型チェック専用、実行時には到達しない)
     from app.models.goal import ExamSubject, Goal
@@ -18,7 +19,7 @@ if TYPE_CHECKING:  # pragma: no cover (型チェック専用、実行時には�
 
 
 class Material(TimestampMixin, Base):
-    """教材。総作業量・現在周回は total_amount / planned_cycles / 実績から都度算出する。"""
+    """教材。"""
 
     __tablename__ = "material"
     __table_args__ = (
@@ -29,9 +30,6 @@ class Material(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     goal_id: Mapped[int] = mapped_column(ForeignKey("goal.id", ondelete="CASCADE"), nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
-    unit_label: Mapped[str] = mapped_column(String, nullable=False)
-    total_amount: Mapped[float] = mapped_column(Float, nullable=False)
-    planned_cycles: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
     due_date_is_manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -51,9 +49,6 @@ class Material(TimestampMixin, Base):
 
     goal: Mapped["Goal"] = relationship(back_populates="materials")
     subject_links: Mapped[list["MaterialSubject"]] = relationship(
-        back_populates="material", cascade="all, delete-orphan"
-    )
-    plan_baselines: Mapped[list["PlanBaseline"]] = relationship(
         back_populates="material", cascade="all, delete-orphan"
     )
     # material -> study_log は RESTRICT（実績が残る教材は削除不可）。
@@ -78,27 +73,3 @@ class MaterialSubject(Base):
 
     material: Mapped["Material"] = relationship(back_populates="subject_links")
     subject: Mapped["ExamSubject"] = relationship(back_populates="material_links")
-
-
-class PlanBaseline(CreatedAtMixin, Base):
-    """計画基準値。リプラン履歴・総括レポートの分析根拠となる。"""
-
-    __tablename__ = "plan_baseline"
-    __table_args__ = (
-        Index("ix_plan_baseline_material_effective", "material_id", "effective_from"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    material_id: Mapped[int] = mapped_column(
-        ForeignKey("material.id", ondelete="CASCADE"), nullable=False
-    )
-    effective_from: Mapped[date] = mapped_column(Date, nullable=False)
-    baseline_daily_quota: Mapped[float] = mapped_column(Float, nullable=False)
-    remaining_at_baseline: Mapped[float] = mapped_column(Float, nullable=False)
-    plan_days_at_baseline: Mapped[int] = mapped_column(Integer, nullable=False)
-    planned_cycles_at_baseline: Mapped[int] = mapped_column(Integer, nullable=False)
-    reason: Mapped[BaselineReason] = mapped_column(
-        Enum(BaselineReason, native_enum=False, validate_strings=True), nullable=False
-    )
-
-    material: Mapped["Material"] = relationship(back_populates="plan_baselines")

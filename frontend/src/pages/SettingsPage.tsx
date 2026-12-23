@@ -5,7 +5,6 @@ import { ROUTES } from '../constants/routes'
 import { apiErrorMessage } from '../api/client'
 import { getSettings } from '../api/settings'
 import { AiConnectionSection } from '../features/settings/AiConnectionSection'
-import { ThresholdSection } from '../features/settings/ThresholdSection'
 import { MilestoneThresholdSection } from '../features/settings/MilestoneThresholdSection'
 import { OnThisDaySettingsSection } from '../features/settings/OnThisDaySettingsSection'
 import { QuickRecordSettingsSection } from '../features/settings/QuickRecordSettingsSection'
@@ -50,7 +49,6 @@ export function SettingsPage() {
         </div>
       </div>
       <AiConnectionSection settings={settings} />
-      <ThresholdSection settings={settings} />
       <MilestoneThresholdSection settings={settings} />
       <OnThisDaySettingsSection settings={settings} />
       <QuickRecordSettingsSection settings={settings} />

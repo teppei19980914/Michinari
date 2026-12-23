@@ -14,13 +14,6 @@ export function resolveMilestoneIcon(category: GoalCategory): CharacterIconKey {
   })
 }
 
-/** `EXAM_MATERIAL_CYCLE_COMPLETED`の`milestone_key`（"{material_id}:{cycle_number}"）から
- * 周回番号を取り出す。 */
-function parseCycleNumber(milestoneKey: string): number {
-  const [, cycleNumber] = milestoneKey.split(':')
-  return Number(cycleNumber)
-}
-
 /** 節目の種別・値から、お祝い文言を解決する（「続いていること」を褒める表現のみ。
  * 途切れたことを責める表現は使わない、依頼文の受け入れ基準）。
  *
@@ -40,10 +33,6 @@ export function resolveMilestoneMessage(
       return t('milestone.message.readingTotalPages', { count })
     case 'READING_COMPLETED_BOOKS':
       return t('milestone.message.readingCompletedBooks', { count })
-    case 'EXAM_MATERIAL_CYCLE_COMPLETED':
-      return t('milestone.message.examMaterialCycleCompleted', {
-        count: parseCycleNumber(achievement.milestone_key),
-      })
     case 'EXAM_OVERALL_PROGRESS':
       return t('milestone.message.examOverallProgress', { count })
     case 'WORK_RECORD_COUNT':

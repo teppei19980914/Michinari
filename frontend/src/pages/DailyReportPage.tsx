@@ -1,8 +1,8 @@
 import { Navigate, useParams } from 'react-router-dom'
 import { t } from '../locales/t'
 import { apiErrorMessage } from '../api/client'
-import type { DailyRecordRead, QuotaItemRead } from '../api/records'
-import type { ActiveReadingBook, ActiveWorkAssignment } from '../api/goals'
+import type { DailyRecordRead } from '../api/records'
+import type { ActiveExamMaterial, ActiveReadingBook, ActiveWorkAssignment } from '../api/goals'
 import { ROUTES } from '../constants/routes'
 import { GoalTabBar } from '../features/record/GoalTabBar'
 import { ExamReportSection } from '../features/record/ExamReportSection'
@@ -59,7 +59,7 @@ export function DailyReportPage() {
     showGoalSelector,
     selectedGoal,
     goals: queries.goals.data ?? [],
-    quotaItems: queries.quota.data ?? [],
+    examMaterials: queries.examMaterials.data ?? [],
     readingBooks: queries.readingBooks.data ?? [],
     workAssignments: queries.workAssignments.data ?? [],
     scheduleItems: queries.scheduleItems.data ?? [],
@@ -85,7 +85,7 @@ export function DailyReportPage() {
   if (guard.kind === 'REDIRECT_VIEW') {
     return <Navigate to={ROUTES.dailyReportView(targetDate)} replace />
   }
-  const { record, quota } = guard
+  const { record, examMaterials } = guard
   const reported = toCategoryReportedState(record)
   const zeroRecordCategories = resolveZeroRecordCategories(targets.presence, record, {
     showExamSection: targets.showExamSection,
@@ -120,7 +120,7 @@ export function DailyReportPage() {
       <DailyReportSections
         targetDate={targetDate}
         record={record}
-        quota={quota}
+        examMaterials={examMaterials}
         targets={targets}
         draft={draft}
         slotNames={slotNames}
@@ -139,7 +139,7 @@ export function DailyReportPage() {
 function DailyReportSections({
   targetDate,
   record,
-  quota,
+  examMaterials,
   targets,
   draft,
   slotNames,
@@ -151,7 +151,7 @@ function DailyReportSections({
 }: {
   targetDate: string
   record: DailyRecordRead
-  quota: QuotaItemRead[]
+  examMaterials: ActiveExamMaterial[]
   targets: VisibleReportTargets
   draft: DailyReportDraft
   slotNames: Map<number, string>
@@ -167,7 +167,7 @@ function DailyReportSections({
         <ExamReportSection
           targetDate={targetDate}
           record={record}
-          quotaItems={quota}
+          examMaterials={examMaterials}
           targets={targets}
           draft={draft}
           actions={actions.exam}

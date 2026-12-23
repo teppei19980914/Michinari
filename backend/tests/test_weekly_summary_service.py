@@ -40,9 +40,6 @@ def _make_material(session, goal, **overrides):
     defaults = dict(
         goal_id=goal.id,
         name="教材A",
-        unit_label="ページ",
-        total_amount=100.0,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         quality_metric_type=QualityMetricType.NONE,
@@ -63,8 +60,6 @@ def _make_daily_record_with_log(session, material, record_date, **overrides):
         daily_record_id=record.id,
         material_id=material.id,
         minutes_spent=30,
-        amount_completed=10.0,
-        cycle_number=1,
     )
     defaults.update(overrides)
     session.add(StudyLog(**defaults))

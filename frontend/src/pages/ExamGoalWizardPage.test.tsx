@@ -44,9 +44,7 @@ const TEMPLATE = {
     { name: '科目A', passing_score_type: 'PERCENTAGE' as const, passing_score: 60 },
     { name: '科目B', passing_score_type: 'PERCENTAGE' as const, passing_score: 60 },
   ],
-  materials: [
-    { name: '教科書', unit_label: 'ページ', total_amount: 500, planned_cycles: 1, subject_names: ['科目A', '科目B'] },
-  ],
+  materials: [{ name: '教科書', subject_names: ['科目A', '科目B'] }],
 }
 
 const nextButton = () => screen.getByRole('button', { name: t('common.action.next') }) as HTMLButtonElement
@@ -101,9 +99,6 @@ describe('ExamGoalWizardPage の一連の流れ', () => {
     await waitFor(() => expect(createMaterial).toHaveBeenCalledOnce(), { timeout: 8000 })
     expect(createMaterial).toHaveBeenCalledWith(1, {
       name: '教科書',
-      unit_label: 'ページ',
-      total_amount: 500,
-      planned_cycles: 1,
       subject_ids: [11, 12],
       start_date: '2026-09-20',
       due_date_is_manual: false,

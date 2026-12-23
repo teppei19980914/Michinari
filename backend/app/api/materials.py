@@ -9,23 +9,17 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.material import Material
-from app.schemas.material import MaterialCycleProgressRead, MaterialRead, MaterialUpdate
-from app.services import cycle_service, material_service, metrics_service
+from app.schemas.material import MaterialRead, MaterialUpdate
+from app.services import material_service
 
 router = APIRouter(tags=["materials"])
 
 
 def serialize_material(session: Session, material: Material) -> MaterialRead:
-    """派生値（総作業量・現在周回・残量・進捗率）を都度算出して付与する（CLAUDE.md 保存禁止）。"""
-    progress = cycle_service.get_material_progress(session, material)
-    current_cycle_progress = cycle_service.compute_current_cycle_progress(material, progress)
     return MaterialRead(
         id=material.id,
         goal_id=material.goal_id,
         name=material.name,
-        unit_label=material.unit_label,
-        total_amount=material.total_amount,
-        planned_cycles=material.planned_cycles,
         subject_ids=[link.subject_id for link in material.subject_links],
         start_date=material.start_date,
         due_date=material.due_date,
@@ -35,12 +29,6 @@ def serialize_material(session: Session, material: Material) -> MaterialRead:
         quality_metric_type=material.quality_metric_type,
         is_active=material.is_active,
         display_order=material.display_order,
-        total_work=progress.total_work,
-        current_cycle=progress.current_cycle,
-        remaining=progress.remaining,
-        completed=progress.completed,
-        progress_rate_in_cycle=current_cycle_progress.progress_rate_in_cycle,
-        progress_rate=metrics_service.compute_progress_rate(progress),
     )
 
 
@@ -67,20 +55,3 @@ def deactivate_material(material_id: int, session: Session = Depends(get_db)) ->
     material_service.deactivate_material(session, material)
     session.commit()
     return serialize_material(session, material)
-
-
-@router.get("/materials/{material_id}/cycles", response_model=list[MaterialCycleProgressRead])
-def get_cycle_progress(
-    material_id: int, session: Session = Depends(get_db)
-) -> list[MaterialCycleProgressRead]:
-    material = material_service.get_material(session, material_id)
-    return [
-        MaterialCycleProgressRead(
-            cycle_number=p.cycle_number,
-            completed_amount=p.completed_amount,
-            speed=p.speed,
-            sample_count=p.sample_count,
-            quality_average=p.quality_average,
-        )
-        for p in material_service.get_cycle_progress(session, material)
-    ]

@@ -13,8 +13,6 @@ def test_get_app_settings_returns_seeded_defaults(seeded_session):
     settings = settings_service.get_app_settings(seeded_session)
     assert settings.ai_connection.folder_prefix == "ミチナリ"
     assert settings.ai_connection.timeout_seconds == 60
-    assert settings.threshold.warning_ratio == 1.20
-    assert settings.threshold.replan_overrun_days == 3
     # 添付ファイル機能導入にあわせ既定値を50000へ引き上げ（開発Todo_添付ファイル機能_v1.0 A5）。
     assert settings.prompt_degradation.max_prompt_chars == 50000
     assert settings.display.locale == "ja"
@@ -32,12 +30,9 @@ def test_update_app_settings_partial_update_keeps_other_fields(seeded_session):
     updated = settings_service.update_app_settings(
         seeded_session,
         ai_connection={"folder_prefix": "資格試験"},
-        threshold={"warning_ratio": 1.5},
     )
     assert updated.ai_connection.folder_prefix == "資格試験"
     assert updated.ai_connection.timeout_seconds == 60
-    assert updated.threshold.warning_ratio == 1.5
-    assert updated.threshold.replan_overrun_days == 3
 
 
 def test_update_app_settings_rejects_invalid_theme(seeded_session):
@@ -88,12 +83,9 @@ def test_update_app_settings_accepts_each_field_independently(seeded_session):
     """各グループの2フィールド目のみを指定した場合でも、1フィールド目は変更されない。"""
     updated = settings_service.update_app_settings(
         seeded_session,
-        threshold={"replan_overrun_days": 5},
         prompt_degradation={"perspective_suggestion_min_records": 6},
         log={"retention_days": 45},
     )
-    assert updated.threshold.warning_ratio == 1.20
-    assert updated.threshold.replan_overrun_days == 5
     assert updated.prompt_degradation.max_prompt_chars == 50000
     assert updated.prompt_degradation.perspective_suggestion_min_records == 6
     assert updated.log.ai_enabled is True

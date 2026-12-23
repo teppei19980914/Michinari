@@ -67,7 +67,12 @@ class BuildResult:
 
 @dataclass(frozen=True)
 class MaterialStatusEntry:
-    """教材ごとの計画状態1件分（17.2 {{material_status}}）。"""
+    """目標ごとのスケジュール行の状況1件分（17.2 {{material_status}}）。
+
+    教材分量の廃止（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-09）に伴い、
+    教材単位から目標単位（その目標に属するScheduleItemの一覧）へ粒度を変更した。
+    due_dateは目標の期限（material_service.compute_due_date）。
+    """
 
     due_date: dt.date
     text: str
@@ -135,7 +140,7 @@ class DailyFeedbackContext:
     glossary: str = ""
 
 
-_NO_MATERIALS_TEXT = "（対象教材はありません）"
+_NO_MATERIALS_TEXT = "（進行中の目標はありません）"
 _NO_WEEKLY_SUMMARIES_TEXT = "（まだ週次要約はありません）"
 _NO_RECENT_LOGS_TEXT = "（週次要約が無い過去日の記録はありません）"
 _NO_CONVERSATION_TEXT = "（本日はまだ対話していません）"
@@ -155,7 +160,7 @@ _ASSISTANT_LABEL_PREFIX = f"【{_CHAT_ROLE_LABELS[ChatRole.ASSISTANT]}】"
 def _format_materials(entries: list[MaterialStatusEntry], collapsed_count: int) -> str:
     lines = [entry.text for entry in entries]
     if collapsed_count:
-        lines.append(f"（締切が遠い教材 {collapsed_count} 件は集約表示のため省略）")
+        lines.append(f"（期限が遠い目標 {collapsed_count} 件は集約表示のため省略）")
     return "\n".join(lines) if lines else _NO_MATERIALS_TEXT
 
 
@@ -196,7 +201,7 @@ def build_daily_feedback(
 
     当日の入力（本日の実績・日記・対話）は縮退の対象にしない（S04決定事項D1）。
     縮退順は、①週次要約を古い順に0件まで→②週次要約が無い過去日の生ログ
-    （recent_log_entries）を古い順に0件まで→③締切が遠い教材を集約表示、の3段階
+    （recent_log_entries）を古い順に0件まで→③期限が遠い目標のスケジュール状況を集約表示、の3段階
     （D7・D8）。これでも上限を超える場合は、当日の入力を切り詰めず送信しない
     （exhausted=True、NewtonX利用ナレッジ「切り詰めない」）。
     """
@@ -245,7 +250,7 @@ def build_daily_feedback(
         was_truncated = True
         text = render()
 
-    # 段階3：締切が遠い教材の情報を集約表示に置き換える（16.5）。
+    # 段階3：期限が遠い目標のスケジュール状況を集約表示に置き換える（16.5）。
     if len(text) > max_chars and materials:
         materials.sort(key=lambda entry: entry.due_date)  # 締切が近い順（末尾ほど遠い）
         while len(materials) > 1 and len(text) > max_chars:

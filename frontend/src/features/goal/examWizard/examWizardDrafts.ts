@@ -22,9 +22,6 @@ export type ExamSubjectDraft = {
 
 export type ExamMaterialDraft = {
   name: string
-  unitLabel: string
-  totalAmount: string
-  plannedCycles: string
   subjectNames: string[]
 }
 
@@ -53,15 +50,12 @@ export function emptySubjectDraft(): ExamSubjectDraft {
 export function materialDraftFromTemplate(material: ExamTemplateMaterial): ExamMaterialDraft {
   return {
     name: material.name,
-    unitLabel: material.unit_label,
-    totalAmount: String(material.total_amount),
-    plannedCycles: String(material.planned_cycles),
     subjectNames: [...material.subject_names],
   }
 }
 
 export function emptyMaterialDraft(): ExamMaterialDraft {
-  return { name: '', unitLabel: '', totalAmount: '', plannedCycles: '1', subjectNames: [] }
+  return { name: '', subjectNames: [] }
 }
 
 export function buildSubjectCreatePayload(draft: ExamSubjectDraft): SubjectCreate {
@@ -86,9 +80,6 @@ export function buildMaterialCreatePayload(
     .filter((id): id is number => id !== undefined)
   return {
     name: draft.name,
-    unit_label: draft.unitLabel,
-    total_amount: Number(draft.totalAmount),
-    planned_cycles: draft.plannedCycles === '' ? 1 : Number(draft.plannedCycles),
     subject_ids: subjectIds,
     start_date: startDate,
     // 必要連続時間・必要環境・品質指標の方式は、ウィザードでは既定値のまま扱い、

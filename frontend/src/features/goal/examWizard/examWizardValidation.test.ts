@@ -48,19 +48,13 @@ describe('canProceedFromSubjects', () => {
 
 const material = {
   name: '教科書',
-  unitLabel: 'ページ',
-  totalAmount: '500',
-  plannedCycles: '1',
   subjectNames: ['科目A'],
 }
 
 describe('isMaterialDraftValid', () => {
-  it('requires a name, unit, non-negative total amount and at least one subject', () => {
+  it('requires a name and at least one subject', () => {
     expect(isMaterialDraftValid(material)).toBe(true)
     expect(isMaterialDraftValid({ ...material, name: '' })).toBe(false)
-    expect(isMaterialDraftValid({ ...material, unitLabel: '' })).toBe(false)
-    expect(isMaterialDraftValid({ ...material, totalAmount: '' })).toBe(false)
-    expect(isMaterialDraftValid({ ...material, totalAmount: '-1' })).toBe(false)
     expect(isMaterialDraftValid({ ...material, subjectNames: [] })).toBe(false)
   })
 })

@@ -21,10 +21,10 @@ class ExamTemplateSubject(BaseModel):
 
 
 class ExamTemplateMaterial(BaseModel):
+    """教材分量（unit_label・total_amount・planned_cycles）は廃止済み（開発Todo_資格試験
+    教材分量廃止・スケジュール統合_v1.0 D-02、教材作成ウィザードからの分量入力撤廃）。"""
+
     name: str = Field(min_length=1)
-    unit_label: str = Field(min_length=1)
-    total_amount: float = Field(ge=0)
-    planned_cycles: int = Field(default=1, ge=1)
     #: この教材が対策する科目名（ExamTemplateSubject.nameを参照する。IDはウィザード
     #: 実行時に採番されるため、テンプレート内では名前で紐付ける）。
     subject_names: list[str] = Field(min_length=1)

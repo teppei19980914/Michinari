@@ -18,7 +18,7 @@ function buildQueries(
 ): DailyReportViewGuardQueries {
   return {
     record: buildQuery<DailyRecordRead>(RECORD),
-    quota: buildQuery<unknown>([]),
+    examMaterials: buildQuery<unknown>([]),
     readingBooks: buildQuery<unknown>([]),
     workAssignments: buildQuery<unknown>([]),
     goals: buildQuery<unknown>([]),
@@ -32,14 +32,14 @@ function resolve(overrides: Partial<DailyReportViewGuardQueries> = {}) {
 
 const QUERY_NAMES = [
   'record',
-  'quota',
+  'examMaterials',
   'readingBooks',
   'workAssignments',
   'goals',
 ] as const satisfies readonly (keyof DailyReportViewGuardQueries)[]
 
 /** 記録以外の取得。失敗してもエラー画面にはしないが、完了は待つ。 */
-const LABEL_QUERY_NAMES = ['quota', 'readingBooks', 'workAssignments', 'goals'] as const
+const LABEL_QUERY_NAMES = ['examMaterials', 'readingBooks', 'workAssignments', 'goals'] as const
 
 describe('resolveDailyReportViewGuard', () => {
   describe('LOADING', () => {

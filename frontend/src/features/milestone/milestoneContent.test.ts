@@ -41,12 +41,6 @@ describe('resolveMilestoneMessage', () => {
     expect(resolveMilestoneMessage(makeAchievement('READING_COMPLETED_BOOKS', '3'))).toContain('3')
   })
 
-  it('extracts the cycle number from the material:cycle key', () => {
-    expect(
-      resolveMilestoneMessage(makeAchievement('EXAM_MATERIAL_CYCLE_COMPLETED', '42:2')),
-    ).toContain('2')
-  })
-
   it('includes the threshold for exam overall progress', () => {
     expect(resolveMilestoneMessage(makeAchievement('EXAM_OVERALL_PROGRESS', '50'))).toContain('50')
   })

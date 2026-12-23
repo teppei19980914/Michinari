@@ -48,7 +48,6 @@ export const QUERY_KEYS = {
 
   // --- 日次記録 ---
   record: (targetDate: string) => ['record', targetDate] as const,
-  quota: (targetDate: string) => ['quota', targetDate] as const,
   scheduleItemsForReport: (targetDate: string) =>
     ['scheduleItemsForReport', targetDate] as const,
   scheduleItemsHistoryForReport: (targetDate: string) =>
@@ -59,6 +58,7 @@ export const QUERY_KEYS = {
   activeReadingBooks: () => ['activeReadingBooks'] as const,
   completedReadingBooks: () => ['completedReadingBooks'] as const,
   activeWorkAssignments: () => ['activeWorkAssignments'] as const,
+  activeExamMaterials: () => ['activeExamMaterials'] as const,
   /** 「前回はこう書いていました」ヒント（記録画面改善タスク2026-09-17）。 */
   previousDiary: (targetDate: string, goalId: number) =>
     ['previous-diary', targetDate, goalId] as const,
@@ -72,16 +72,11 @@ export const QUERY_KEYS = {
   calendarRange: (dateFrom: string, dateTo: string) => ['calendar', dateFrom, dateTo] as const,
 
   // --- 分析 ---
-  analyticsBaselines: (goalId: number) => ['analytics', 'baselines', goalId] as const,
-  analyticsForecast: (goalId: number) => ['analytics', 'forecast', goalId] as const,
-  analyticsGantt: (goalId: number) => ['analytics', 'gantt', goalId] as const,
   analyticsGrowthDescriptions: (goalId: number) =>
     ['analytics', 'growth-descriptions', goalId] as const,
-  analyticsProgress: (goalId: number) => ['analytics', 'progress', goalId] as const,
   analyticsQuality: (goalId: number, granularity: Granularity) =>
     ['analytics', 'quality', goalId, granularity] as const,
   analyticsReadingLogs: (goalId: number) => ['analytics', 'reading-logs', goalId] as const,
-  analyticsSpeed: (goalId: number) => ['analytics', 'speed', goalId] as const,
   analyticsWorkLogs: (goalId: number) => ['analytics', 'work-logs', goalId] as const,
   analyticsQuizAccuracy: (goalId: number) => ['analytics', 'quiz-accuracy', goalId] as const,
   analyticsMood: (goalId: number) => ['analytics', 'mood', goalId] as const,

@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { ActiveReadingBook, ActiveWorkAssignment } from '../../api/goals'
-import type { QuotaItemRead } from '../../api/records'
+import type { ActiveExamMaterial, ActiveReadingBook, ActiveWorkAssignment } from '../../api/goals'
 import {
   buildBookLabels,
   buildMaterialLabels,
   buildWorkAssignmentLabels,
 } from './summaryLabels'
 
-const QUOTA_ITEM = {
+const EXAM_MATERIAL = {
   material_id: 10,
   material_name: 'material-name',
-  unit_label: 'page',
   quality_metric_type: 'SUBJECTIVE',
-} as QuotaItemRead
+} as ActiveExamMaterial
 
 const READING_BOOK = {
   book: { id: 20, title: 'book-title' },
@@ -24,14 +22,13 @@ const WORK_ASSIGNMENT = {
 
 describe('buildMaterialLabels', () => {
   it('maps the material id to the fields the summary needs', () => {
-    expect(buildMaterialLabels([QUOTA_ITEM]).get(QUOTA_ITEM.material_id)).toEqual({
+    expect(buildMaterialLabels([EXAM_MATERIAL]).get(EXAM_MATERIAL.material_id)).toEqual({
       name: 'material-name',
-      unitLabel: 'page',
       qualityMetricType: 'SUBJECTIVE',
     })
   })
 
-  it('returns an empty map when there is no quota', () => {
+  it('returns an empty map when there is no active material', () => {
     expect(buildMaterialLabels([]).size).toBe(0)
   })
 })

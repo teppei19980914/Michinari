@@ -5,7 +5,6 @@ import datetime as dt
 import pytest
 
 from app.constants.enums import (
-    BaselineReason,
     DayType,
     ExamDateType,
     GoalCategory,
@@ -17,11 +16,11 @@ from app.constants.enums import (
 )
 from app.models.book import Book
 from app.models.goal import ExamSubject, Goal
-from app.models.material import Material, MaterialSubject, PlanBaseline
+from app.models.material import Material, MaterialSubject
 from app.models.record import DailyRecord, ReadingLog, StudyLog, WorkLog
 from app.models.setting import CalendarDayOverride
 from app.models.work import WorkAssignment
-from app.services import cycle_service, metrics_service
+from app.services import metrics_service
 
 
 def _make_goal(db_session, start_date: dt.date = dt.date(2026, 1, 1)) -> Goal:
@@ -35,9 +34,6 @@ def _make_material(db_session, goal_id: int) -> Material:
     material = Material(
         goal_id=goal_id,
         name="教材",
-        unit_label="問",
-        total_amount=100,
-        planned_cycles=1,
         start_date=dt.date(2026, 1, 1),
         due_date=dt.date(2026, 12, 31),
         display_order=1,
@@ -71,8 +67,6 @@ def test_buffer_usage_rate_counts_days_with_study_log(db_session):
             daily_record_id=record.id,
             material_id=material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -100,8 +94,6 @@ def test_buffer_usage_rate_excludes_other_goals_study_log(db_session):
             daily_record_id=record.id,
             material_id=other_material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -126,8 +118,6 @@ def test_buffer_usage_rate_none_for_non_exam_goal(db_session, category):
             daily_record_id=record.id,
             material_id=material.id,
             minutes_spent=30,
-            amount_completed=5,
-            cycle_number=1,
         )
     )
     db_session.flush()
@@ -161,36 +151,6 @@ def test_buffer_usage_rate_none_when_today_is_not_after_start_date(db_session):
     )
 
     assert rate is None
-
-
-def test_progress_rate_uses_total_work_and_completed(db_session):
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    record = _make_record(db_session, dt.date(2026, 1, 2), RecordState.PROGRESS_ONLY)
-    db_session.add(
-        StudyLog(
-            daily_record_id=record.id,
-            material_id=material.id,
-            minutes_spent=30,
-            amount_completed=25,
-            cycle_number=1,
-        )
-    )
-    db_session.flush()
-
-    progress = cycle_service.get_material_progress(db_session, material)
-    rate = metrics_service.compute_progress_rate(progress)
-
-    assert rate == pytest.approx(0.25)
-
-
-def test_progress_rate_zero_when_total_work_is_zero():
-    """境界値: 総作業量が0の場合に例外が発生しないこと。"""
-    progress = cycle_service.MaterialProgress(
-        total_work=0, completed=0, remaining=0, current_cycle=1
-    )
-
-    assert metrics_service.compute_progress_rate(progress) == 0.0
 
 
 def test_report_rate_computed_over_elapsed_days(db_session):
@@ -375,36 +335,6 @@ def test_longest_consecutive_report_days_scan_starts_at_goal_start_date(db_sessi
     assert count == 3
 
 
-def test_replan_count_excludes_initial_reason(db_session):
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    db_session.add(
-        PlanBaseline(
-            material_id=material.id,
-            effective_from=dt.date(2026, 1, 1),
-            baseline_daily_quota=5,
-            remaining_at_baseline=100,
-            plan_days_at_baseline=20,
-            planned_cycles_at_baseline=1,
-            reason=BaselineReason.INITIAL,
-        )
-    )
-    db_session.add(
-        PlanBaseline(
-            material_id=material.id,
-            effective_from=dt.date(2026, 3, 1),
-            baseline_daily_quota=8,
-            remaining_at_baseline=60,
-            plan_days_at_baseline=10,
-            planned_cycles_at_baseline=1,
-            reason=BaselineReason.REPLAN,
-        )
-    )
-    db_session.flush()
-
-    assert metrics_service.compute_replan_count(db_session, goal) == 1
-
-
 def test_normalize_quality_value_none_type_returns_none():
     assert metrics_service.normalize_quality_value(QualityMetricType.NONE, 80) is None
 
@@ -425,50 +355,13 @@ def test_normalize_quality_value_subjective_out_of_range_raises():
         metrics_service.normalize_quality_value(QualityMetricType.SUBJECTIVE, 6)
 
 
-def test_group_quality_by_cycle_separates_series(db_session):
-    """周回別に系列が分離されること（Phase2必須観点の関連観点、20章）。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    record1 = _make_record(db_session, dt.date(2026, 1, 2), RecordState.REPORTED)
-    db_session.add(
-        StudyLog(
-            daily_record_id=record1.id,
-            material_id=material.id,
-            minutes_spent=30,
-            amount_completed=10,
-            cycle_number=1,
-            quality_value=60.0,
-        )
-    )
-    record2 = _make_record(db_session, dt.date(2026, 2, 2), RecordState.REPORTED)
-    db_session.add(
-        StudyLog(
-            daily_record_id=record2.id,
-            material_id=material.id,
-            minutes_spent=30,
-            amount_completed=10,
-            cycle_number=2,
-            quality_value=90.0,
-        )
-    )
-    db_session.flush()
-
-    grouped = metrics_service.group_quality_by_cycle(db_session, material.id)
-
-    assert grouped == {1: [60.0], 2: [90.0]}
-
-
-def _add_quality_log(
-    db_session, material_id: int, record_date: dt.date, quality: float, cycle: int = 1
-) -> None:
+def _add_quality_log(db_session, material_id: int, record_date: dt.date, quality: float) -> None:
     record = _make_record(db_session, record_date, RecordState.REPORTED)
     db_session.add(
         StudyLog(
             daily_record_id=record.id,
             material_id=material_id,
             minutes_spent=30,
-            amount_completed=10,
-            cycle_number=cycle,
             quality_value=quality,
         )
     )
@@ -484,8 +377,8 @@ def test_quality_trend_day_granularity_keeps_one_point_per_day(db_session):
 
     trend = metrics_service.compute_quality_trend(db_session, material.id, Granularity.DAY)
 
-    assert [p.period_start for p in trend[1]] == [dt.date(2026, 1, 5), dt.date(2026, 1, 6)]
-    assert [p.value for p in trend[1]] == [60.0, 80.0]
+    assert [p.period_start for p in trend] == [dt.date(2026, 1, 5), dt.date(2026, 1, 6)]
+    assert [p.value for p in trend] == [60.0, 80.0]
 
 
 def test_quality_trend_week_granularity_averages_within_monday_start_week(db_session):
@@ -498,10 +391,10 @@ def test_quality_trend_week_granularity_averages_within_monday_start_week(db_ses
 
     trend = metrics_service.compute_quality_trend(db_session, material.id, Granularity.WEEK)
 
-    assert len(trend[1]) == 1
-    assert trend[1][0].period_start == dt.date(2026, 1, 5)
-    assert trend[1][0].value == pytest.approx(80.0)  # (60+100)/2の単純平均（加重平均ではない）
-    assert trend[1][0].sample_count == 2
+    assert len(trend) == 1
+    assert trend[0].period_start == dt.date(2026, 1, 5)
+    assert trend[0].value == pytest.approx(80.0)  # (60+100)/2の単純平均（加重平均ではない）
+    assert trend[0].sample_count == 2
 
 
 def test_quality_trend_month_granularity_buckets_by_first_of_month(db_session):
@@ -513,22 +406,9 @@ def test_quality_trend_month_granularity_buckets_by_first_of_month(db_session):
 
     trend = metrics_service.compute_quality_trend(db_session, material.id, Granularity.MONTH)
 
-    assert len(trend[1]) == 1
-    assert trend[1][0].period_start == dt.date(2026, 3, 1)
-    assert trend[1][0].value == pytest.approx(50.0)
-
-
-def test_quality_trend_separates_series_by_cycle(db_session):
-    """周回別に系列分離されること（14.3、2周目以降を1周目と混同しない）。"""
-    goal = _make_goal(db_session)
-    material = _make_material(db_session, goal.id)
-    _add_quality_log(db_session, material.id, dt.date(2026, 1, 5), 50.0, cycle=1)
-    _add_quality_log(db_session, material.id, dt.date(2026, 2, 5), 90.0, cycle=2)
-
-    trend = metrics_service.compute_quality_trend(db_session, material.id, Granularity.DAY)
-
-    assert set(trend.keys()) == {1, 2}
-    assert trend[2][0].value == 90.0
+    assert len(trend) == 1
+    assert trend[0].period_start == dt.date(2026, 3, 1)
+    assert trend[0].value == pytest.approx(50.0)
 
 
 def test_quality_trend_empty_when_no_quality_values(db_session):
@@ -536,7 +416,7 @@ def test_quality_trend_empty_when_no_quality_values(db_session):
     goal = _make_goal(db_session)
     material = _make_material(db_session, goal.id)
 
-    assert metrics_service.compute_quality_trend(db_session, material.id, Granularity.DAY) == {}
+    assert metrics_service.compute_quality_trend(db_session, material.id, Granularity.DAY) == []
 
 
 def _link_subject(
@@ -651,8 +531,6 @@ class TestComputeWeeklyRecordSummary:
                     daily_record_id=record.id,
                     material_id=material.id,
                     minutes_spent=minutes,
-                    amount_completed=1,
-                    cycle_number=1,
                 )
             )
         db_session.flush()
@@ -679,8 +557,6 @@ class TestComputeWeeklyRecordSummary:
                 daily_record_id=record.id,
                 material_id=material.id,
                 minutes_spent=30,
-                amount_completed=1,
-                cycle_number=1,
             )
         )
         db_session.flush()

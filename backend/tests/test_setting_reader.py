@@ -6,8 +6,8 @@ from app.constants.app_setting_keys import (
     CALENDAR_DAY_BOUNDARY_HOUR,
     HOLIDAY_TREAT_AS_BUFFER,
     MILESTONE_CONSECUTIVE_DAYS_THRESHOLDS,
-    THRESHOLD_REPLAN_OVERRUN_DAYS,
-    THRESHOLD_WARNING_RATIO,
+    RECAP_MIN_RETENTION_RATIO,
+    SERVER_GRACEFUL_SHUTDOWN_SECONDS,
 )
 from app.models.setting import AppSetting
 from app.services import setting_reader
@@ -19,12 +19,12 @@ def test_get_str_returns_raw_value(seeded_session):
 
 
 def test_get_int_converts_value(seeded_session):
-    assert setting_reader.get_int(seeded_session, THRESHOLD_REPLAN_OVERRUN_DAYS) == 3
+    assert setting_reader.get_int(seeded_session, SERVER_GRACEFUL_SHUTDOWN_SECONDS) == 10
     assert setting_reader.get_int(seeded_session, CALENDAR_DAY_BOUNDARY_HOUR) == 0
 
 
 def test_get_float_converts_value(seeded_session):
-    assert setting_reader.get_float(seeded_session, THRESHOLD_WARNING_RATIO) == 1.20
+    assert setting_reader.get_float(seeded_session, RECAP_MIN_RETENTION_RATIO) == 0.8
 
 
 def test_get_bool_returns_true_for_true_value(seeded_session):

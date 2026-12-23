@@ -13,29 +13,32 @@ roadmap_service_common.py/_exam.py/_reading.py/_work.py への分割を検討す
 import datetime as dt
 from dataclasses import dataclass
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import (
     MILESTONE_VOCAB_MASTERED_TERMS_THRESHOLDS,
     VOCAB_MASTERY_STREAK,
 )
-from app.constants.enums import BaselineReason, DayType, GoalCategory
+from app.constants.enums import (
+    DayType,
+    GoalCategory,
+    ScheduleItemStatus,
+    ScheduleRevisionDecision,
+)
 from app.models.goal import Goal
-from app.models.material import Material
 from app.models.record import DailyRecord, ReadingLog, WorkLog
+from app.models.schedule import ScheduleItem, ScheduleItemHistory
+from app.models.schedule_revision import ScheduleRevisionProposal, ScheduleRevisionProposalItem
 from app.services import (
     analytics_service,
     calendar_service,
-    cycle_service,
-    goal_service,
     material_service,
-    metrics_service,
+    schedule_service,
     setting_reader,
-    speed_service,
     vocab_service,
     work_report_service,
 )
-from app.services.cycle_service import ProgressPoint
 
 
 @dataclass(frozen=True)
@@ -165,90 +168,118 @@ def compute_elapsed_ratio(start_date: dt.date, goal_date: dt.date, today: dt.dat
 # --- EXAM（山） ---
 
 
-def _material_total_work(material: Material) -> float:
-    return material.total_amount * material.planned_cycles
-
-
-def _ratio_series(
-    points: list[ProgressPoint],
-    total_work: float,
-    date_from: dt.date,
-    date_to: dt.date,
-) -> dict[dt.date, float]:
-    """累積量の点列を、日次の比率（0.0起点、直前の値を保持するステップ関数）へ変換する。
-
-    記録・計画が1件も無い場合（境界ケース：記録0件）も、date_from〜date_toの全日付が
-    比率0.0で埋まった辞書を返し、呼び出し側を分岐させない。
-    """
-    series: dict[dt.date, float] = {}
-    if total_work <= 0 or date_from > date_to:
-        return series
-    by_date = {p.record_date: min(p.cumulative_completed / total_work, 1.0) for p in points}
-    current = 0.0
-    d = date_from
-    while d <= date_to:
-        if d in by_date:
-            current = by_date[d]
-        series[d] = current
-        d += dt.timedelta(days=1)
-    return series
-
-
-def _extend_to_range(
-    series: dict[dt.date, float], date_from: dt.date, date_to: dt.date
-) -> dict[dt.date, float]:
-    """教材固有の日付範囲で算出した比率系列を、目標全体の範囲へ延長する。
-
-    範囲開始より前は0.0（まだ始まっていない）、範囲終了より後は最後の値を保持する
-    （締切超過後も到達済みの比率を描き続ける＝境界ケース：ゴール超過）。
-    """
-    if not series:
-        return dict.fromkeys(_date_range(date_from, date_to), 0.0)
-    first, last = min(series), max(series)
-    last_value = series[last]
-    extended: dict[dt.date, float] = {}
-    for d in _date_range(date_from, date_to):
-        if d < first:
-            extended[d] = 0.0
-        elif d > last:
-            extended[d] = last_value
-        else:
-            extended[d] = series[d]
-    return extended
-
-
-def _average_series(
-    series_list: list[dict[dt.date, float]], date_from: dt.date, date_to: dt.date
+def _linear_planned_points(
+    start_date: dt.date, goal_date: dt.date, date_to: dt.date
 ) -> list[RoadmapPoint]:
-    """複数教材の比率系列を日次で単純平均し、目標単位の1本に合成する（§0 U6）。
-
-    呼び出し側（_exam_roadmap）は各系列を_extend_to_rangeで必ずdate_from〜date_toの
-    全日付を含む形に揃えて渡すため、ここでは欠損日の存在を考慮しない。
+    """開始日からゴールまでの日数按分の直線（計画線）。ゴールを過ぎた日は1.0のまま延長する
+    （境界ケース：ゴール超過）。EXAM・READING共通（CLAUDE.md DRYの原則）。
     """
-    if not series_list:
-        return []
+    total_days = (goal_date - start_date).days
     return [
-        RoadmapPoint(date=d, ratio=sum(series[d] for series in series_list) / len(series_list))
-        for d in _date_range(date_from, date_to)
+        RoadmapPoint(
+            date=d,
+            ratio=(
+                1.0
+                if d >= goal_date or total_days <= 0
+                else min((d - start_date).days / total_days, 1.0)
+            ),
+        )
+        for d in _date_range(start_date, date_to)
     ]
 
 
-def _replan_marks(session: Session, goal: Goal) -> list[RoadmapPoint]:
-    """道の引き直し目印（EXAMのみ、§0 U10）。INITIALは初回の計画であり「引き直し」では
-    ないため対象外とする（BaselineReasonのdocstring「実際の再設定はMATERIAL_CHANGED・
-    CYCLE_CHANGED・EXAM_DATE_FIXEDのいずれかとして記録される」に基づく）。
+def _schedule_completion_series(
+    session: Session, goal_id: int, date_from: dt.date, date_to: dt.date
+) -> dict[dt.date, float]:
+    """作業項目の完了件数比率を、日次の比率（0.0起点、直前の値を保持するステップ関数）へ
+    変換する（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-14）。各行が最初に
+    DONEへ変わった日付を`ScheduleItemHistory`から求める。分母は現在の作業項目の総数
+    （締切超過後も到達済みの比率を描き続けるため、過去時点の件数ではなく現在の件数を使う。
+    旧cycle_service実装と同じ考え方）。
     """
-    total_work_by_material = {m.id: _material_total_work(m) for m in goal.materials}
+    total = session.scalar(
+        select(func.count()).select_from(ScheduleItem).where(ScheduleItem.goal_id == goal_id)
+    )
+    if not total or date_from > date_to:
+        return dict.fromkeys(_date_range(date_from, date_to), 0.0)
+
+    item_ids = list(session.scalars(select(ScheduleItem.id).where(ScheduleItem.goal_id == goal_id)))
+    done_dates: list[dt.date] = []
+    if item_ids:
+        rows = session.execute(
+            select(ScheduleItemHistory.schedule_item_id, func.min(ScheduleItemHistory.changed_at))
+            .where(
+                ScheduleItemHistory.schedule_item_id.in_(item_ids),
+                ScheduleItemHistory.status == ScheduleItemStatus.DONE,
+            )
+            .group_by(ScheduleItemHistory.schedule_item_id)
+        ).all()
+        done_dates = sorted(changed_at.date() for _item_id, changed_at in rows)
+
+    series: dict[dt.date, float] = {}
+    cumulative = 0
+    idx = 0
+    for d in _date_range(date_from, date_to):
+        while idx < len(done_dates) and done_dates[idx] <= d:
+            cumulative += 1
+            idx += 1
+        series[d] = min(cumulative / total, 1.0)
+    return series
+
+
+def _compute_overrun_days(
+    *,
+    item_count: int,
+    progress_ratio: float,
+    start_date: dt.date,
+    goal_date: dt.date,
+    today: dt.date,
+) -> float | None:
+    """完了予測日と締切の乖離（`overrun_days`）の代替算出（開発Todo_資格試験教材分量廃止・
+    スケジュール統合_v1.0 D-06で旧`speed_service.compute_forecast_date`を廃止した際、
+    代替を作らず常にNoneを返していた退行の修正）。
+
+    計画線（`_linear_planned_points`と同じ直線按分）上で、現在の完了比率
+    （`compute_goal_completion_ratio`）に達するべきだった日付を逆算し、本日との差を返す。
+    符号は旧実装・`docs/仕様書_ミチナリ_v1.1/13_UI状態表示仕様.md`13.4と同じ
+    （正=遅延、0=順調、負=前倒し）。作業項目が1件も無い目標は算出根拠が無いため、旧実装の
+    「教材が1件も無い場合はNone」と同じくNoneとする。
+    """
+    if item_count == 0:
+        return None
+    total_days = (goal_date - start_date).days
+    if total_days <= 0:
+        # ゴールが開始日以前（境界ケース）。計画線は常に1.0扱いのため、完了していなければ
+        # ゴール日からの経過日数をそのまま遅延日数とする。
+        return 0.0 if progress_ratio >= 1.0 else float((today - goal_date).days)
+    target_date = start_date + dt.timedelta(days=round(progress_ratio * total_days))
+    return float((today - target_date).days)
+
+
+def _replan_marks(session: Session, goal: Goal, series: dict[dt.date, float]) -> list[RoadmapPoint]:
+    """道の引き直し目印（EXAMのみ、§0 U10）。スケジュールのAI修正案（単位5）が承認された
+    日を使う（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-08、PlanBaselineの代替）。
+    """
+    rows = session.execute(
+        select(ScheduleRevisionProposalItem.decided_at)
+        .join(
+            ScheduleRevisionProposal,
+            ScheduleRevisionProposalItem.proposal_id == ScheduleRevisionProposal.id,
+        )
+        .where(
+            ScheduleRevisionProposal.goal_id == goal.id,
+            ScheduleRevisionProposalItem.decision == ScheduleRevisionDecision.APPROVED,
+        )
+    ).all()
     marks: list[RoadmapPoint] = []
-    for baseline in goal_service.get_baselines(session, goal):
-        if baseline.reason == BaselineReason.INITIAL:
+    for (decided_at,) in rows:
+        if decided_at is None:
             continue
-        total_work = total_work_by_material.get(baseline.material_id)
-        if total_work is None or total_work <= 0:
+        d = decided_at.date()
+        ratio = series.get(d)
+        if ratio is None:
             continue
-        completed_at_baseline = total_work - baseline.remaining_at_baseline
-        ratio = min(max(completed_at_baseline / total_work, 0.0), 1.0)
-        marks.append(RoadmapPoint(date=baseline.effective_from, ratio=ratio))
+        marks.append(RoadmapPoint(date=d, ratio=ratio))
     marks.sort(key=lambda m: m.date)
     return marks
 
@@ -266,33 +297,9 @@ def _buffer_dates(
     return sorted(d for d, day_type in day_types.items() if day_type == DayType.BUFFER)
 
 
-def _average_overrun_days(
-    session: Session,
-    goal: Goal,
-    materials: list[Material],
-    today: dt.date,
-    treat_holiday_as_buffer: bool,
-) -> float | None:
-    """完了予測日と締切の平均乖離日数（EXAMのみ、§0 U7・U16）。dashboard.pyの
-    forecast_deviation_daysと同じ算出（CLAUDE.md DRYの原則。将来的に共通化を検討）。
-    """
-    if not materials:
-        return None
-    deviations = [
-        forecast.overrun_days
-        for forecast in (
-            speed_service.compute_forecast_date(session, goal, m, today, treat_holiday_as_buffer)
-            for m in materials
-        )
-        if forecast.overrun_days is not None
-    ]
-    return sum(deviations) / len(deviations) if deviations else None
-
-
 def _exam_roadmap(
     session: Session, goal: Goal, today: dt.date, treat_holiday_as_buffer: bool
 ) -> Roadmap:
-    materials = material_service.list_active_materials(goal)
     start_date = goal.start_date
     # 山頂の日付＝全科目中の最も遅い有効受験日（§0 U4）。科目未登録（下書き中）は山頂を
     # 決められないため、開始日自体を暫定の山頂とする（境界ケース：記録0件）。
@@ -303,42 +310,11 @@ def _exam_roadmap(
     )
     overall_to = max(goal_date, today)
 
-    progress_ratio = (
-        sum(
-            metrics_service.compute_progress_rate(cycle_service.get_material_progress(session, m))
-            for m in materials
-        )
-        / len(materials)
-        if materials
-        else 0.0
+    progress_ratio = schedule_service.compute_goal_completion_ratio(session, goal.id)
+    completion_series = _schedule_completion_series(session, goal.id, start_date, overall_to)
+    item_count = session.scalar(
+        select(func.count()).select_from(ScheduleItem).where(ScheduleItem.goal_id == goal.id)
     )
-
-    plan_series = [
-        _extend_to_range(
-            _ratio_series(
-                analytics_service.compute_plan_line(session, m, treat_holiday_as_buffer),
-                _material_total_work(m),
-                m.start_date,
-                m.due_date,
-            ),
-            start_date,
-            overall_to,
-        )
-        for m in materials
-    ]
-    actual_series = [
-        _extend_to_range(
-            _ratio_series(
-                cycle_service.compute_cumulative_progress(session, m.id),
-                _material_total_work(m),
-                m.start_date,
-                max(m.due_date, overall_to),
-            ),
-            start_date,
-            overall_to,
-        )
-        for m in materials
-    ]
 
     return Roadmap(
         category=GoalCategory.EXAM,
@@ -347,14 +323,21 @@ def _exam_roadmap(
         today_date=today,
         progress_ratio=progress_ratio,
         is_achieved=progress_ratio >= 1.0,
-        planned_points=_average_series(plan_series, start_date, overall_to),
-        actual_points=_average_series(actual_series, start_date, overall_to),
+        planned_points=_linear_planned_points(start_date, goal_date, overall_to),
+        actual_points=[
+            RoadmapPoint(date=d, ratio=completion_series[d])
+            for d in _date_range(start_date, overall_to)
+        ],
         footprint_dates=[],
-        replan_marks=_replan_marks(session, goal),
+        replan_marks=_replan_marks(session, goal, completion_series),
         feedback_marks=_feedback_marks(session, goal),
         buffer_dates=_buffer_dates(session, start_date, goal_date, treat_holiday_as_buffer),
-        overrun_days=_average_overrun_days(
-            session, goal, materials, today, treat_holiday_as_buffer
+        overrun_days=_compute_overrun_days(
+            item_count=item_count or 0,
+            progress_ratio=progress_ratio,
+            start_date=start_date,
+            goal_date=goal_date,
+            today=today,
         ),
         vocab_mastery=_vocab_mastery(session, goal),
     )
@@ -418,19 +401,8 @@ def _reading_roadmap(
 
     # 計画線＝開始日からゴール（最終ページ）までの日数按分の直線（§0 U7「計画との差は
     # 線のズレ自体で表現」）。ゴールを過ぎた日は1.0のまま延長する（境界ケース：ゴール超過）。
-    total_days = (goal_date - start_date).days
     overall_to = max(goal_date, today)
-    planned_points = [
-        RoadmapPoint(
-            date=d,
-            ratio=(
-                1.0
-                if d >= goal_date or total_days <= 0
-                else min((d - start_date).days / total_days, 1.0)
-            ),
-        )
-        for d in _date_range(start_date, overall_to)
-    ]
+    planned_points = _linear_planned_points(start_date, goal_date, overall_to)
 
     return Roadmap(
         category=GoalCategory.READING,

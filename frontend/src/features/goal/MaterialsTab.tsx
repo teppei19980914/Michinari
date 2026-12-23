@@ -16,7 +16,6 @@ import {
 import { computeAutoDueDate, resolveStartDateError } from './materialDueDate'
 import { MaterialCard } from './MaterialCard'
 import {
-  MaterialAmountFields,
   MaterialConditionFields,
   MaterialScheduleFields,
   MaterialSubjectsField,
@@ -77,14 +76,6 @@ function MaterialForm({
         {t('goals.materials.nameLabel')}
         <Input value={values.name} onChange={(e) => form.setName(e.target.value)} required />
       </label>
-      <MaterialAmountFields
-        unitLabel={values.unitLabel}
-        onChangeUnitLabel={form.setUnitLabel}
-        totalAmount={values.totalAmount}
-        onChangeTotalAmount={form.setTotalAmount}
-        plannedCycles={values.plannedCycles}
-        onChangePlannedCycles={form.setPlannedCycles}
-      />
       <MaterialSubjectsField
         subjects={goal.exam_subjects}
         selectedIds={values.subjectIds}
@@ -123,7 +114,8 @@ function MaterialForm({
   )
 }
 
-/** 教材タブ（仕様書6.2「総作業量・現在周回・周回進捗・全体進捗」を表示。Phase7完了条件）。 */
+/** 教材タブ（分量・周回数は廃止済み（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
+ * D-02・D-12）。進捗・ノルマはスケジュール機能（ScheduleItem）側で扱う）。 */
 export function MaterialsTab({ goal, readOnly }: { goal: GoalDetailRead; readOnly: boolean }) {
   const queryClient = useQueryClient()
   const { showApiError } = useToast()

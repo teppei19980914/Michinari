@@ -6,7 +6,7 @@ export type AuxiliaryMarker = 'EXAM_DATE' | 'EXAM_PERIOD' | 'LOAD_ADJUSTED'
 
 /** 補助マーカー1件分（どの目標に由来するかを保持する。未決事項L-04関連）。
  * goal_id/goal_nameのsnake_case命名は、他画面のgoal_id付与レスポンス
- * （QuotaItemRead等）およびutils/groupByGoal.tsの前提と揃えるため。 */
+ * （ActiveExamMaterial等）およびutils/groupByGoal.tsの前提と揃えるため。 */
 export type AttributedAuxiliaryMarker = {
   marker: AuxiliaryMarker
   goal_id: number

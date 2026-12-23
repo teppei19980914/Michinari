@@ -19,12 +19,13 @@ import { DailyReportDraftProvider } from './dailyReportDraftStore'
 import { useDailyReportDraft, type QuickRecordLastModes } from './useDailyReportDraft'
 import type { DailyRecordQueries } from './useDailyRecordQueries'
 import { makeBook, makeGoal, makeWorkAssignment } from '../../test/fixtures'
+import type { DailyRecordRead, GoalScheduleItemsForReportRead } from '../../api/records'
 import type {
-  DailyRecordRead,
-  GoalScheduleItemsForReportRead,
-  QuotaItemRead,
-} from '../../api/records'
-import type { ActiveReadingBook, ActiveWorkAssignment, GoalRead } from '../../api/goals'
+  ActiveExamMaterial,
+  ActiveReadingBook,
+  ActiveWorkAssignment,
+  GoalRead,
+} from '../../api/goals'
 
 const LOGICAL_DATE = '2026-09-18'
 const STORE_KEY = `daily-report:${LOGICAL_DATE}`
@@ -85,22 +86,17 @@ function makeScheduleItemsGoal(
   }
 }
 
-const QUOTA_ITEM = {
+const EXAM_MATERIAL = {
   material_id: 30,
   material_name: 'material',
-  unit_label: 'page',
-  current_cycle: 1,
-  planned_cycles: 3,
-  daily_quota: 10,
   quality_metric_type: 'NONE',
   goal_id: EXAM_GOAL.id,
   goal_name: EXAM_GOAL.name,
-  slot_defaults: [],
-} as QuotaItemRead
+} as ActiveExamMaterial
 
 type QueriesOverrides = {
   record?: DailyRecordRead
-  quota?: QuotaItemRead[]
+  examMaterials?: ActiveExamMaterial[]
   readingBooks?: ActiveReadingBook[]
   workAssignments?: ActiveWorkAssignment[]
   goals?: GoalRead[]
@@ -110,7 +106,7 @@ type QueriesOverrides = {
 function buildQueries(overrides: QueriesOverrides = {}): DailyRecordQueries {
   return {
     record: fakeQuery(overrides.record ?? buildRecord()),
-    quota: fakeQuery(overrides.quota ?? []),
+    examMaterials: fakeQuery(overrides.examMaterials ?? []),
     readingBooks: fakeQuery(overrides.readingBooks ?? []),
     workAssignments: fakeQuery(overrides.workAssignments ?? []),
     goals: fakeQuery(overrides.goals ?? []),
@@ -152,10 +148,10 @@ describe('useDailyReportDraft（hydrate後に新規作成された項目のマ�
     expect(result.current.studyLogValues).toEqual({})
 
     act(() => {
-      rerender({ queries: buildQueries({ quota: [QUOTA_ITEM] }) })
+      rerender({ queries: buildQueries({ examMaterials: [EXAM_MATERIAL] }) })
     })
 
-    expect(result.current.studyLogValues[QUOTA_ITEM.material_id]).toBeDefined()
+    expect(result.current.studyLogValues[EXAM_MATERIAL.material_id]).toBeDefined()
   })
 
   it('fills the work log value of an assignment that appears only after the draft was hydrated', () => {
@@ -205,7 +201,7 @@ describe('useDailyReportDraft（hydrate後に新規作成された項目のマ�
     act(() => {
       rerender({
         queries: buildQueries({
-          quota: [QUOTA_ITEM],
+          examMaterials: [EXAM_MATERIAL],
           readingBooks: [{ goal: READING_GOAL, book: BOOK }],
           workAssignments: [{ goal: WORK_GOAL, workAssignment: WORK_ASSIGNMENT }],
           goals: [EXAM_GOAL],
@@ -214,7 +210,7 @@ describe('useDailyReportDraft（hydrate後に新規作成された項目のマ�
       })
     })
 
-    expect(result.current.studyLogValues[QUOTA_ITEM.material_id]).toBeDefined()
+    expect(result.current.studyLogValues[EXAM_MATERIAL.material_id]).toBeDefined()
     expect(result.current.readingLogValues[BOOK.id]).toBeDefined()
     expect(result.current.workLogValues[WORK_ASSIGNMENT.id]).toBeDefined()
     expect(result.current.diaryValues[EXAM_GOAL.id]).toBeDefined()
@@ -292,7 +288,7 @@ describe('useDailyReportDraft（hydrate後に新規作成された項目のマ�
   it('keeps every category reference unchanged when a rerender introduces no new ids (no-op merge)', () => {
     const { result, rerender } = setup(
       buildQueries({
-        quota: [QUOTA_ITEM],
+        examMaterials: [EXAM_MATERIAL],
         readingBooks: [{ goal: READING_GOAL, book: BOOK }],
         workAssignments: [{ goal: WORK_GOAL, workAssignment: WORK_ASSIGNMENT }],
         goals: [EXAM_GOAL],
@@ -310,7 +306,7 @@ describe('useDailyReportDraft（hydrate後に新規作成された項目のマ�
     act(() => {
       rerender({
         queries: buildQueries({
-          quota: [QUOTA_ITEM],
+          examMaterials: [EXAM_MATERIAL],
           readingBooks: [{ goal: READING_GOAL, book: BOOK }],
           workAssignments: [{ goal: WORK_GOAL, workAssignment: WORK_ASSIGNMENT }],
           goals: [EXAM_GOAL],

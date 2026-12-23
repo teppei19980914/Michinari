@@ -2,18 +2,10 @@
 
 import datetime as dt
 
-from app.constants.enums import ChatRole, DayType, RecordState
+from app.constants.enums import ChatRole, RecordState
 from app.models.record import ChatMessage, DailyRecord, StudyLog
-from app.models.setting import CalendarDayOverride
 
 TODAY = dt.date.today()
-
-
-def _override_day_types(session, date_from: dt.date, date_to: dt.date) -> None:
-    d = date_from
-    while d <= date_to:
-        session.add(CalendarDayOverride(target_date=d, day_type=DayType.PLAN))
-        d += dt.timedelta(days=1)
 
 
 def _create_goal_with_subject(client, exam_date_from, exam_date_to, passing_score=None):
@@ -38,9 +30,6 @@ def _create_goal_with_subject(client, exam_date_from, exam_date_to, passing_scor
 def _create_material(client, goal_id, subject_ids, **overrides):
     payload = {
         "name": "教材A",
-        "unit_label": "ページ",
-        "total_amount": 100,
-        "planned_cycles": 2,
         "subject_ids": subject_ids,
         "start_date": (TODAY - dt.timedelta(days=60)).isoformat(),
         "due_date_is_manual": True,
@@ -61,9 +50,7 @@ def _make_active_goal_with_material(client, passing_score=None, **material_overr
     return goal, material
 
 
-def _add_study_log(
-    session, record_date: dt.date, material_id: int, cycle_number: int = 1, quality_value=None
-) -> None:
+def _add_study_log(session, record_date: dt.date, material_id: int, quality_value=None) -> None:
     record = session.query(DailyRecord).filter(DailyRecord.record_date == record_date).first()
     if record is None:
         record = DailyRecord(record_date=record_date, exam_record_state=RecordState.PROGRESS_ONLY)
@@ -74,15 +61,14 @@ def _add_study_log(
             daily_record_id=record.id,
             material_id=material_id,
             minutes_spent=60,
-            amount_completed=10,
-            cycle_number=cycle_number,
             quality_value=quality_value,
         )
     )
     session.flush()
 
 
-def test_quality_analytics_returns_series_per_material_with_passing_score(client, seeded_session):
+def test_quality_analytics_returns_points_per_material_with_passing_score(client, seeded_session):
+    """グルーピング単位は周回番号→記録日に変更した（D-15）。"""
     goal, material = _make_active_goal_with_material(client, passing_score=80.0)
     _add_study_log(seeded_session, TODAY, material["id"], quality_value=60.0)
     seeded_session.commit()
@@ -96,8 +82,8 @@ def test_quality_analytics_returns_series_per_material_with_passing_score(client
     entry = body["materials"][0]
     assert entry["material_id"] == material["id"]
     assert entry["passing_score"] == 80.0
-    assert entry["series"][0]["cycle_number"] == 1
-    assert entry["series"][0]["points"][0]["value"] == 60.0
+    assert entry["points"][0]["period_start"] == TODAY.isoformat()
+    assert entry["points"][0]["value"] == 60.0
 
 
 def test_quality_analytics_uses_default_granularity_setting_when_omitted(client, seeded_session):
@@ -130,63 +116,6 @@ def test_quality_analytics_404_when_goal_not_found(client):
     response = client.get("/api/v1/analytics/quality?goal_id=999999")
 
     assert response.status_code == 404
-
-
-def test_progress_analytics_includes_actual_and_plan_points(client, seeded_session):
-    goal, material = _make_active_goal_with_material(client)
-    _override_day_types(seeded_session, TODAY - dt.timedelta(days=60), TODAY + dt.timedelta(days=1))
-    _add_study_log(seeded_session, TODAY, material["id"])
-    seeded_session.commit()
-
-    response = client.get(f"/api/v1/analytics/progress?goal_id={goal['id']}")
-
-    assert response.status_code == 200, response.text
-    entry = response.json()["materials"][0]
-    assert entry["total_work"] == 200  # total_amount(100) x planned_cycles(2)
-    assert entry["actual_points"][-1]["cumulative_completed"] == 10
-    # 教材作成時に計画基準値が自動記録されるため（material_service.create_material）、
-    # 計画線は空にならない。
-    assert len(entry["plan_points"]) > 0
-
-
-def test_forecast_analytics_returns_entry_per_material(client, seeded_session):
-    goal, material = _make_active_goal_with_material(client)
-
-    response = client.get(f"/api/v1/analytics/forecast?goal_id={goal['id']}")
-
-    assert response.status_code == 200, response.text
-    entry = response.json()["materials"][0]
-    assert entry["material_id"] == material["id"]
-    # 実績が無いため速度データなし -> 完了予測は算出不能
-    assert entry["forecast_date"] is None
-    assert entry["unavailable_reason"] == "NO_SPEED_DATA"
-
-
-def test_speed_analytics_groups_points_by_cycle(client, seeded_session):
-    goal, material = _make_active_goal_with_material(client)
-    _add_study_log(seeded_session, TODAY, material["id"], cycle_number=1)
-    seeded_session.commit()
-
-    response = client.get(f"/api/v1/analytics/speed?goal_id={goal['id']}")
-
-    assert response.status_code == 200, response.text
-    entry = response.json()["materials"][0]
-    assert entry["series"][0]["cycle_number"] == 1
-    assert entry["series"][0]["points"][0]["speed"] == 10.0  # 10問/60分 -> 10/h
-
-
-def test_gantt_analytics_includes_today_and_material_span(client):
-    goal, material = _make_active_goal_with_material(client)
-
-    response = client.get(f"/api/v1/analytics/gantt?goal_id={goal['id']}")
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["today"] == TODAY.isoformat()
-    entry = body["materials"][0]
-    assert entry["material_id"] == material["id"]
-    assert entry["planned_cycles"] == 2
-    assert entry["current_cycle"] == 1
 
 
 def test_growth_descriptions_returns_assistant_messages_for_goal(client, seeded_session):

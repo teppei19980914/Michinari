@@ -69,24 +69,6 @@ class ChatRole(enum.StrEnum):
     ASSISTANT = "ASSISTANT"
 
 
-class BaselineReason(enum.StrEnum):
-    """計画基準値の再設定契機（ロジック・プロンプト編12.1）。
-
-    REPLANは予約値であり、現時点でこの値が記録される経路は存在しない。仕様書は
-    「リプラン」を独立した操作として定義しておらず（警告バナー・MD-01からは目標編集画面へ
-    誘導する）、実際の再設定はMATERIAL_CHANGED・CYCLE_CHANGED・EXAM_DATE_FIXEDの
-    いずれかとして記録されるため（12.1「REPLANが予約値である理由」）。
-    """
-
-    INITIAL = "INITIAL"
-    REPLAN = "REPLAN"
-    EXAM_DATE_FIXED = "EXAM_DATE_FIXED"
-    MATERIAL_CHANGED = "MATERIAL_CHANGED"
-    CYCLE_CHANGED = "CYCLE_CHANGED"
-    #: 中断・完了・一時停止からの再開時の再計画（開発Todo 1-5。再開日から残り期間で組み直す）。
-    RESUMED = "RESUMED"
-
-
 class ExamResultType(enum.StrEnum):
     PASS = "PASS"
     FAIL = "FAIL"
@@ -266,9 +248,8 @@ class MilestoneType(enum.StrEnum):
     READING_TOTAL_PAGES = "READING_TOTAL_PAGES"
     #: 読書：読了した冊数。
     READING_COMPLETED_BOOKS = "READING_COMPLETED_BOOKS"
-    #: 資格試験：教材1周完了（閾値を持たないイベント型。周回ごとに1件）。
-    EXAM_MATERIAL_CYCLE_COMPLETED = "EXAM_MATERIAL_CYCLE_COMPLETED"
-    #: 資格試験：目標全体の進捗率(%)。
+    #: 資格試験：目標全体の進捗率(%)。スケジュール行の完了件数比率で算出する
+    #: （開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-13）。
     EXAM_OVERALL_PROGRESS = "EXAM_OVERALL_PROGRESS"
     #: 資格試験：単語帳の習得用語数（その目標の全単語帳の合計、開発Todo_単語帳_v1.0 要件E）。
     VOCAB_MASTERED_TERMS = "VOCAB_MASTERED_TERMS"

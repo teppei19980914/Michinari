@@ -1,9 +1,8 @@
 """目標の共通ガード・CRUD・カスケード削除（設計書データ構造編5.3・6.2、
 仕様書6.2・7.1・10章、ロジック・プロンプト編12.1、実装フェーズ分割計画書Phase3・S02）。
 
-resolve_today / resolve_treat_holiday_as_buffer / record_baseline_for_material /
-ensure_goal_editable は subject_service・material_service からも共通処理として呼ばれる
-（CLAUDE.md DRYの原則）。
+resolve_today / resolve_treat_holiday_as_buffer / ensure_goal_editable は
+subject_service・material_service からも共通処理として呼ばれる（CLAUDE.md DRYの原則）。
 
 状態遷移（activate/pause/resume/abandon/complete等）は`goal_service_lifecycle.py`、
 負荷プロファイルCRUDは`goal_service_load_profile.py`に分割して置く（実装フェーズ分割
@@ -17,7 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants.app_setting_keys import CALENDAR_DAY_BOUNDARY_HOUR, HOLIDAY_TREAT_AS_BUFFER
-from app.constants.enums import BaselineReason, DayType, GoalCategory, GoalStatus
+from app.constants.enums import GoalCategory, GoalStatus
 from app.constants.goal_transitions import (
     USER_FACING_OPERATIONS,
     GoalOperation,
@@ -26,7 +25,6 @@ from app.constants.goal_transitions import (
 from app.constants.sentinels import UNSET
 from app.models.base import utcnow
 from app.models.goal import ExamSubject, Goal, GoalStatusHistory
-from app.models.material import Material, PlanBaseline
 from app.models.record import (
     ChatMessage,
     DailyGoalDiary,
@@ -37,14 +35,7 @@ from app.models.record import (
     WorkLog,
 )
 from app.models.work import WorkEvaluationReport
-from app.services import (
-    baseline_service,
-    calendar_service,
-    cycle_service,
-    quota_service,
-    setting_reader,
-    vocab_service,
-)
+from app.services import calendar_service, setting_reader, vocab_service
 from app.services.exceptions import InvalidStateTransitionError, NotFoundError
 
 #: クローズ済みとみなす目標状態（仕様書6.2「クローズの場合、全項目を読み取り専用とする」）。
@@ -59,51 +50,6 @@ def resolve_today(session: Session) -> dt.date:
 
 def resolve_treat_holiday_as_buffer(session: Session) -> bool:
     return setting_reader.get_bool(session, HOLIDAY_TREAT_AS_BUFFER)
-
-
-def record_baseline_for_material(
-    session: Session,
-    material: Material,
-    reason: BaselineReason,
-    today: dt.date,
-    treat_holiday_as_buffer: bool,
-) -> PlanBaseline:
-    """計画基準値を再計算して記録する（ロジック・プロンプト編12.1〜12.2）。
-
-    quota・remaining・残計画日数は本関数がPhase2サービスを組み合わせて算出する
-    （baseline_serviceは記録・取得のみを担うため、算出はAPI層=Phase3の責務）。
-
-    quota・残計画日数の算出には today ではなく max(today, material.start_date)（quota_base_date、
-    P(m)の起点）を用いる。基準値の再設定はユーザー操作（目標開始・教材変更・リプラン等）が
-    契機であり、開始日到来をトリガーとした自動再設定は存在しない。学習期間開始前に today の
-    まま算出すると quota(m, T)=0（quota_service.compute_material_quota、7.1式のS(m)≤T条件）
-    が baseline_daily_quotaとして固定され、check_warning（threshold_service.py）の
-    「baseline<=0なら判定しない」ガードにより、教材が開始日を迎えた後もペースが乱れた際の
-    警告が永久に発火しなくなる（デグレ）。開始日時点で見込まれるペースを基準値として
-    記録することでこれを避ける。quotaとplan_days_at_baselineが異なる日付窓（P(m)の起点）
-    から算出されると baseline_daily_quota × plan_days_at_baseline ≠ remaining_at_baseline
-    という不整合が生じるため、両者は同じ quota_base_date を起点に統一する（記録レコード自体の
-    effective_from は、baseline_service.get_current_baseline が「現在時点で有効な基準値」を
-    検索するための実際の記録日=todayのままとし、quota_base_dateとは区別する）。
-    """
-    quota_base_date = max(today, material.start_date)
-    quota = quota_service.compute_material_quota(
-        session, material.goal, material, quota_base_date, treat_holiday_as_buffer
-    )
-    progress = cycle_service.get_material_progress(session, material)
-    day_types = calendar_service.resolve_day_types(
-        session, quota_base_date, material.due_date, treat_holiday_as_buffer
-    )
-    plan_days = sum(1 for day_type in day_types.values() if day_type == DayType.PLAN)
-    return baseline_service.record_baseline(
-        session,
-        material,
-        reason,
-        today,
-        baseline_daily_quota=quota,
-        remaining_at_baseline=progress.remaining,
-        plan_days_at_baseline=plan_days,
-    )
 
 
 def ensure_goal_editable(goal: Goal) -> None:
@@ -411,14 +357,3 @@ def _cascade_delete_activity_logs(session: Session, goal: Goal) -> None:
     if record_ids is None:
         return
     _delete_now_empty_daily_records(session, record_ids)
-
-
-def get_baselines(session: Session, goal: Goal) -> list[PlanBaseline]:
-    """目標配下の全教材のリプラン履歴を取得する（データ構造編5.3、Phase3実装対象「リプラン履歴の取得」）。"""
-    return (
-        session.query(PlanBaseline)
-        .join(Material, PlanBaseline.material_id == Material.id)
-        .filter(Material.goal_id == goal.id)
-        .order_by(PlanBaseline.effective_from.desc(), PlanBaseline.id.desc())
-        .all()
-    )

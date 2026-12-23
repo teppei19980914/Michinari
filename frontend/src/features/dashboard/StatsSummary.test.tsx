@@ -78,45 +78,6 @@ describe('StatsSummary', () => {
     ).toBeDefined()
   })
 
-  it('lists the effective speed per material, marking the ones without a value', () => {
-    renderWithProviders(
-      <StatsSummary
-        goalStats={[
-          makeGoalStats({
-            material_speeds: [
-              { material_id: 1, material_name: '教材A', unit_label: '問', speed: 12.345 },
-              { material_id: 2, material_name: '教材B', unit_label: '問', speed: null },
-            ],
-          }),
-        ]}
-        goalCards={[makeGoalCard()]}
-        reportRateWindowDays={WINDOW_DAYS}
-      />,
-    )
-
-    // 実効速度は小数第2位まで（時間あたりの分量として読み取れる粒度）。
-    expect(screen.getByText(/12\.35問/)).toBeDefined()
-    // 「算出不可」は予備日消費率でも使う文言のため、教材Bの行に限定して確かめる。
-    expect(
-      screen.getByText(
-        (text) =>
-          text.includes('教材B') && text.includes(t('dashboard.stats.effectiveSpeedUnavailable')),
-      ),
-    ).toBeDefined()
-  })
-
-  it('omits the speed list when there is no material', () => {
-    renderWithProviders(
-      <StatsSummary
-        goalStats={[makeGoalStats({ material_speeds: [] })]}
-        goalCards={[makeGoalCard()]}
-        reportRateWindowDays={WINDOW_DAYS}
-      />,
-    )
-
-    expect(screen.queryByText(new RegExp(t('dashboard.stats.effectiveSpeed')))).toBeNull()
-  })
-
   it('links each goal to the analytics screen filtered by that goal', () => {
     renderWithProviders(
       <StatsSummary
