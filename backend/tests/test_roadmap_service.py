@@ -314,6 +314,102 @@ def test_exam_roadmap_handles_archived_goal_status_without_crashing(db_session):
     assert roadmap.category == GoalCategory.EXAM
 
 
+# --- EXAM：overrun_days（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0、
+# D-06で旧speed_service依存を廃止した際にNone固定にしてしまっていた退行の修正）---
+
+
+def test_exam_roadmap_overrun_days_is_positive_when_behind_the_planned_pace(db_session):
+    """計画線上で本日時点で到達しているべき比率より、実際の完了比率が低い＝遅延（正の値）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 11))  # goal_date、開始日から10日後
+    for order in range(1, 11):
+        _make_schedule_item(
+            db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 11), display_order=order
+        )
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 6), True)
+
+    assert roadmap.progress_ratio == 0.0
+    assert roadmap.overrun_days == 5.0
+
+
+def test_exam_roadmap_overrun_days_is_zero_when_on_the_planned_pace(db_session):
+    """計画線どおりに進んでいる＝0（13.4の順調判定）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 11))
+    items = [
+        _make_schedule_item(
+            db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 11), display_order=order
+        )
+        for order in range(1, 11)
+    ]
+    for item in items[:5]:
+        _mark_done(db_session, item, dt.date(2026, 1, 3))
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 6), True)
+
+    assert roadmap.progress_ratio == 0.5
+    assert roadmap.overrun_days == 0.0
+
+
+def test_exam_roadmap_overrun_days_is_negative_when_ahead_of_the_planned_pace(db_session):
+    """計画線より先に進んでいる＝負の値（13.4の前倒し判定）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 11))
+    items = [
+        _make_schedule_item(
+            db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 11), display_order=order
+        )
+        for order in range(1, 11)
+    ]
+    for item in items:
+        _mark_done(db_session, item, dt.date(2026, 1, 3))
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 6), True)
+
+    assert roadmap.progress_ratio == 1.0
+    assert roadmap.overrun_days == -5.0
+
+
+def test_exam_roadmap_overrun_days_is_none_without_any_schedule_item(db_session):
+    """境界ケース：作業項目が1件も無い目標は算出根拠が無いためNone（旧実装の
+    「教材が1件も無い場合はNone」と同じ扱い）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 11))
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 6), True)
+
+    assert roadmap.overrun_days is None
+
+
+def test_exam_roadmap_overrun_days_when_goal_date_is_not_after_start_date_and_not_achieved(
+    db_session,
+):
+    """境界ケース：山頂（受験日）が開始日以前（§0 境界ケース）。完了していなければ、
+    山頂日からの経過日数をそのまま遅延日数とする。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 1))  # goal_date == start_date
+    _make_schedule_item(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 1))
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 5), True)
+
+    assert roadmap.overrun_days == 4.0
+
+
+def test_exam_roadmap_overrun_days_when_goal_date_is_not_after_start_date_and_achieved(
+    db_session,
+):
+    """境界ケース：山頂が開始日以前でも、既に完了していれば遅延は無い（0）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 1, 1))
+    item = _make_schedule_item(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 1, 1))
+    _mark_done(db_session, item, dt.date(2026, 1, 1))
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 1, 5), True)
+
+    assert roadmap.overrun_days == 0.0
+
+
 # --- EXAM：用語の習得（開発Todo_単語帳_v1.0 要件E E-U5、app_settingの読み出しを伴うため
 # seeded_sessionを使う） ---
 

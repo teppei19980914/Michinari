@@ -227,6 +227,35 @@ def _schedule_completion_series(
     return series
 
 
+def _compute_overrun_days(
+    *,
+    item_count: int,
+    progress_ratio: float,
+    start_date: dt.date,
+    goal_date: dt.date,
+    today: dt.date,
+) -> float | None:
+    """完了予測日と締切の乖離（`overrun_days`）の代替算出（開発Todo_資格試験教材分量廃止・
+    スケジュール統合_v1.0 D-06で旧`speed_service.compute_forecast_date`を廃止した際、
+    代替を作らず常にNoneを返していた退行の修正）。
+
+    計画線（`_linear_planned_points`と同じ直線按分）上で、現在の完了比率
+    （`compute_goal_completion_ratio`）に達するべきだった日付を逆算し、本日との差を返す。
+    符号は旧実装・`docs/仕様書_ミチナリ_v1.1/13_UI状態表示仕様.md`13.4と同じ
+    （正=遅延、0=順調、負=前倒し）。作業項目が1件も無い目標は算出根拠が無いため、旧実装の
+    「教材が1件も無い場合はNone」と同じくNoneとする。
+    """
+    if item_count == 0:
+        return None
+    total_days = (goal_date - start_date).days
+    if total_days <= 0:
+        # ゴールが開始日以前（境界ケース）。計画線は常に1.0扱いのため、完了していなければ
+        # ゴール日からの経過日数をそのまま遅延日数とする。
+        return 0.0 if progress_ratio >= 1.0 else float((today - goal_date).days)
+    target_date = start_date + dt.timedelta(days=round(progress_ratio * total_days))
+    return float((today - target_date).days)
+
+
 def _replan_marks(session: Session, goal: Goal, series: dict[dt.date, float]) -> list[RoadmapPoint]:
     """道の引き直し目印（EXAMのみ、§0 U10）。スケジュールのAI修正案（単位5）が承認された
     日を使う（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-08、PlanBaselineの代替）。
@@ -283,6 +312,9 @@ def _exam_roadmap(
 
     progress_ratio = schedule_service.compute_goal_completion_ratio(session, goal.id)
     completion_series = _schedule_completion_series(session, goal.id, start_date, overall_to)
+    item_count = session.scalar(
+        select(func.count()).select_from(ScheduleItem).where(ScheduleItem.goal_id == goal.id)
+    )
 
     return Roadmap(
         category=GoalCategory.EXAM,
@@ -300,10 +332,13 @@ def _exam_roadmap(
         replan_marks=_replan_marks(session, goal, completion_series),
         feedback_marks=_feedback_marks(session, goal),
         buffer_dates=_buffer_dates(session, start_date, goal_date, treat_holiday_as_buffer),
-        # 分量・周回数の廃止に伴い、完了予測日と締切の乖離（速度算出前提）は算出できなく
-        # なったため、EXAMもREADING/WORKと同様にNoneとする（開発Todo_資格試験教材分量廃止・
-        # スケジュール統合_v1.0 D-06）。
-        overrun_days=None,
+        overrun_days=_compute_overrun_days(
+            item_count=item_count or 0,
+            progress_ratio=progress_ratio,
+            start_date=start_date,
+            goal_date=goal_date,
+            today=today,
+        ),
         vocab_mastery=_vocab_mastery(session, goal),
     )
 
