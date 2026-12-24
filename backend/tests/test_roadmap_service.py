@@ -300,6 +300,47 @@ def test_exam_roadmap_replan_marks_skip_revision_decided_before_the_displayed_ra
     assert roadmap.replan_marks == []
 
 
+def test_exam_roadmap_replan_marks_skip_item_with_no_decided_at(db_session):
+    """_replan_marksの防御分岐：`decided_at`はDB上nullable（決定時刻も兼ねる列のため、
+    モデル上はAPPROVED以外の状態も表現できる）。通常の承認フロー
+    （`schedule_revision_service`）では常にdecided_atを同時に設定するため実運用では
+    起こらないが、型上はNoneもありうるため、クラッシュせず目印から除外されることを
+    直接確認する（通常のフローでは再現できないため、ここではモデルを直接操作する）。"""
+    goal = _make_goal(db_session)
+    _make_subject(db_session, goal.id, dt.date(2026, 6, 1))
+    item = _make_schedule_item(db_session, goal.id, dt.date(2026, 1, 1), dt.date(2026, 5, 31))
+    proposal = ScheduleRevisionProposal(
+        goal_id=goal.id,
+        trigger=ScheduleRevisionTrigger.AUTO,
+        record_date=dt.date(2026, 2, 1),
+        status=ScheduleRevisionProposalStatus.RESOLVED,
+    )
+    db_session.add(proposal)
+    db_session.flush()
+    db_session.add(
+        ScheduleRevisionProposalItem(
+            proposal_id=proposal.id,
+            schedule_item_id=item.id,
+            kind=ScheduleRevisionItemKind.CHANGE,
+            before_planned_start_date=dt.date(2026, 1, 1),
+            before_planned_end_date=dt.date(2026, 1, 10),
+            before_status=ScheduleItemStatus.NOT_STARTED,
+            proposed_planned_start_date=dt.date(2026, 1, 5),
+            proposed_planned_end_date=dt.date(2026, 1, 15),
+            reason="遅れています",
+            decision=ScheduleRevisionDecision.APPROVED,
+            applied_planned_start_date=dt.date(2026, 1, 5),
+            applied_planned_end_date=dt.date(2026, 1, 15),
+            decided_at=None,
+        )
+    )
+    db_session.flush()
+
+    roadmap = roadmap_service.get_roadmap(db_session, goal, dt.date(2026, 3, 1), True)
+
+    assert roadmap.replan_marks == []
+
+
 def test_exam_roadmap_handles_archived_goal_status_without_crashing(db_session):
     """状態の一貫性：archived_at設定済み・CLOSED_WITH_RESULTでもクラッシュしない。"""
     goal = _make_goal(

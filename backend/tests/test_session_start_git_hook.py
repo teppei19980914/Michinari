@@ -174,6 +174,8 @@ def test_stays_on_the_branch_already_checked_out_among_several_unmerged(ws: Work
     """前日ブランチが複数残っていても、起動時のブランチがその1つならチェックアウトしない
     （暴走の再発防止：切り替えは起動につき最大1回。2026-10-07の事象の回帰テスト）。
     他方のブランチには一切触れていないこと（先端が変わっていないこと）もあわせて確認する。
+    起動時のブランチ（`PREV_BRANCH_2`）が候補の中で最新であるため「居座り」警告
+    （2026-12-24対策）は出ないが、日付が古い（2000年）ため古さの警告は出ることも確認する。
     """
     make_branch(ws.work, PREV_BRANCH)
     make_branch(ws.work, PREV_BRANCH_2)
@@ -184,6 +186,54 @@ def test_stays_on_the_branch_already_checked_out_among_several_unmerged(ws: Work
 
     assert current_branch(ws.work) == PREV_BRANCH_2
     assert git(ws.work, "rev-parse", PREV_BRANCH) == other_branch_tip_before
+    assert "作業中と判断し dev/2000-01-02" in result.stdout
+    assert "居座らず" not in result.stdout
+    assert "日前の日付のブランチ" in result.stdout
+
+
+def test_warns_when_continuing_on_a_branch_far_older_than_today(ws: Workspace) -> None:
+    """継続先ブランチの日付が今日から大きく離れている場合、警告を出す（2026-12-11・
+    2026-12-24に、マージ済みブランチへの孤立コミットが原因で何日・何ヶ月も気づかれずに
+    作業基点であり続けた事象の再発防止。PREV_BRANCH は dev/2000-01-01 で常に閾値を超える）。
+    """
+    make_branch(ws.work, PREV_BRANCH)
+
+    result = run_hook(ws, FAKE_PR_STATE="OPEN")
+
+    assert current_branch(ws.work) == PREV_BRANCH
+    assert "警告" in result.stdout
+    assert "日前の日付のブランチ" in result.stdout
+
+
+def test_does_not_warn_when_continuing_on_a_recent_branch(ws: Workspace) -> None:
+    """閾値未満なら警告は出さない（通常の日次継続では毎回ノイズにならないようにする）。"""
+    yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    recent_branch = f"dev/{yesterday}"
+    make_branch(ws.work, recent_branch)
+
+    result = run_hook(ws, FAKE_PR_STATE="OPEN")
+
+    assert current_branch(ws.work) == recent_branch
+    assert "警告" not in result.stdout
+
+
+def test_switches_to_the_newer_unmerged_branch_when_an_older_one_is_checked_out(
+    ws: Workspace,
+) -> None:
+    """起動時のブランチが未マージの前日ブランチの中で「古い方」だった場合、そこに居座らず
+    最新の未マージブランチへ切り替える（2026-12-24の事故の回帰テスト。原因は
+    セッション間・worktree間での想定外のチェックアウトだったが、ここでは起動時のブランチが
+    古い方である状況そのものを直接再現して検証する）。
+    """
+    make_branch(ws.work, PREV_BRANCH)
+    make_branch(ws.work, PREV_BRANCH_2)
+    git(ws.work, "checkout", "-q", PREV_BRANCH)
+
+    result = run_hook(ws, FAKE_PR_STATE="OPEN")
+
+    assert current_branch(ws.work) == PREV_BRANCH_2
+    assert "警告" in result.stdout
+    assert PREV_BRANCH in result.stdout and PREV_BRANCH_2 in result.stdout
     assert "作業中と判断し dev/2000-01-02" in result.stdout
 
 

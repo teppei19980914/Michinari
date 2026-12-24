@@ -37,6 +37,11 @@
 #   - 未追跡ファイルも含めて自動コミットする（取りこぼし防止、2026-09-17〜18）。
 #   - 前日ブランチを順にチェックアウトして処理すると、作業ツリーが入れ替わり続ける暴走が
 #     起きた（2026-10-07）。そのため、ブランチの切り替えは起動につき最大1回のみ行う。
+#   - 起動時のブランチが未マージの前日ブランチのうち「古い方」で、より新しい未マージ
+#     ブランチが別に残っている場合（セッション間・worktree間の想定外のチェックアウト等が
+#     原因）、そこに居座り続けると新しい方の作業に気づけないまま古いコードへ延々と作業して
+#     しまう（2026-12-24）。起動時のブランチが最新でなければ、最新の未マージブランチへ
+#     切り替える。
 
 set -u
 
@@ -449,12 +454,41 @@ if [ "${#EFFECTIVE_PREV_BRANCHES[@]}" -gt 0 ]; then
   printf '  - %s\n' "${PREV_BRANCHES[@]}"
   echo ""
 
-  target=""
+  # EFFECTIVE_PREV_BRANCHES は `git branch --format` の既定順（参照名の辞書順）であり、
+  # dev/YYYY-MM-DD 形式は辞書順＝日付順に一致するため、配列の最後の要素が最新の未マージ
+  # ブランチになる。起動時のブランチがそれと一致するのが通常経路（継続）。
+  latest="${EFFECTIVE_PREV_BRANCHES[${#EFFECTIVE_PREV_BRANCHES[@]}-1]}"
+  target="$latest"
+  orig_is_effective=0
   for b in "${EFFECTIVE_PREV_BRANCHES[@]}"; do
-    [ "$b" = "$ORIG_BRANCH" ] && target="$ORIG_BRANCH"
+    [ "$b" = "$ORIG_BRANCH" ] && orig_is_effective=1
   done
-  if [ -z "$target" ]; then
-    target="${EFFECTIVE_PREV_BRANCHES[${#EFFECTIVE_PREV_BRANCHES[@]}-1]}"
+  if [ "$orig_is_effective" -eq 1 ] && [ "$ORIG_BRANCH" != "$latest" ]; then
+    # 起動時のブランチが未マージブランチの中では「古い方」で、それより新しい未マージ
+    # ブランチが別に存在する（セッション間・worktree間での想定外のチェックアウト等が原因と
+    # 考えられる）。この場合に起動時のブランチへ居座り続けると、より新しいブランチの作業に
+    # 気づけないまま、古いコードに対して延々と作業してしまう事故につながる
+    # （2026-12-24 発覚。日付の近い前日ブランチへ必ず進むよう、最新のものへ切り替える）。
+    echo "[!] 警告: 起動時のブランチ ($ORIG_BRANCH) より新しい未マージブランチ ($latest) があります"
+    echo "    古いブランチに居座らず、最新のブランチへ切り替えます"
+  fi
+
+  # ネットワークを使わず（`date` のローカル計算のみ）、継続先のブランチ名の日付が今日から
+  # 大きく離れていないかを確認する。PRマージ後に孤立コミットが1件でも積まれると
+  # `is_merged_into_base` が恒久的に「未マージ」と判定し続け、そのブランチが何日・何ヶ月も
+  # 気づかれないまま作業基点であり続ける事故が起きている（2026-12-11・2026-12-24）。
+  # 早期に警告を出すことで、古いコードに対して延々と作業してしまう前に気づけるようにする。
+  STALE_DAYS_THRESHOLD="${STALE_DAYS_THRESHOLD:-3}"
+  target_date="${target#"$BRANCH_PREFIX"}"
+  today_epoch="$(date -d "$TODAY" +%s 2>/dev/null || echo '')"
+  target_epoch="$(date -d "$target_date" +%s 2>/dev/null || echo '')"
+  if [ -n "$today_epoch" ] && [ -n "$target_epoch" ]; then
+    days_old=$(( (today_epoch - target_epoch) / 86400 ))
+    if [ "$days_old" -ge "$STALE_DAYS_THRESHOLD" ]; then
+      echo "[!] 警告: $target は ${days_old}日前の日付のブランチです。本当に作業中か確認してください"
+      echo "    （長期間「未マージ」のまま放置されている可能性があります。詳細は"
+      echo "      docs/OPERATIONS/03_Git_ブランチ運用.md「既知の制約」を参照）"
+    fi
   fi
 
   echo "マージ済みかどうかはこの場では確認せず、当日ブランチは作成しません"
