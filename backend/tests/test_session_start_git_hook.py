@@ -174,6 +174,8 @@ def test_stays_on_the_branch_already_checked_out_among_several_unmerged(ws: Work
     """前日ブランチが複数残っていても、起動時のブランチがその1つならチェックアウトしない
     （暴走の再発防止：切り替えは起動につき最大1回。2026-10-07の事象の回帰テスト）。
     他方のブランチには一切触れていないこと（先端が変わっていないこと）もあわせて確認する。
+    起動時のブランチ（`PREV_BRANCH_2`）が候補の中で最新であるため「居座り」警告
+    （2026-12-24対策）は出ないが、日付が古い（2000年）ため古さの警告は出ることも確認する。
     """
     make_branch(ws.work, PREV_BRANCH)
     make_branch(ws.work, PREV_BRANCH_2)
@@ -185,6 +187,8 @@ def test_stays_on_the_branch_already_checked_out_among_several_unmerged(ws: Work
     assert current_branch(ws.work) == PREV_BRANCH_2
     assert git(ws.work, "rev-parse", PREV_BRANCH) == other_branch_tip_before
     assert "作業中と判断し dev/2000-01-02" in result.stdout
+    assert "居座らず" not in result.stdout
+    assert "日前の日付のブランチ" in result.stdout
 
 
 def test_warns_when_continuing_on_a_branch_far_older_than_today(ws: Workspace) -> None:
