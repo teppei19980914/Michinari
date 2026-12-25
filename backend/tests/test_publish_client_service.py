@@ -182,42 +182,13 @@ def test_upload_vocab_and_delete_vocab(monkeypatch):
     assert capture["method"] == "DELETE"
 
 
-def test_upload_quiz_and_delete_quiz(monkeypatch):
-    capture = {}
-    _patch_request(monkeypatch, _FakeResponse(204), capture=capture)
-    client_service.upload_quiz(_BASE_URL, "api-token-1", 3, {"questions": []}, _TIMEOUT_SECONDS)
-    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/3"
-
-    client_service.delete_quiz(_BASE_URL, "api-token-1", 3, _TIMEOUT_SECONDS)
-    assert capture["method"] == "DELETE"
-
-
-def test_upload_quiz_answers_wraps_entries_and_hits_answers_path(monkeypatch):
-    capture = {}
-    _patch_request(
-        monkeypatch, _FakeResponse(200, {"accepted_count": 1, "skipped_count": 0}), capture=capture
-    )
-    entries = [
-        {
-            "local_question_id": 1,
-            "chosen_index": 0,
-            "is_correct": True,
-            "answered_at": "2026-01-01T09:00:00",
-            "client_answer_uuid": "uuid-1",
-        }
-    ]
-
-    client_service.upload_quiz_answers(_BASE_URL, "api-token-1", 3, entries, _TIMEOUT_SECONDS)
-
-    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/3/answers"
-    assert capture["kwargs"]["json"] == {"entries": entries}
-
-
-def test_fetch_quiz_answers_sends_bearer_header_and_returns_entries(monkeypatch):
+def test_fetch_vocab_answers_sends_bearer_header_and_returns_entries(monkeypatch):
+    """開発Todo_Web版問題集・ガント充実_v1.0 D-7：Web版問題集でのWeb回答履歴の
+    ローカルへの取込（片方向）。"""
     capture = {}
     entries = [
         {
-            "local_question_id": 1,
+            "local_card_id": 1,
             "is_correct": True,
             "answered_at": "2026-01-01T09:00:00+00:00",
             "client_answer_uuid": "uuid-1",
@@ -225,18 +196,18 @@ def test_fetch_quiz_answers_sends_bearer_header_and_returns_entries(monkeypatch)
     ]
     _patch_request(monkeypatch, _FakeResponse(200, {"entries": entries}), capture=capture)
 
-    result = client_service.fetch_quiz_answers(_BASE_URL, "api-token-1", _TIMEOUT_SECONDS)
+    result = client_service.fetch_vocab_answers(_BASE_URL, "api-token-1", _TIMEOUT_SECONDS)
 
     assert result == entries
     assert capture["method"] == "GET"
-    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/quiz/answers"
+    assert capture["url"] == f"{_BASE_URL}/api/v1/publish/vocab-answers"
     assert capture["kwargs"]["headers"] == {"Authorization": "Bearer api-token-1"}
 
 
-def test_fetch_quiz_answers_with_invalid_token_raises_token_invalid_error(monkeypatch):
+def test_fetch_vocab_answers_with_invalid_token_raises_token_invalid_error(monkeypatch):
     _patch_request(monkeypatch, _FakeResponse(401, {"error": {"code": "API_TOKEN_INVALID"}}))
     with pytest.raises(PublishTokenInvalidError):
-        client_service.fetch_quiz_answers(_BASE_URL, "bad-token", _TIMEOUT_SECONDS)
+        client_service.fetch_vocab_answers(_BASE_URL, "bad-token", _TIMEOUT_SECONDS)
 
 
 # ---- 通信エラー・想定外のエラー形 -------------------------------------------------

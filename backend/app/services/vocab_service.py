@@ -547,6 +547,43 @@ def record_answer(session: Session, card: VocabCard, mode: VocabQuizMode, is_cor
     session.flush()
 
 
+def existing_vocab_answer_uuids(session: Session) -> set[str]:
+    """Web回答取込（`publish_vocab_answer_import_service`）の重複防止用。ローカルに既に
+    取り込み済みの`client_answer_uuid`集合を返す（NULLは対象外）。
+    """
+    return {
+        row[0]
+        for row in session.execute(
+            select(VocabAnswerLog.client_answer_uuid).where(
+                VocabAnswerLog.client_answer_uuid.is_not(None)
+            )
+        ).all()
+    }
+
+
+def record_imported_answer(
+    session: Session,
+    card: VocabCard,
+    is_correct: bool,
+    answered_at: datetime,
+    client_answer_uuid: str,
+) -> None:
+    """Web版問題集での回答をワードノートの成績へ取り込む（開発Todo_Web版問題集・
+    ガント充実_v1.0 D-7・D-8）。`record_answer`と異なり、解答日時はWeb側の実際の
+    回答日時をそのまま使う（取込順＝ローカルでの記録順にしないため）。
+    """
+    session.add(
+        VocabAnswerLog(
+            card_id=card.id,
+            mode=VocabQuizMode.CHOICE_WEB_PUBLISH,
+            is_correct=is_correct,
+            answered_at=answered_at,
+            client_answer_uuid=client_answer_uuid,
+        )
+    )
+    session.flush()
+
+
 # ---------------------------------------------------------------------------
 # 習得の判定（開発Todo_単語帳_v1.0 要件E、都度算出・N+1禁止）
 # ---------------------------------------------------------------------------
