@@ -381,6 +381,7 @@
 | AI_CONFIG_ERROR | 400 | AI連携の設定不備 |
 | AI_TIMEOUT | 504 | AI応答のタイムアウト |
 | AI_ERROR | 502 | AI基盤からのエラー応答 |
+| AI_ASSISTANT_UNAVAILABLE | 502 | 設定中のアシスタントがNewtonX側で廃止・提供終了されている（HTTP 403。401〔認証切れ〕とは異なり自動再認証の対象外）。設定画面でアシスタントの選び直しを促す（2026-12-27実機確認） |
 | INTERNAL_ERROR | 500 | 想定外のエラー（DomainError/RequestValidationError以外の未分類の例外もここへ集約する最終防波堤ハンドラを持つ。1.1改24） |
 | DATABASE_BUSY | 503 | SQLiteの書き込みロック待ちタイムアウト（`database is locked`）。AI生成や起動時の自動処理と保存が重なった場合に返す。再試行で解消しうるため、画面は「1〜2分待ってから再試行」を案内する。ロック以外のDB例外はINTERNAL_ERRORのまま |
 

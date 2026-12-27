@@ -5,14 +5,23 @@ import time
 from app.ai import auth as ai_auth
 from app.ai import client as ai_client
 from app.constants.app_setting_keys import (
-    AI_ASSISTANT_UID_DAILY_MESSAGE,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
+    AI_ASSISTANT_UID_PREFIX,
 )
 from app.models.setting import AppSetting
 
 
 def _set_setting(session, key: str, value: str) -> None:
     session.query(AppSetting).filter_by(key=key).update({"value": value})
+
+
+def _set_all_assistant_uids(session, value: str) -> None:
+    """既定で投入済みの用途別アシスタントUID設定を全て揃える（初期データの個々のUUID
+    （実機確認済みの既定値）がテストの固定アサーションと無関係に不一致を起こさないため）。
+    """
+    session.query(AppSetting).filter(AppSetting.key.like(f"{AI_ASSISTANT_UID_PREFIX}%")).update(
+        {"value": value}, synchronize_session=False
+    )
 
 
 def test_get_status_when_unauthenticated_skips_connectivity_check(seeded_session, monkeypatch):
@@ -46,7 +55,7 @@ def test_get_status_reports_unavailable_assistant_fields(seeded_session, monkeyp
     """設定中のアシスタントUIDのうち、現在のアシスタント一覧に存在しないものを検知する
     （2026-12-27、NewtonX側のアシスタント廃止を実機確認。設定画面への早期警告の材料）。
     """
-    _set_setting(seeded_session, AI_ASSISTANT_UID_DAILY_MESSAGE, "available-uid")
+    _set_all_assistant_uids(seeded_session, "available-uid")
     _set_setting(seeded_session, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY, "removed-uid")
     monkeypatch.setattr(ai_client, "is_authenticated", lambda session: True)
     monkeypatch.setattr(
@@ -65,7 +74,7 @@ def test_get_status_reports_unavailable_assistant_fields(seeded_session, monkeyp
 def test_get_status_reports_no_unavailable_fields_when_all_assistants_exist(
     seeded_session, monkeypatch
 ):
-    _set_setting(seeded_session, AI_ASSISTANT_UID_DAILY_MESSAGE, "available-uid")
+    _set_all_assistant_uids(seeded_session, "available-uid")
     monkeypatch.setattr(ai_client, "is_authenticated", lambda session: True)
     monkeypatch.setattr(
         ai_client, "get_assistants", lambda session: [{"uid": "available-uid", "name": "A"}]
