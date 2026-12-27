@@ -26,7 +26,6 @@ class AiConnectionSettingsRead(BaseModel):
     assistant_uid_weekly_summary_reading: str
     assistant_uid_daily_feedback_work: str
     assistant_uid_goal_retrospective_work_monthly: str
-    assistant_uid_goal_retrospective_work_semiannual: str
     assistant_uid_weekly_summary_work: str
     assistant_uid_evaluation_report_work: str
     assistant_uid_help: str
@@ -56,7 +55,6 @@ class AiConnectionSettingsUpdate(BaseModel):
     assistant_uid_weekly_summary_reading: str | None = None
     assistant_uid_daily_feedback_work: str | None = None
     assistant_uid_goal_retrospective_work_monthly: str | None = None
-    assistant_uid_goal_retrospective_work_semiannual: str | None = None
     assistant_uid_weekly_summary_work: str | None = None
     assistant_uid_evaluation_report_work: str | None = None
     assistant_uid_help: str | None = None

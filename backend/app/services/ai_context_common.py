@@ -55,7 +55,7 @@ def _format_days_remaining(today: dt.date, target: dt.date) -> str:
 
 
 #: {{weekly_summaries}}が空の場合の共通表示（S07、総括レポート・読了レポート・月次報告・
-#: 半期評価・AI評価レポートで共通。従前はretrospective_service.py・work_report_service.py
+#: AI評価レポートで共通。従前はretrospective_service.py・work_report_service.py
 #: がそれぞれ同一内容のプライベート定数を個別に持ち重複していたため、ここへ集約する
 #: （CLAUDE.md DRYの原則）。
 NO_WEEKLY_SUMMARIES_TEXT = "（週次要約はありません）"
@@ -74,9 +74,9 @@ class WeeklyCompressedPeriod:
     """対象期間[period_start, period_end]（両端含む）のうち、週次要約バッチ
     （weekly_summary_service.run_retroactive_generation）が既に生成済みの週を圧縮表現へ、
     まだ生成されていない部分は生ログのまま呼び出し側が注入する境界の解決結果
-    （日次報告フィードバック17.6・17.8、総括レポート系17.5・17.7・17.9・17.10で共通、L-11）。
+    （日次報告フィードバック17.6・17.8、総括レポート系17.5・17.7・17.9で共通、L-11）。
 
-    period_start（goal.start_date・book.start_date・対象月/半期の初日等）は
+    period_start（goal.start_date・book.start_date・対象月の初日等）は
     週次要約の週区切り（月曜始まり、15.1）と一致するとは限らないため、「period_startから
     連続する週のみ圧縮対象」という判定は行わない（一致しないケースでは圧縮が実質
     発動しなくなるバグになるため、2026-09-16是正）。[period_start, period_end]に
@@ -110,7 +110,7 @@ def resolve_weekly_compressed_period(
     limitを指定すると、period_end側に近い（新しい）方からlimit件までに絞る
     （古い方から溢れた分は圧縮対象から除外＝生ログ側にも現れず、weekly_summariesにも
     現れない）。日次報告フィードバック（`build_past_record_entries`経由）・読了レポート・
-    月次報告・半期評価はいずれもlimit=None（対象期間全体を漏れなく圧縮対象とする、
+    月次報告はいずれもlimit=None（対象期間全体を漏れなく圧縮対象とする、
     S04で日次報告フィードバックもこの方式へ統一。旧実装はsummary.inject_weeksで
     直近側の件数を絞っていたが、2026-10-17のS04で上限自体を撤廃した）。
     """
@@ -158,7 +158,7 @@ def build_weekly_compressed_stages(
     DegradableEntryStageを組み立てる（週次要約＝古い範囲から先に縮退し、生ログ＝直近分を
     最後まで残す既存方針と一致）。
 
-    総括レポート（資格・読書）・月次報告・半期評価・AI評価レポートの5箇所で同一の組み立て
+    総括レポート（資格・読書）・月次報告・AI評価レポートの4箇所で同一の組み立て
     パターン（resolve_weekly_compressed_period呼び出し後、weekly_summariesステージと
     exclude_covered_datesした生ログステージを並べる）が重複していたため共通化する
     （S07、dry-reviewerの指摘、CLAUDE.md DRYの原則）。呼び出し側は圧縮不可の固有ステージ

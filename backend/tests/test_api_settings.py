@@ -209,10 +209,6 @@ def test_get_settings_includes_work_assistant_uids(client):
         == "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b"
     )
     assert (
-        body["ai_connection"]["assistant_uid_goal_retrospective_work_semiannual"]
-        == "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b"
-    )
-    assert (
         body["ai_connection"]["assistant_uid_weekly_summary_work"]
         == "849c4042-c6de-404e-a1ce-89812eaf850e"
     )
@@ -225,7 +221,6 @@ def test_patch_settings_updates_work_assistant_uids(client):
             "ai_connection": {
                 "assistant_uid_daily_feedback_work": "uid-daily-work",
                 "assistant_uid_goal_retrospective_work_monthly": "uid-monthly-work",
-                "assistant_uid_goal_retrospective_work_semiannual": "uid-semiannual-work",
                 "assistant_uid_weekly_summary_work": "uid-weekly-summary-work",
             }
         },
@@ -235,10 +230,6 @@ def test_patch_settings_updates_work_assistant_uids(client):
     assert body["ai_connection"]["assistant_uid_daily_feedback_work"] == "uid-daily-work"
     assert (
         body["ai_connection"]["assistant_uid_goal_retrospective_work_monthly"] == "uid-monthly-work"
-    )
-    assert (
-        body["ai_connection"]["assistant_uid_goal_retrospective_work_semiannual"]
-        == "uid-semiannual-work"
     )
     assert body["ai_connection"]["assistant_uid_weekly_summary_work"] == "uid-weekly-summary-work"
 

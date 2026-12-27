@@ -98,20 +98,20 @@ def test_get_latest_retrospective_breaks_generated_at_ties_by_id(db_session):
     assert result.body == "再生成後"
 
 
-def test_get_latest_retrospective_with_period_distinguishes_semiannual_from_monthly(db_session):
+def test_get_latest_retrospective_with_period_distinguishes_different_period_keys(db_session):
     goal = _make_work_goal(db_session)
     db_session.add(
         GoalRetrospective(
             goal_id=goal.id,
-            body="半期評価",
-            period_type=RetrospectivePeriodType.SEMI_ANNUAL,
-            period_key="2026-H1",
+            body="2026年8月分",
+            period_type=RetrospectivePeriodType.MONTHLY,
+            period_key="2026-08",
         )
     )
     db_session.flush()
 
     result = retrospective_service.get_latest_retrospective(
-        db_session, goal, period_type=RetrospectivePeriodType.MONTHLY, period_key="2026-H1"
+        db_session, goal, period_type=RetrospectivePeriodType.MONTHLY, period_key="2026-09"
     )
 
     assert result is None

@@ -8,7 +8,6 @@ from app.constants.app_setting_keys import (
     AI_ASSISTANT_UID_DAILY_FEEDBACK_WORK,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_READING,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
     AI_ASSISTANT_UID_WEEKLY_SUMMARY_READING,
     AI_ASSISTANT_UID_WEEKLY_SUMMARY_WORK,
     DESKTOP_REMINDER_ONBOARDING_SHOWN,
@@ -59,15 +58,15 @@ def test_initial_prompt_templates_content_is_unchanged_by_the_file_split():
     （決定事項S10）。個々の文面を本テストへ複製せず、ハッシュ値との比較で検知する。
 
     ハッシュ値は意図した文面変更のたびに更新する（転記ミスではなく正規の改修であることを
-    確認したうえで、本テスト実行時の実際の値へ置き換える）。直近の更新：2026-12-13で
-    資格試験目標のスロット配分撤廃（開発Todo_資格目標スロット撤廃_v1.0）に伴い、
-    `DAILY_FEEDBACK`から{{slot_summary}}の節を取り除いたことに伴う。
+    確認したうえで、本テスト実行時の実際の値へ置き換える）。直近の更新：2026-12-27で
+    仕事目標の半期評価タブ廃止に伴い、`GOAL_RETROSPECTIVE_WORK_SEMIANNUAL`の
+    プロンプト文面を取り除いたことに伴う。
     """
     concatenated = "".join(
         INITIAL_PROMPT_TEMPLATES[purpose] for purpose in sorted(INITIAL_PROMPT_TEMPLATES, key=str)
     )
     digest = hashlib.sha256(concatenated.encode("utf-8")).hexdigest()
-    assert digest == "8d77afa3ba1228becd5f13e840e44aa5d7657e033f5a9d790f3cb0c6588d0290"
+    assert digest == "4f8de7388ce494e255018400408967dff2bc7793fcc58c336b4048dfec52a25d"
 
 
 def test_run_all_is_idempotent_and_does_not_overwrite_customization(db_session):
@@ -117,7 +116,6 @@ def test_work_prompt_templates_and_settings_are_seeded(db_session):
     work_purposes = {
         AiPurpose.DAILY_FEEDBACK_WORK,
         AiPurpose.GOAL_RETROSPECTIVE_WORK_MONTHLY,
-        AiPurpose.GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
     }
     for purpose in work_purposes:
         template = db_session.query(PromptTemplate).filter_by(purpose=purpose.value).one()
@@ -128,12 +126,9 @@ def test_work_prompt_templates_and_settings_are_seeded(db_session):
     assert daily_feedback_assistant is not None
     assert daily_feedback_assistant.value == "8ed280bb-3040-4ee3-9821-66bb7a4db125"
 
-    # 月次報告・半期評価・仕事用週次要約は、総括レポート・読了レポートと同一アシスタント
+    # 月次報告・仕事用週次要約は、総括レポート・読了レポートと同一アシスタント
     # （GPT-5.4・高性能）を既定値とする（2026-09-16、S-09・S-11解消）。
-    for key in (
-        AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-        AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
-    ):
+    for key in (AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,):
         setting = db_session.get(AppSetting, key)
         assert setting is not None
         assert setting.value == "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b"
@@ -214,13 +209,12 @@ def test_backfill_work_assistant_defaults_does_not_overwrite_customization(db_se
     assert reloaded.value == "利用者が選択済みのUID"
 
 
-def test_backfill_work_assistant_defaults_fills_monthly_semiannual_and_weekly_summary(db_session):
-    """月次報告・半期評価（S-09）・仕事用週次要約（L-11、S-11）も、既存の空欄DBに対して
+def test_backfill_work_assistant_defaults_fills_monthly_and_weekly_summary(db_session):
+    """月次報告（S-09）・仕事用週次要約（L-11、S-11）も、既存の空欄DBに対して
     一度きりで補われること（2026-09-16解消）。"""
     run_all(db_session)
     keys = (
         AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-        AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
         AI_ASSISTANT_UID_WEEKLY_SUMMARY_WORK,
     )
     for key in keys:
@@ -235,16 +229,16 @@ def test_backfill_work_assistant_defaults_fills_monthly_semiannual_and_weekly_su
         assert reloaded.value == INITIAL_APP_SETTINGS[key][0]
 
 
-def test_backfill_work_assistant_defaults_does_not_overwrite_semiannual_customization(db_session):
+def test_backfill_work_assistant_defaults_does_not_overwrite_monthly_customization(db_session):
     run_all(db_session)
-    setting = db_session.get(AppSetting, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL)
+    setting = db_session.get(AppSetting, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY)
     setting.value = "利用者が選択済みのUID"
     db_session.commit()
 
     backfill_work_assistant_defaults(db_session)
     db_session.commit()
 
-    reloaded = db_session.get(AppSetting, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL)
+    reloaded = db_session.get(AppSetting, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY)
     assert reloaded.value == "利用者が選択済みのUID"
 
 

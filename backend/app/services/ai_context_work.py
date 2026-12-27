@@ -1,5 +1,5 @@
 """AIプロンプトへ注入する変数の組み立て（仕事目標、設計書 ロジック・プロンプト編
-17.4・17.8〜17.10・17.12、要件定義書6.11）。共通処理は`ai_context_common.py`を参照
+17.4・17.8・17.9・17.12、要件定義書6.11）。共通処理は`ai_context_common.py`を参照
 （実装フェーズ分割計画書S01、`ai_context_service.py`からの分割）。
 """
 
@@ -114,12 +114,12 @@ def build_recent_work_logs_entries(
     ]
 
 
-# --- 月次報告・半期評価（GOAL_RETROSPECTIVE_WORK_MONTHLY/SEMIANNUAL、17.9〜17.10、22章、
+# --- 月次報告（GOAL_RETROSPECTIVE_WORK_MONTHLY、17.9、22章、
 # --- 実装フェーズ分割計画書Phase22） ---
 
 
 def build_retrospective_work_summary_text(work_assignment: WorkAssignment) -> str:
-    """{{work_summary}}（GOAL_RETROSPECTIVE_WORK_MONTHLY/SEMIANNUAL、17.9〜17.10）:
+    """{{work_summary}}（GOAL_RETROSPECTIVE_WORK_MONTHLY、17.9）:
     案件名、取引先・案件の呼称、想定業務内容、着手日。"""
     client_text = (
         f"、取引先・案件の呼称 {work_assignment.client_name}" if work_assignment.client_name else ""
@@ -134,10 +134,9 @@ def build_retrospective_work_summary_text(work_assignment: WorkAssignment) -> st
 def build_work_logs_entries_for_period(
     session: Session, work_assignment: WorkAssignment, date_from: dt.date, date_to: dt.date
 ) -> list[DatedLogEntry]:
-    """{{month_logs}}／{{period_logs}}（17.9〜17.10）: 対象期間分の業務記録を record_date
+    """{{month_logs}}（17.9）: 対象期間分の業務記録を record_date
     の昇順で連結したもの（22.4）。月次報告のロールアップではなく、生の日次記録を直接参照
-    する（読書のgoal_retrospectiveと同じ「生ログ直接参照」方式。半期評価が月次報告を
-    ロールアップしない設計の根拠）。
+    する（読書のgoal_retrospectiveと同じ「生ログ直接参照」方式）。
 
     整形前のlist[DatedLogEntry]を返し、空の場合の表示・段階的縮退はprompt_builder.
     build_with_degradable_entries側の責務とする（CLAUDE.md DRYの原則）。

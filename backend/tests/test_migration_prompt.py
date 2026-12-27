@@ -158,7 +158,6 @@ _WEEKLY_SUMMARIES_PROMPT_PURPOSES = (
     "DAILY_FEEDBACK_WORK",
     "GOAL_RETROSPECTIVE_READING",
     "GOAL_RETROSPECTIVE_WORK_MONTHLY",
-    "GOAL_RETROSPECTIVE_WORK_SEMIANNUAL",
 )
 
 
@@ -166,7 +165,7 @@ _WEEKLY_SUMMARIES_PROMPT_PURPOSES = (
 def test_weekly_summaries_prompt_migration_updates_non_customized_template(
     tmp_path, monkeypatch, purpose
 ):
-    """L-11（f7c3e9a1b5d6）: 読書・仕事の日次報告フィードバックと総括レポート系5用途に
+    """L-11（f7c3e9a1b5d6）: 読書・仕事の日次報告フィードバックと総括レポート系4用途に
     {{weekly_summaries}}を追加するマイグレーションを、既存データがある状態への適用として
     検証する。is_customized=False（利用者が未編集）のテンプレートは、{{weekly_summaries}}
     を含む新文面へ更新されること（c1a5f9e3d7b2の同名テストと同じ方針）。
@@ -886,17 +885,14 @@ def test_question_max_chars_migration_preserves_customized_value(tmp_path, monke
     assert row[0] == "120"
 
 
-_WORK_REPORT_PROMPT_PURPOSES = (
-    "GOAL_RETROSPECTIVE_WORK_MONTHLY",
-    "GOAL_RETROSPECTIVE_WORK_SEMIANNUAL",
-)
+_WORK_REPORT_PROMPT_PURPOSES = ("GOAL_RETROSPECTIVE_WORK_MONTHLY",)
 
 
 @pytest.mark.parametrize("purpose", _WORK_REPORT_PROMPT_PURPOSES)
 def test_work_report_scale_prompt_migration_updates_non_customized_template(
     tmp_path, monkeypatch, purpose
 ):
-    """開発Todo「月次報告出力フォーマット整理」（fd8470506d29）: 月次報告・半期評価の
+    """開発Todo「月次報告出力フォーマット整理」（fd8470506d29）: 月次報告の
     達成度スケールを反転し「：」区切りルールを追加するマイグレーションを、既存データが
     ある状態への適用として検証する。is_customized=False（利用者が未編集）のテンプレートは、
     反転後の基準（5が最高評価）を含む新文面へ更新されること。

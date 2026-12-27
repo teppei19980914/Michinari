@@ -179,13 +179,22 @@ def table_row_counts(db_path: Path) -> dict[str, int]:
     return counts
 
 
-#: 設計変更により意図的に削除されたテーブル（マイグレーションの docstring に根拠を残す）。
-#: ここに無いテーブルの消失は常に異常（事故）として扱う。
+#: 設計変更により意図的にテーブルごと削除された、または行数が減ったテーブル
+#: （マイグレーションの docstring に根拠を残す）。ここに無いテーブルの消失・行数減少は
+#: 常に異常（事故）として扱う。
 _INTENTIONALLY_DROPPED_TABLES: frozenset[str] = frozenset(
     {
         # 2026-12、資格試験目標のスロット配分撤廃（bb1557fb1c78_remove_exam_slot_allocation）
         # で廃止。EXAM専用テーブルのため読書・仕事の投下時間データには影響しない。
         "study_log_slot_time",
+        # 2026-12、仕事目標「半期評価」タブ完全廃止（68928cb0614a_remove_work_semiannual_review）
+        # で、半期評価専用の設定行・テンプレート行・履歴行（period_type/purpose/scopeが一致する分）
+        # を物理削除したため行数が減る（テーブル自体は存続する）。
+        "app_setting",
+        "prompt_template",
+        "goal_retrospective",
+        "ai_conversation",
+        "ai_log",
     }
 )
 
@@ -193,8 +202,9 @@ _INTENTIONALLY_DROPPED_TABLES: frozenset[str] = frozenset(
 def find_shrunk_tables(before: Mapping[str, int], after: Mapping[str, int]) -> list[str]:
     """移行によって行が減った（＝データが失われた）テーブルの説明を返す。
 
-    移行で増えるテーブル・新設されるテーブルは正常なので対象外とする。意図的に削除された
-    テーブル（_INTENTIONALLY_DROPPED_TABLES）の消失も異常ではないため対象外とする。
+    移行で増えるテーブル・新設されるテーブルは正常なので対象外とする。意図的にテーブルごと
+    削除された、または行数が意図的に減ったテーブル（_INTENTIONALLY_DROPPED_TABLES）は
+    異常ではないため対象外とする。
     """
     shrunk = []
     for name, count in before.items():

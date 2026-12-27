@@ -179,6 +179,14 @@ class TestFindShrunkTables:
 
         assert failures == []
 
+    def test_does_not_report_a_table_with_intentionally_removed_rows(self) -> None:
+        """設計変更で意図的に行を削除したテーブル（app_setting、2026-12の仕事目標
+        「半期評価」タブ完全廃止）は、テーブル自体は存続しつつ行数が減っても異常として
+        報告しない。"""
+        failures = find_shrunk_tables({"app_setting": 131}, {"app_setting": 130})
+
+        assert failures == []
+
 
 class TestVerifyMigration:
     """実データベースを壊さないことと、既存データを保ったまま適用できることを確かめる。"""

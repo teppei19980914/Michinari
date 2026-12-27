@@ -4,7 +4,7 @@
 EXAM（総括レポート）・READING（読了レポート）では、再生成を許容するため goal に対して
 複数レコードを持てる（period_type・period_keyは常にNULL）。匿名化版は別レコード。
 
-WORK（月次報告／半期評価）では新規テーブルを設けず本テーブルを流用するが、EXAM/READING
+WORK（月次報告）では新規テーブルを設けず本テーブルを流用するが、EXAM/READING
 と異なり「1期間（period_type・period_key）につき1行のみ」を保つ（is_anonymized=falseの
 行に限る）。再生成・利用者編集はいずれも既存行への上書きとして扱う（サービス層でupsert、
 Phase21以降で実装）。(goal_id, period_type, period_key, is_anonymized) にUNIQUE制約を
@@ -37,11 +37,11 @@ if TYPE_CHECKING:  # pragma: no cover (型チェック専用、実行時には�
 
 
 class GoalRetrospective(Base):
-    """目標の総括レポート／読了レポート／月次報告／半期評価（ナレッジエクスポートの元データ）。
+    """目標の総括レポート／読了レポート／月次報告（ナレッジエクスポートの元データ）。
 
     period_type以下の9列（period_type・period_key・target_goal_text・business_summary・
     achievement_score・achievement_reflection・next_goal_text・report_notes・edited_at）は
-    WORKの月次報告・半期評価でのみ使用し、EXAM/READINGでは常にNULLのまま用いない。
+    WORKの月次報告でのみ使用し、EXAM/READINGでは常にNULLのまま用いない。
     """
 
     __tablename__ = "goal_retrospective"

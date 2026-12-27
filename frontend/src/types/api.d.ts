@@ -2133,25 +2133,6 @@ export interface paths {
         patch: operations["update_monthly_report_api_v1_goals__goal_id__monthly_report_patch"];
         trace?: never;
     };
-    "/api/v1/goals/{goal_id}/semiannual-review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Semiannual Review */
-        get: operations["get_semiannual_review_api_v1_goals__goal_id__semiannual_review_get"];
-        put?: never;
-        /** Generate Semiannual Review */
-        post: operations["generate_semiannual_review_api_v1_goals__goal_id__semiannual_review_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Semiannual Review */
-        patch: operations["update_semiannual_review_api_v1_goals__goal_id__semiannual_review_patch"];
-        trace?: never;
-    };
     "/api/v1/goals/{goal_id}/work-assignment/evaluation-reports": {
         parameters: {
             query?: never;
@@ -2765,8 +2746,6 @@ export interface components {
             assistant_uid_daily_feedback_work: string;
             /** Assistant Uid Goal Retrospective Work Monthly */
             assistant_uid_goal_retrospective_work_monthly: string;
-            /** Assistant Uid Goal Retrospective Work Semiannual */
-            assistant_uid_goal_retrospective_work_semiannual: string;
             /** Assistant Uid Weekly Summary Work */
             assistant_uid_weekly_summary_work: string;
             /** Assistant Uid Evaluation Report Work */
@@ -2820,8 +2799,6 @@ export interface components {
             assistant_uid_daily_feedback_work?: string | null;
             /** Assistant Uid Goal Retrospective Work Monthly */
             assistant_uid_goal_retrospective_work_monthly?: string | null;
-            /** Assistant Uid Goal Retrospective Work Semiannual */
-            assistant_uid_goal_retrospective_work_semiannual?: string | null;
             /** Assistant Uid Weekly Summary Work */
             assistant_uid_weekly_summary_work?: string | null;
             /** Assistant Uid Evaluation Report Work */
@@ -2869,7 +2846,7 @@ export interface components {
          * AiPurpose
          * @enum {string}
          */
-        AiPurpose: "DAILY_FEEDBACK" | "WEEKLY_SUMMARY" | "DAILY_MESSAGE" | "GOAL_RETROSPECTIVE" | "DAILY_FEEDBACK_READING" | "GOAL_RETROSPECTIVE_READING" | "WEEKLY_SUMMARY_READING" | "DAILY_FEEDBACK_WORK" | "GOAL_RETROSPECTIVE_WORK_MONTHLY" | "GOAL_RETROSPECTIVE_WORK_SEMIANNUAL" | "WEEKLY_SUMMARY_WORK" | "EVALUATION_REPORT_WORK" | "RECAP_CLASSIFY" | "RECAP_THEME_BODY" | "HELP_ASSISTANT" | "GOAL_CONSULTATION" | "GOAL_CONSULTATION_READING" | "GOAL_CONSULTATION_WORK" | "QUIZ_GENERATE" | "VOCAB_QUIZ_GENERATE" | "VOCAB_SITUATION_QUIZ_GENERATE" | "VOCAB_TERM_EXTRACT" | "DAILY_FEEDBACK_BRIEF" | "DAILY_FEEDBACK_READING_BRIEF" | "DAILY_FEEDBACK_WORK_BRIEF" | "SUMMARY_CARD_SENTENCE" | "SUMMARY_CARD_SENTENCE_READING" | "SUMMARY_CARD_SENTENCE_WORK" | "SCHEDULE_REVISION";
+        AiPurpose: "DAILY_FEEDBACK" | "WEEKLY_SUMMARY" | "DAILY_MESSAGE" | "GOAL_RETROSPECTIVE" | "DAILY_FEEDBACK_READING" | "GOAL_RETROSPECTIVE_READING" | "WEEKLY_SUMMARY_READING" | "DAILY_FEEDBACK_WORK" | "GOAL_RETROSPECTIVE_WORK_MONTHLY" | "WEEKLY_SUMMARY_WORK" | "EVALUATION_REPORT_WORK" | "RECAP_CLASSIFY" | "RECAP_THEME_BODY" | "HELP_ASSISTANT" | "GOAL_CONSULTATION" | "GOAL_CONSULTATION_READING" | "GOAL_CONSULTATION_WORK" | "QUIZ_GENERATE" | "VOCAB_QUIZ_GENERATE" | "VOCAB_SITUATION_QUIZ_GENERATE" | "VOCAB_TERM_EXTRACT" | "DAILY_FEEDBACK_BRIEF" | "DAILY_FEEDBACK_READING_BRIEF" | "DAILY_FEEDBACK_WORK_BRIEF" | "SUMMARY_CARD_SENTENCE" | "SUMMARY_CARD_SENTENCE_READING" | "SUMMARY_CARD_SENTENCE_WORK" | "SCHEDULE_REVISION";
         /**
          * AiStatusRead
          * @description GET /ai/status: 認証状態とAI基盤の稼働状況。
@@ -5069,11 +5046,11 @@ export interface components {
         };
         /**
          * RetrospectivePeriodType
-         * @description goal_retrospective.period_type（WORKの月次報告・半期評価のみ使用。設計書
+         * @description goal_retrospective.period_type（WORKの月次報告のみ使用。設計書
          *     データ構造編5.4「goal_retrospective（総括レポート／読了レポート／定期報告）」）。
          * @enum {string}
          */
-        RetrospectivePeriodType: "MONTHLY" | "SEMI_ANNUAL";
+        RetrospectivePeriodType: "MONTHLY";
         /** RetrospectiveRead */
         RetrospectiveRead: {
             /** Id */
@@ -5513,19 +5490,6 @@ export interface components {
             frozen_row_count: number;
             /** Frozen Column Count */
             frozen_column_count: number;
-        };
-        /** SemiannualReviewUpdateRequest */
-        SemiannualReviewUpdateRequest: {
-            /** Target Goal Text */
-            target_goal_text?: string | null;
-            /** Business Summary */
-            business_summary?: string | null;
-            /** Achievement Score */
-            achievement_score?: number | null;
-            /** Achievement Reflection */
-            achievement_reflection?: string | null;
-            /** Next Goal Text */
-            next_goal_text?: string | null;
         };
         /** SlotAllocationInput */
         SlotAllocationInput: {
@@ -10582,112 +10546,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MonthlyReportUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkReportRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_semiannual_review_api_v1_goals__goal_id__semiannual_review_get: {
-        parameters: {
-            query?: {
-                period?: string | null;
-                anonymized?: boolean;
-            };
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkReportRead"] | null;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    generate_semiannual_review_api_v1_goals__goal_id__semiannual_review_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkReportGenerateRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkReportRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_semiannual_review_api_v1_goals__goal_id__semiannual_review_patch: {
-        parameters: {
-            query: {
-                period: string;
-            };
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SemiannualReviewUpdateRequest"];
             };
         };
         responses: {

@@ -26,7 +26,6 @@ from app.constants.app_setting_keys import (
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_READING,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
     AI_ASSISTANT_UID_HELP,
     AI_ASSISTANT_UID_SCHEDULE_REVISION,
     AI_ASSISTANT_UID_SUMMARY_CARD,
@@ -143,7 +142,6 @@ class AiConnectionSettings:
     assistant_uid_weekly_summary_reading: str
     assistant_uid_daily_feedback_work: str
     assistant_uid_goal_retrospective_work_monthly: str
-    assistant_uid_goal_retrospective_work_semiannual: str
     assistant_uid_weekly_summary_work: str
     assistant_uid_evaluation_report_work: str
     assistant_uid_help: str
@@ -335,9 +333,6 @@ def get_app_settings(session: Session) -> AppSettings:
         assistant_uid_goal_retrospective_work_monthly=setting_reader.get_str(
             session, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY
         ),
-        assistant_uid_goal_retrospective_work_semiannual=setting_reader.get_str(
-            session, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL
-        ),
         assistant_uid_weekly_summary_work=setting_reader.get_str(
             session, AI_ASSISTANT_UID_WEEKLY_SUMMARY_WORK
         ),
@@ -516,9 +511,6 @@ def _update_ai_connection(session: Session, **fields: object) -> None:
         "assistant_uid_daily_feedback_work": AI_ASSISTANT_UID_DAILY_FEEDBACK_WORK,
         "assistant_uid_goal_retrospective_work_monthly": (
             AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY
-        ),
-        "assistant_uid_goal_retrospective_work_semiannual": (
-            AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL
         ),
         "assistant_uid_weekly_summary_work": AI_ASSISTANT_UID_WEEKLY_SUMMARY_WORK,
         "assistant_uid_evaluation_report_work": AI_ASSISTANT_UID_EVALUATION_REPORT_WORK,

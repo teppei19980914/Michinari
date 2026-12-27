@@ -1,4 +1,4 @@
-/** 月次報告・半期評価（WorkReportTab.tsx）のレビュー用フォーム。
+/** 月次報告（WorkReportTab.tsx）のレビュー用フォーム。
  *
  * 1関数100行の上限（CODING_RULES.md「保守性（複雑度）」）を超えていた WorkReportTab から、
  * 生成済みの報告を編集する入力欄を切り出したものである。
@@ -15,15 +15,11 @@ const ACHIEVEMENT_SCORES = [1, 2, 3, 4, 5] as const
 
 export function WorkReportForm({
   draft,
-  nextGoalTextLabelKey,
-  showReportNotes,
   isSaving,
   onSave,
   onDownload,
 }: {
   draft: WorkReportDraft
-  nextGoalTextLabelKey: string
-  showReportNotes: boolean
   isSaving: boolean
   onSave: () => void
   onDownload: () => void
@@ -72,23 +68,21 @@ export function WorkReportForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-sm text-text-secondary">
-        {t(nextGoalTextLabelKey)}
+        {t('goals.workReport.nextGoalTextLabelMonthly')}
         <Textarea
           value={draft.nextGoalText}
           onChange={(e) => draft.setNextGoalText(e.target.value)}
           rows={3}
         />
       </label>
-      {showReportNotes && (
-        <label className="flex flex-col gap-1 text-sm text-text-secondary">
-          {t('goals.workReport.reportNotesLabel')}
-          <Textarea
-            value={draft.reportNotes}
-            onChange={(e) => draft.setReportNotes(e.target.value)}
-            rows={3}
-          />
-        </label>
-      )}
+      <label className="flex flex-col gap-1 text-sm text-text-secondary">
+        {t('goals.workReport.reportNotesLabel')}
+        <Textarea
+          value={draft.reportNotes}
+          onChange={(e) => draft.setReportNotes(e.target.value)}
+          rows={3}
+        />
+      </label>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDownload}>
           {t('goals.workReport.downloadButton')}

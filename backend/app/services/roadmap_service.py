@@ -35,9 +35,9 @@ from app.services import (
     calendar_service,
     material_service,
     schedule_service,
+    semiannual_period,
     setting_reader,
     vocab_service,
-    work_report_service,
 )
 
 
@@ -153,8 +153,8 @@ def _vocab_mastery(session: Session, goal: Goal) -> RoadmapVocabMastery | None:
 def resolve_work_period(today: dt.date) -> tuple[dt.date, dt.date]:
     """仕事目標の道の起点・終点＝現評価期間（§0 U9）。dashboard.py の縮小版からも参照する
     （DRYの原則、_work_roadmapと同じ算出を複製しない）。"""
-    period_key = work_report_service.default_semiannual_period_key(today)
-    return work_report_service.semiannual_period_range(period_key)
+    period_key = semiannual_period.default_semiannual_period_key(today)
+    return semiannual_period.semiannual_period_range(period_key)
 
 
 def compute_elapsed_ratio(start_date: dt.date, goal_date: dt.date, today: dt.date) -> float:

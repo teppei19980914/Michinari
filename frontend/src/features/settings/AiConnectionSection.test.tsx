@@ -47,7 +47,6 @@ function makeAiConnection(
     assistant_uid_goal_retrospective: '',
     assistant_uid_goal_retrospective_reading: '',
     assistant_uid_goal_retrospective_work_monthly: '',
-    assistant_uid_goal_retrospective_work_semiannual: '',
     assistant_uid_evaluation_report_work: '',
     assistant_uid_help: '',
     assistant_uid_goal_consultation: '',
@@ -227,16 +226,16 @@ describe('AiConnectionSection のアシスタント選択', () => {
   it('offers every assistant for every purpose', async () => {
     await renderSection()
     await screen.findByText(t('settings.aiConnection.authStatus.authenticated'))
-    // 19用途（ひとこと記録モードのBRIEF系3種・まとめと共有カード・スケジュール修正案を追加）
-    // × (未設定 + アシスタント2件)。
-    expect(screen.getAllByRole('option').length).toBe(19 * 3)
+    // 18用途（ひとこと記録モードのBRIEF系3種・まとめと共有カード・スケジュール修正案を追加、
+    // 半期評価タブ廃止に伴いgoalRetrospectiveWorkSemiannualを削除）× (未設定 + アシスタント2件)。
+    expect(screen.getAllByRole('option').length).toBe(18 * 3)
   })
 
   it('drops the unset placeholder once a purpose has an assistant', async () => {
     await renderSection({ assistant_uid_daily_feedback: ASSISTANT_A.uid })
     await screen.findByText(t('settings.aiConnection.authStatus.authenticated'))
-    // 設定済みの1用途だけ「未設定」が消える（19用途中18用途が未設定のまま）。
-    expect(screen.getAllByText(t('common.unset')).length).toBe(18)
+    // 設定済みの1用途だけ「未設定」が消える（18用途中17用途が未設定のまま）。
+    expect(screen.getAllByText(t('common.unset')).length).toBe(17)
   })
 
   it('warns on the field whose assistant was removed by the vendor', async () => {

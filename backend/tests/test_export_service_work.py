@@ -210,8 +210,8 @@ def test_render_markdown_for_work_goal_includes_work_headings(seeded_session):
     assert "案件名: 仕事目標A" in markdown
     assert "取引先・案件の呼称: A社" in markdown
     assert "想定業務内容" in markdown
-    assert "## 2. 月次報告・半期評価" in markdown
-    assert "（月次報告・半期評価は未生成です）" in markdown
+    assert "## 2. 月次報告" in markdown
+    assert "（月次報告は未生成です）" in markdown
     assert "## 3. 記録量" in markdown
     assert "記録日数: 1日" in markdown
     assert "## 4. 付録：日別の業務記録" in markdown
@@ -239,7 +239,7 @@ def test_render_markdown_for_work_goal_omits_headings_for_unselected_sections(se
     markdown = export_service_common.render_markdown(data, selection, GoalCategory.WORK)
 
     assert "## 1. 概要" not in markdown
-    assert "## 2. 月次報告・半期評価" not in markdown
+    assert "## 2. 月次報告" not in markdown
     assert "## 3. 記録量" not in markdown
     assert "## 4. 付録：日別の業務記録" not in markdown
 
@@ -266,7 +266,7 @@ def test_execute_export_anonymized_regenerates_all_work_retrospectives(
         "## 業務内容の要約\n匿名化された内容\n\n"
         "## 達成度\n3\n\n"
         "## 達成状況の振り返り\n匿名化された振り返り\n\n"
-        "## 次半期の目標\n匿名化された目標"
+        "## 来月の目標\n匿名化された目標"
     )
 
     monkeypatch.setattr(export_service_common, "EXPORT_DIR", tmp_path)
@@ -276,8 +276,8 @@ def test_execute_export_anonymized_regenerates_all_work_retrospectives(
     work_report_service.generate_monthly_report(
         seeded_session, goal, period_key="2026-01", today=dt.date(2026, 2, 1)
     )
-    work_report_service.generate_semiannual_review(
-        seeded_session, goal, period_key="2026-H1", today=dt.date(2026, 8, 1)
+    work_report_service.generate_monthly_report(
+        seeded_session, goal, period_key="2026-02", today=dt.date(2026, 3, 1)
     )
     seeded_session.commit()
 
