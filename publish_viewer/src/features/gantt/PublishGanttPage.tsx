@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { useScheduleGridGeometry, useViewportWidthRem } from 'schedule-gantt-shared'
@@ -8,6 +9,8 @@ import { ErrorState } from '../../components/ErrorState'
 import { ROUTES } from '../../constants/routes'
 import { t } from '../../locales/t'
 import { PublishGanttChart } from './PublishGanttChart'
+import { PublishGanttTable } from './PublishGanttTable'
+import { GanttZoomControl, GANTT_ZOOM_DEFAULT } from './GanttZoomControl'
 import { toScheduleGanttItems } from './ganttItemMapping'
 
 const LABEL_COLUMN_WIDTH_REM = 8
@@ -26,6 +29,8 @@ const FALLBACK_TODAY_ISO = '1970-01-01'
 export function PublishGanttPage() {
   const { snapshotId } = useParams<{ snapshotId: string }>()
   const viewportWidthRem = useViewportWidthRem()
+  const [zoomLevel, setZoomLevel] = useState(GANTT_ZOOM_DEFAULT)
+  const [showTable, setShowTable] = useState(false)
   const snapshotQuery = useQuery({
     queryKey: ['gantt-detail', snapshotId],
     queryFn: () => getGanttSnapshot(snapshotId ?? ''),
@@ -38,11 +43,13 @@ export function PublishGanttPage() {
   const items = toScheduleGanttItems(snapshot?.items ?? [])
   // フックはReactのルール上、早期returnより前で常に同じ順序で呼ぶ必要がある（oxlint
   // react/rules-of-hooks）。データ未取得時はitems=[]のため計算結果は使われない。
+  // ズーム（D-12）は1日あたりの幅の下限・上限に倍率を掛けるだけで実現する（データの
+  // 追加・再取得は発生しない、表示のみの変更）。
   const geometry = useScheduleGridGeometry(
     items,
     today,
-    DAY_WIDTH_MIN_REM,
-    DAY_WIDTH_MAX_REM,
+    DAY_WIDTH_MIN_REM * zoomLevel,
+    DAY_WIDTH_MAX_REM * zoomLevel,
     holidayIsoDates,
     viewportWidthRem,
     LABEL_COLUMN_WIDTH_REM,
@@ -86,17 +93,31 @@ export function PublishGanttPage() {
       {snapshot.items.length === 0 ? (
         <p className="text-sm text-text-muted">{t('gantt.emptyItems')}</p>
       ) : (
-        <PublishGanttChart
-          snapshotItems={snapshot.items}
-          items={items}
-          range={geometry.range}
-          dayWidthRem={geometry.dayWidthRem}
-          ganttWidthRem={geometry.ganttWidthRem}
-          dayTypeRuns={geometry.dayTypeRuns}
-          todayLineLeftRem={geometry.todayLineLeftRem}
-          today={today}
-          labelColumnWidthRem={LABEL_COLUMN_WIDTH_REM}
-        />
+        <>
+          <div className="flex flex-wrap items-center gap-4">
+            <GanttZoomControl value={zoomLevel} onChange={setZoomLevel} />
+            <label className="flex items-center gap-2 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                checked={showTable}
+                onChange={(e) => setShowTable(e.target.checked)}
+              />
+              {t('gantt.showTableLabel')}
+            </label>
+          </div>
+          <PublishGanttChart
+            snapshotItems={snapshot.items}
+            items={items}
+            range={geometry.range}
+            dayWidthRem={geometry.dayWidthRem}
+            ganttWidthRem={geometry.ganttWidthRem}
+            dayTypeRuns={geometry.dayTypeRuns}
+            todayLineLeftRem={geometry.todayLineLeftRem}
+            today={today}
+            labelColumnWidthRem={LABEL_COLUMN_WIDTH_REM}
+          />
+          {showTable && <PublishGanttTable items={snapshot.items} />}
+        </>
       )}
     </div>
   )

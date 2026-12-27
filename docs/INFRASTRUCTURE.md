@@ -9,6 +9,7 @@
 | v1.0 | 2026-12-01 | 単位6（最終化）。公開ビューアのセキュリティヘッダ・CSP推奨値を追記（9章、xss-reviewerレビュー2026-12-01のMEDIUM対応）。公開ビューアのAPI接続先をビルド時環境変数`VITE_API_BASE_URL`で切替可能にした変更を反映（9章、別サブドメイン配信時に相対パス`/api/v1`では到達できなかった実装上のギャップの修正）。サーバ運用（アカウント削除・公開停止）の節を新設（11章）。デプロイ手順を最終化（7章） |
 | v2.0 | 2026-12-03 | 単位7。**公開ビューアの配信方式を全面的に書き直し**：publish_server自身が同一オリジンで配信する構成（独自ドメイン不要、D-30）を既定とし、単位3の別オリジン構成（独自ドメイン必須）は選択肢として残した（1章・7章・9章・10章）。実際のデプロイ作業で判明した問題（Supabase接続のIPv6/Session pooler切替、RenderのBuild/Start Commandの取り違えやすさ）を反映 |
 | v2.1 | 2026-12-06 | 単位8（常時起動化とDB移行）。**DBをSupabaseからNeon（Freeプラン）へ移行**（D-34）。Render無料Web Serviceは、同じワークスペースの別サービスと750時間/月の枠を共有すること・15分アクセスが無いとスピンダウンすることを明記し、GitHub Actions＋外部cronによる起動維持を追加（1.3節新設、D-35）。既存`GET /health`（DBへSELECT 1）とは別に、DBに一切アクセスしない`GET /healthz`を新設し、Renderのヘルスチェック・起動維持cronの宛先をそちらに変更（D-31）。DB接続をプーリング接続・直接接続の2環境変数に分離（D-33）、Neonのscale to zeroと相性の良い接続プール設定を追加（D-32）。バックアップ方針を具体化（6章、週次pg_dump、D-37）。1・2・3・6・7章を更新。実装後のsecret-reviewerレビュー（CRITICAL）を受け、6章のバックアップ設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し、11章（開発Todo側）の利用者作業手順書にGitHub Actions Secrets登録手順を追加・再採番 |
+| v2.2 | 2026-12-27 | 開発Todo_Web版問題集・ガント充実_v1.0 単位B。問題集機能を作り直し、`published_quiz_question`・`quiz_answer_record`を廃止して`published_vocab_answer_record`へ置き換えたことに伴い、6章・11.1節のテーブル名を更新。本番（Render）環境でのテーブル行数確認（移行前提条件）は本書の対象外、同Todoの7章・9章を参照 |
 
 本ドキュメントは`publish_server/`（Web公開サービス、開発Todo_Web公開_v1.0 D-12）のサーバー構築者向け
 情報を記載する。既存のデスクトップアプリ（`backend/`）はローカル完結のため対象外（配布は
@@ -134,7 +135,7 @@ publish_server自体はTLSを終端しない。Renderが前段でTLS終端を行
 ## 6. バックアップ
 
 Neon Freeプランの履行保持は6時間のみで、独自のPITR（Point-in-Time Recovery）機能は無い
-（3.2節）。`quiz_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは
+（3.2節）。`published_vocab_answer_record`等、publish_server側にしか存在しないデータ（ローカルへは
 一方向取込のみ）はサーバ側が失われると復元不能なため、GitHub Actions
 （`.github/workflows/publish-server-backup.yml`）で**週次の`pg_dump`**を取得し、Actionsの
 artifact（保持14日）として保存する（D-37、利用者数名〜数十名規模のため、この簡易な方法で
@@ -291,7 +292,7 @@ MVPでは**アカウント削除の自己サービスAPIを実装していない
 
 1. 利用者から申し出のあったユーザー名（`publish_account.username`）を確認する。
 2. `publish_account`テーブルの該当行を削除する（`DELETE FROM publish_account WHERE username = '<username>';`）。
-3. 関連テーブル（`publish_api_token`・`publish_session`・`published_gantt_snapshot`・`published_vocab_deck`・`published_quiz_question`・`quiz_answer_record`・`share_link`）は、すべて`account_id`に`ON DELETE CASCADE`が設定されているため（`publish_server/app/models/*.py`各テーブルの外部キー定義）、上記2の削除だけで自動的に連動削除される。個別のDELETE文を追加で実行する必要は無い。
+3. 関連テーブル（`publish_api_token`・`publish_session`・`published_gantt_snapshot`・`published_vocab_deck`・`published_vocab_answer_record`・`share_link`）は、すべて`account_id`に`ON DELETE CASCADE`が設定されているため（`publish_server/app/models/*.py`各テーブルの外部キー定義）、上記2の削除だけで自動的に連動削除される。個別のDELETE文を追加で実行する必要は無い。
 4. 削除は取り消せない（バックアップ以外に復元手段は無い）。実行前に、本当に対象アカウントかをユーザー名で再確認すること。
 
 利用者側のローカルアプリの「切断」ボタン（`backend/app/services/publish_local_service.py`の`disconnect`）は、**ローカルのAPIトークン・接続状態を消すのみ**で、サーバ側のアカウント・トークン・データには一切触れない（`disconnect`のdocstring参照：パスワードを保存しないため再ログイン無しにサーバ側トークンを失効させられない設計上の制約）。利用者が「サーバ側のデータも消したい」場合は、ローカルの各公開対象で明示的に「公開停止」する（11.2参照）か、アカウント自体の削除をサーバ運用者へ依頼する必要がある。この制約は利用者向けヘルプ・問い合わせ対応時に説明できるようにしておくこと。

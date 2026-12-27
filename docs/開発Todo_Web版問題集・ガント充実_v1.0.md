@@ -161,3 +161,25 @@ D-11・D-12はデータ追加が不要で実装規模も小さいため、着手
 6. 単位F：横断の最終確認・ドキュメント更新（README/OPERATIONS/REQUIREMENTS/SPECIFICATION/DESIGN/CODING_RULES、必要に応じてバージョン更新）
 
 各単位着手前に、変更範囲に応じた観点別レビュー（auth/injection/xss/secret/dependency-reviewer、CLAUDE.md「コミット前チェック」）を実施する。
+
+## 9. 実装結果（2026-12-27）
+
+**状況**：単位A〜Fをすべて実装完了。D-10〜D-13の採否は利用者に確認し、「すべてこのセッションで対応する」との回答を得たため、単位Eは4件（D-10表形式パネル・D-11遅れの印・D-12ズーム・D-13一覧のナビゲーション改善）すべてを対象とした。
+
+**単位A（データモデル）**：`VocabQuizMode.CHOICE_WEB_PUBLISH`追加、`VocabAnswerLog.client_answer_uuid`追加（マイグレーション、既存行保持を検証するテスト付き）。
+
+**単位B（publish_server API）**：`published_quiz_question`・`quiz_answer_record`を削除し`published_vocab_answer_record`を新設（D-2）。`VocabCardIn.is_checked`・`VocabDeckUploadRequest.weak_accuracy_percent`/`mastery_streak`を追加（D-5・D-6）。`vocab_card_filter_service.py`に`backend/app/services/vocab_service.py`の絞り込みロジック（`filter_cards`等）を複製（D-4）。新API：`GET /view/vocab/{deckId}/cards-with-stats`・`POST /view/vocab/{deckId}/cards/{localCardId}/answer`・`GET /publish/vocab-answers`。204テスト・100%カバレッジ（line・branch とも）。
+
+**単位C（backend）**：`publish_snapshot_builder.build_vocab_snapshot`に`is_checked`・絞り込み閾値を同梱。`publish_answer_import_service.py`を作り直し`publish_vocab_answer_import_service.py`へ（取込先を`quiz_answer_log`から`vocab_answer_log`へ変更、D-7・D-8）。旧`upload_quiz`・双方向同期APIは廃止（D-7）。backend全体3065テスト・100%カバレッジ。
+
+**単位D（publish_viewer）**：`InstantQuizSetupForm`にカード種別・絞り込みの選択を追加（`useInstantQuizSession`フックへ状態管理を分離）。回答確定時に`POST .../answer`を呼び、応答の正誤件数をその場のカードへ反映。「この結果はローカル版に同期されます」の案内文を追加（`quiz.syncNotice`）。publish_viewer全体96テスト・100%カバレッジ・`oxlint`/`tsc --noEmit`/本番ビルドいずれも合格。
+
+**単位E（ガントチャート充実）**：
+- D-11：`frontend/src/features/schedule/scheduleDelay.ts`の遅れ判定ロジックを`packages/schedule-gantt-shared/src/scheduleDelay.ts`へ移動・共通化（元ファイルは再エクスポートのシムに変更、`dateRange.ts`と同じ前例）。`PublishGanttRow.tsx`に遅れの印（title属性で簡易表示）・凡例を追加
+- D-12：`GanttZoomControl.tsx`を新設し、1日あたりの幅の下限・上限に倍率（0.5〜2倍）を掛けるズームスライダーを追加（表示のみの変更）
+- D-10：新規`PublishGanttTable.tsx`（作業項目・状況・予定/実績日の読取専用表）を追加し、「表でも確認する」チェックボックスで表示・非表示を切り替え可能にした。ローカル版の編集用`ScheduleGrid`系コンポーネントは移植せず、進捗値（日次ノルマ達成率等）も含めない設計とした
+- D-13：公開物一覧（`PublishListPage.tsx`）の各行に更新日（・単語帳はカード件数も）を添え、同名の公開対象を判別しやすくした
+
+**単位F（横断確認・ドキュメント更新）**：`frontend`の設定画面ヘルプ本文（`help.sections.publish` p1・p4〜p6）を、取込先がワードノートの成績であることが分かるように更新し、`backend/scripts/export_help_content.py`で`help_content.json`を再生成。`仕様書_ミチナリ_v1.1.md`に改85を追加し、6.22（SC-24）の6.22.3・6.22.5を更新。frontend全体2213テスト・schedule-gantt-shared全体43テストいずれも100%カバレッジで合格（`scheduleDelay.ts`移動に伴う回帰なしを確認済み）。
+
+**未実施・要対応**：7章に記載した「実際にデプロイ済みのRender環境で`published_quiz_question`・`quiz_answer_record`の行数が0件であることを確認してから着手する」という前提条件は、本セッションでは**未確認のまま**マイグレーションを作成・ローカル検証した。本番（Render）への反映前に、利用者自身でテーブルの行数を確認すること（0件でなければ扱いを要相談）。

@@ -1,4 +1,5 @@
 export * from './dateRange'
+export * from './scheduleDelay'
 export * from './scheduleGanttGeometry'
 export * from './ScheduleGanttOverlay'
 export * from './useScheduleGridGeometry'

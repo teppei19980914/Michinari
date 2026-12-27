@@ -9,6 +9,7 @@ export function InstantQuizQuestionView({
   current,
   total,
   selectedIndex,
+  cardStats,
   onChoiceClick,
   onNext,
 }: {
@@ -16,6 +17,7 @@ export function InstantQuizQuestionView({
   current: number
   total: number
   selectedIndex: number | null
+  cardStats: { answeredCount: number; correctCount: number } | null
   onChoiceClick: (choiceIndex: number) => void
   onNext: () => void
 }) {
@@ -43,6 +45,14 @@ export function InstantQuizQuestionView({
           <p className="font-semibold text-text-primary">
             {isCorrect ? t('quiz.correctLabel') : t('quiz.incorrectLabel')}
           </p>
+          {cardStats && (
+            <p className="text-xs text-text-muted">
+              {t('quiz.cardStatsLabel', {
+                correct: cardStats.correctCount,
+                answered: cardStats.answeredCount,
+              })}
+            </p>
+          )}
           <button
             type="button"
             onClick={onNext}

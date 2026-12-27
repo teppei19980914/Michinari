@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { PublishGanttPage } from './PublishGanttPage'
@@ -83,6 +83,66 @@ describe('PublishGanttPage', () => {
     expect(screen.getByText('予定')).not.toBe(null)
     expect(screen.getByText('実績')).not.toBe(null)
     expect(screen.getByText('本日')).not.toBe(null)
+    expect(screen.getByText('遅れ')).not.toBe(null)
     await waitFor(() => expect(screen.getByTestId('planned-band')).not.toBe(null))
+  })
+
+  it('「表でも確認する」を有効にすると表形式パネルが表示される（D-10）', async () => {
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(
+      ganttDetailFixture({
+        items: [
+          {
+            local_item_id: 1,
+            title: '第1章',
+            description: null,
+            planned_start_date: '2026-01-01',
+            planned_end_date: '2026-01-10',
+            status: 'IN_PROGRESS',
+            actual_start_date: '2026-01-01',
+            actual_end_date: null,
+            display_order: 0,
+          },
+          {
+            local_item_id: 2,
+            title: '第2章',
+            description: null,
+            planned_start_date: '2026-01-11',
+            planned_end_date: '2026-01-20',
+            status: 'NOT_STARTED',
+            actual_start_date: null,
+            actual_end_date: null,
+            display_order: 1,
+          },
+        ],
+      }),
+    )
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+
+    expect(await screen.findByText('第1章')).not.toBe(null)
+    expect(screen.queryByRole('table')).toBe(null)
+
+    await userEvent.click(screen.getByRole('checkbox', { name: '表でも確認する' }))
+
+    const table = screen.getByRole('table')
+    expect(table).not.toBe(null)
+    expect(screen.getByText('進行中')).not.toBe(null)
+    expect(screen.getByText('2026-01-10')).not.toBe(null)
+  })
+
+  it('ズームスライダーを操作すると1日あたりの幅が変わる（D-12）', async () => {
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(ganttDetailFixture())
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+
+    const slider = (await screen.findByLabelText('表示の拡大・縮小')) as HTMLInputElement
+    await waitFor(() => expect(screen.getByTestId('planned-band')).not.toBe(null))
+    const widthBefore = (screen.getByTestId('planned-band') as HTMLElement).style.width
+
+    fireEvent.change(slider, { target: { value: '2' } })
+
+    await waitFor(() =>
+      expect((screen.getByTestId('planned-band') as HTMLElement).style.width).not.toBe(widthBefore),
+    )
   })
 })

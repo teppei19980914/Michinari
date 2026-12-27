@@ -33,6 +33,7 @@
   --schedule-holiday-bg: #fee2e2; /* red-100 */
   --schedule-planned-bg: #e5e7eb; /* gray-200 */
   --schedule-today-line: var(--danger-text);
+  --schedule-delay-mark: #fcd34d; /* amber-300（開発Todo_Web版問題集・ガント充実_v1.0 D-11） */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -56,6 +57,7 @@
     --schedule-saturday-bg: color-mix(in oklab, #60a5fa 22%, var(--surface));
     --schedule-holiday-bg: color-mix(in oklab, #f87171 20%, var(--surface));
     --schedule-planned-bg: color-mix(in oklab, #9ca3af 30%, var(--surface));
+    --schedule-delay-mark: #92400e; /* amber-800（frontend/src/index.cssのwarning-borderと同じ値） */
   }
 }
 
@@ -79,6 +81,7 @@
   --color-schedule-holiday-bg: var(--schedule-holiday-bg);
   --color-schedule-planned-bg: var(--schedule-planned-bg);
   --color-schedule-today-line: var(--schedule-today-line);
+  --color-schedule-delay-mark: var(--schedule-delay-mark);
 }
 
 body {
