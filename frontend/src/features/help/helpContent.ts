@@ -470,9 +470,9 @@ export const HELP_PROMPT_PURPOSES: HelpPromptPurpose[] = [
         descriptionKey: 'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.work_summary',
       },
       {
-        name: 'target_month_or_period',
+        name: 'target_month',
         descriptionKey:
-          'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.target_month_or_period',
+          'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.target_month',
       },
       {
         name: 'target_goal_text',
@@ -483,9 +483,9 @@ export const HELP_PROMPT_PURPOSES: HelpPromptPurpose[] = [
         descriptionKey: 'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.weekly_summaries',
       },
       {
-        name: 'month_or_period_logs',
+        name: 'month_logs',
         descriptionKey:
-          'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.month_or_period_logs',
+          'help.sections.promptVariables.purposes.goalRetrospectiveWork.variables.month_logs',
       },
       {
         name: 'anonymize',

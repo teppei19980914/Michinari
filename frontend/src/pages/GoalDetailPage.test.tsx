@@ -180,7 +180,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.workAssignment')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.monthlyReport')).not.toBeNull()
-    expect(tabButton('goals.detail.tabs.semiannualReview')).not.toBeNull()
     // 仕事はスロットを奪い合わないため配分タブを持たない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
     expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()

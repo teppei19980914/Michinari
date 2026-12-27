@@ -115,9 +115,9 @@ const READING_TABS = [
   },
 ] as const
 
-/** 仕事目標（category=WORK）は基本情報＋案件情報＋月次報告＋半期評価の構成とする
+/** 仕事目標（category=WORK）は基本情報＋案件情報＋月次報告の構成とする
  * （仕様書6.2「仕事目標（category=WORKの場合）」、試験科目・教材・リソース配分・
- * 負荷プロファイルは表示しない。読書と異なり、周期的なレポートタブを2つ持つ）。 */
+ * 負荷プロファイルは表示しない）。 */
 const WORK_TABS = [
   {
     key: 'basicInfo',
@@ -138,11 +138,6 @@ const WORK_TABS = [
     key: 'monthlyReport',
     labelKey: 'goals.detail.tabs.monthlyReport',
     tooltipKey: 'goals.detail.tabTooltips.monthlyReport',
-  },
-  {
-    key: 'semiannualReview',
-    labelKey: 'goals.detail.tabs.semiannualReview',
-    tooltipKey: 'goals.detail.tabTooltips.semiannualReview',
   },
   {
     key: 'evaluationReport',
@@ -452,10 +447,7 @@ function GoalDetailTabContent({
           {activeTab === 'workAssignment' && (
             <WorkAssignmentTab goal={goal} readOnly={isReadOnly} />
           )}
-          {activeTab === 'monthlyReport' && <WorkReportTab goalId={goal.id} kind="monthly" />}
-          {activeTab === 'semiannualReview' && (
-            <WorkReportTab goalId={goal.id} kind="semiannual" />
-          )}
+          {activeTab === 'monthlyReport' && <WorkReportTab goalId={goal.id} />}
           {activeTab === 'evaluationReport' && <WorkEvaluationReportTab goal={goal} />}
         </>
       )}

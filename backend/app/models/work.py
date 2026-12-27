@@ -92,13 +92,13 @@ class WorkMember(TimestampMixin, Base):
 
 
 class WorkEvaluationReport(TimestampMixin, Base):
-    """AI評価レポート（要件定義書6.11）。goal_retrospective（月次報告・半期評価、
+    """AI評価レポート（要件定義書6.11）。goal_retrospective（月次報告、
     grainは(goal_id, period_type, period_key)）とはgrainが異なる（メンバー軸）ため、
     流用せず新規テーブルとする。
 
     生成のたびに新規行を追加する履歴保持型（EXAM/READINGのgoal_retrospectiveと同型。
-    WORKの月次/半期報告のような1期間1行upsertとは異なる＝メンバー評価は時系列の
-    複数回生成に意味があるため）。生成後、月次/半期報告と同様に人がレビュー・修正して
+    WORKの月次報告のような1期間1行upsertとは異なる＝メンバー評価は時系列の
+    複数回生成に意味があるため）。生成後、月次報告と同様に人がレビュー・修正して
     から保存する運用のため、edited_atを持つ（goal_retrospective.edited_atと同じ意味）。
     """
 

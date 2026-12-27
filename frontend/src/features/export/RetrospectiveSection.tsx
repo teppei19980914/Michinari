@@ -90,9 +90,9 @@ export function RetrospectiveSection({
   )
 }
 
-/** 仕事目標では、月次報告・半期評価（複数期間分）は既存の総括レポート専用エンドポイント
+/** 仕事目標では、月次報告（複数期間分）は既存の総括レポート専用エンドポイント
  * （generateRetrospective/getRetrospective）を使えない（総括レポートは仕事目標を恒久的に
- * 拒否する。データ構造編6.2）。生成・編集は目標詳細画面の月次報告・半期評価タブ
+ * 拒否する。データ構造編6.2）。生成・編集は目標詳細画面の月次報告タブ
  * （WorkReportTab）で行う設計のため、本画面では案内文のみを表示し、実際の内容は
  * プレビュー・エクスポート結果のMarkdown全文（retrospective選択時）で確認する。 */
 export function WorkRetrospectivesNote() {

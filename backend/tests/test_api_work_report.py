@@ -1,7 +1,7 @@
-"""月次報告・半期評価APIのテスト（データ構造編6.2、実装フェーズ分割計画書Phase22完了条件）。
+"""月次報告APIのテスト（データ構造編6.2、実装フェーズ分割計画書Phase22完了条件）。
 
 総括レポートAPIのテスト（test_api_closure.py）と対になる、仕事目標（category=WORK）の
-月次報告・半期評価のCRUDのテスト。
+月次報告のCRUDのテスト。
 """
 
 import pytest
@@ -57,19 +57,6 @@ API開発を中心に取り組んだ。
 
 ## 報告・連絡事項
 特になし
-"""
-
-_SEMIANNUAL_RESPONSE = """## 業務内容の要約
-半期を通じてAPI開発を継続した。
-
-## 達成度
-2
-
-## 達成状況の振り返り
-当初計画を上回るペースで進んだ。
-
-## 次半期の目標
-新機能の設計を開始する。
 """
 
 
@@ -207,22 +194,6 @@ def test_patch_monthly_report_clears_achievement_score_with_explicit_null(client
     assert response.json()["achievement_score"] is None
 
 
-def test_patch_semiannual_review_clears_achievement_score_with_explicit_null(client, monkeypatch):
-    """半期評価も月次報告と同じクリア規則とする。"""
-    goal = _create_work_goal_with_assignment(client)
-    _stub_send_message(monkeypatch, response=_SEMIANNUAL_RESPONSE)
-    client.post(f"/api/v1/goals/{goal['id']}/semiannual-review", json={"period": "2026-H1"})
-
-    response = client.patch(
-        f"/api/v1/goals/{goal['id']}/semiannual-review",
-        params={"period": "2026-H1"},
-        json={"achievement_score": None},
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["achievement_score"] is None
-
-
 def test_patch_monthly_report_creates_row_when_missing(client):
     """前期の記録が無い初回利用者向けの手動シード（要件定義書R-83）。"""
     goal = _create_work_goal_with_assignment(client)
@@ -249,56 +220,6 @@ def test_patch_monthly_report_rejects_achievement_score_out_of_range(client, mon
     )
 
     assert response.status_code == 400
-
-
-# --- 半期評価 ---
-
-
-def test_get_semiannual_review_returns_null_when_not_generated(client):
-    goal = _create_work_goal_with_assignment(client)
-
-    response = client.get(
-        f"/api/v1/goals/{goal['id']}/semiannual-review", params={"period": "2026-H1"}
-    )
-
-    assert response.status_code == 200
-    assert response.json() is None
-
-
-def test_generate_semiannual_review_creates_and_persists(client, monkeypatch):
-    goal = _create_work_goal_with_assignment(client)
-    _stub_send_message(monkeypatch, response=_SEMIANNUAL_RESPONSE)
-
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/semiannual-review", json={"period": "2026-H1"}
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["period_type"] == "SEMI_ANNUAL"
-    assert body["period_key"] == "2026-H1"
-    assert body["achievement_score"] == 2
-    assert body["report_notes"] is None
-
-    fetched = client.get(
-        f"/api/v1/goals/{goal['id']}/semiannual-review", params={"period": "2026-H1"}
-    ).json()
-    assert fetched["id"] == body["id"]
-
-
-def test_patch_semiannual_review_updates_fields(client, monkeypatch):
-    goal = _create_work_goal_with_assignment(client)
-    _stub_send_message(monkeypatch, response=_SEMIANNUAL_RESPONSE)
-    client.post(f"/api/v1/goals/{goal['id']}/semiannual-review", json={"period": "2026-H1"})
-
-    response = client.patch(
-        f"/api/v1/goals/{goal['id']}/semiannual-review",
-        params={"period": "2026-H1"},
-        json={"achievement_score": 1},
-    )
-
-    assert response.status_code == 200, response.text
-    assert response.json()["achievement_score"] == 1
 
 
 # --- 既存の総括レポートエンドポイントの恒久拒否（データ構造編6.2） ---
@@ -349,18 +270,3 @@ def test_monthly_report_reporting_period_key_rolls_over_year_end(client, monkeyp
     response = client.post(f"/api/v1/goals/{goal['id']}/monthly-report", json={"period": "2026-12"})
 
     assert response.json()["reporting_period_key"] == "2027-01"
-
-
-def test_semiannual_review_response_has_no_reporting_period_key(client, monkeypatch):
-    goal = _create_work_goal_with_assignment(client)
-    _stub_send_message(monkeypatch, response=_SEMIANNUAL_RESPONSE)
-
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/semiannual-review", json={"period": "2026-H1"}
-    )
-
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["reporting_period_key"] is None
-    assert body["reporting_period_label"] is None
-    assert body["target_period_label"] == "2026年3月〜8月"

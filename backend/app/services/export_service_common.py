@@ -21,7 +21,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from app.config import EXPORT_DIR
-from app.constants.enums import GoalCategory, RetrospectivePeriodType
+from app.constants.enums import GoalCategory
 from app.models.goal import Goal
 from app.services import (
     export_progress,
@@ -190,14 +190,9 @@ def execute_export(
             export_progress.start(goal.id, total=len(existing) or 1)
             try:
                 for row in existing:
-                    if row["period_type"] == RetrospectivePeriodType.MONTHLY.value:
-                        work_report_service.generate_monthly_report(
-                            session, goal, period_key=row["period_key"], today=today, anonymize=True
-                        )
-                    else:
-                        work_report_service.generate_semiannual_review(
-                            session, goal, period_key=row["period_key"], today=today, anonymize=True
-                        )
+                    work_report_service.generate_monthly_report(
+                        session, goal, period_key=row["period_key"], today=today, anonymize=True
+                    )
                     export_progress.advance(goal.id)
             finally:
                 export_progress.finish(goal.id)

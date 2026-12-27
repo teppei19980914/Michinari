@@ -18,7 +18,7 @@ import { WorkEvaluationHistoryList } from './WorkEvaluationHistoryList'
 
 /** AI評価レポートタブ（要件定義書6.11、role=EVALUATORの案件のみGoalDetailPageから表示）。
  *
- * 月次報告・半期評価（WorkReportTab）と同じ「生成→レビュー画面で確認・修正→保存→
+ * 月次報告（WorkReportTab）と同じ「生成→レビュー画面で確認・修正→保存→
  * ダウンロード」の流れを踏襲するが、期間ごとの構造化フィールドを持たず本文（body）
  * 1本のみを編集対象とするため、専用のdraftフックは設けない（CLAUDE.md DRYの原則。
  * 使わない機構は作らない）。生成のたびに新規レポートとして履歴に残る（メンバー評価は

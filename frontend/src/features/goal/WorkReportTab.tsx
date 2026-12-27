@@ -10,47 +10,50 @@ import { useAiConfigured } from '../../hooks/useAiConfigured'
 import { downloadBlob } from '../../utils/downloadBlob'
 import { WorkReportForm } from './WorkReportForm'
 import { WorkReportPeriodHeader } from './WorkReportPeriodHeader'
-import { resolveWorkReportKind } from './workReportKind'
 import { useWorkReportDraft } from './useWorkReportDraft'
-import { QUERY_KEYS, type WorkReportKind } from '../../constants/queryKeys'
+import {
+  generateMonthlyReport,
+  getMonthlyReport,
+  updateMonthlyReport,
+} from '../../api/closure'
+import { QUERY_KEYS } from '../../constants/queryKeys'
 
-/** 月次報告・半期評価タブ（仕事目標、実装フェーズ分割計画書Phase22・23）。
+/** 月次報告タブ（仕事目標、実装フェーズ分割計画書Phase22）。
  *
- * 生成→レビュー用フォーム（その場で編集）→保存→ダウンロード、という流れをkind
- * （monthly/semiannual）で共通化する（CLAUDE.md DRYの原則。「当月/当該半期の目標」は
- * サーバ側が前期のnext_goal_textから複製する値のため、この画面からは編集専用の
- * 表示欄として扱い、AIが再生成する対象ではない。ロジック・プロンプト編17.9「AIの
- * 役割を絞り込む設計」）。
+ * 生成→レビュー用フォーム（その場で編集）→保存→ダウンロード、という流れを持つ
+ * （「当月の目標」はサーバ側が前月のnext_goal_textから複製する値のため、この画面からは
+ * 編集専用の表示欄として扱い、AIが再生成する対象ではない。ロジック・プロンプト編17.9
+ * 「AIの役割を絞り込む設計」）。
  *
- * 種別ごとの差分は workReportKind.ts、入力値の保持は useWorkReportDraft.ts、入力欄は
- * WorkReportForm.tsx へ切り出してある（CODING_RULES.md「保守性（複雑度）」）。入力値を
- * 保持するフックをこの関数の直下に置くのは、フォームが報告の未取得中は描画されないため
- * である（条件付きで描画される側へ移すと生成のたびに入力内容が失われる）。
+ * 入力値の保持は useWorkReportDraft.ts、入力欄は WorkReportForm.tsx へ切り出してある
+ * （CODING_RULES.md「保守性（複雑度）」）。入力値を保持するフックをこの関数の直下に
+ * 置くのは、フォームが報告の未取得中は描画されないためである（条件付きで描画される側へ
+ * 移すと生成のたびに入力内容が失われる）。
  */
-export function WorkReportTab({ goalId, kind }: { goalId: number; kind: WorkReportKind }) {
+export function WorkReportTab({ goalId }: { goalId: number }) {
   const queryClient = useQueryClient()
   const { showApiErrorWithTitle, showToast } = useToast()
   const aiConfigured = useAiConfigured()
   const [period, setPeriod] = useState('')
 
-  const config = resolveWorkReportKind(kind)
-  const queryKey = QUERY_KEYS.workReportPeriod(kind, goalId, period)
+  const queryKey = QUERY_KEYS.workReportPeriod(goalId, period)
 
   const reportQuery = useQuery({
     queryKey,
-    queryFn: () => config.getReport(goalId, period || undefined),
+    queryFn: () => getMonthlyReport(goalId, period || undefined),
   })
   const report = reportQuery.data
   const draft = useWorkReportDraft(report)
 
   const generateMutation = useMutation({
-    mutationFn: () => config.generateReport(goalId, period || undefined),
+    mutationFn: () => generateMonthlyReport(goalId, period || undefined),
     meta: { overlay: 'saving' },
     onSuccess: (generated) => {
       draft.applyReport(generated)
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.workReport(kind, goalId) })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.workReport(goalId) })
     },
-    onError: (error) => showApiErrorWithTitle(t(config.generateFailedTitleKey), error),
+    onError: (error) =>
+      showApiErrorWithTitle(t('goals.workReport.generateFailedTitleMonthly'), error),
   })
 
   const saveMutation = useMutation({
@@ -65,17 +68,17 @@ export function WorkReportTab({ goalId, kind }: { goalId: number; kind: WorkRepo
         achievement_score: draft.achievementScore,
         achievement_reflection: draft.achievementReflection,
         next_goal_text: draft.nextGoalText,
-        ...(config.showReportNotes ? { report_notes: draft.reportNotes } : {}),
+        report_notes: draft.reportNotes,
       }
-      return config.updateReport(goalId, report.period_key, payload)
+      return updateMonthlyReport(goalId, report.period_key, payload)
     },
     meta: { overlay: 'saving' },
     onSuccess: (saved) => {
       draft.applyReport(saved)
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.workReport(kind, goalId) })
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.workReport(goalId) })
       showToast(t('common.saveSucceeded'))
     },
-    onError: (error) => showApiErrorWithTitle(t(config.saveFailedTitleKey), error),
+    onError: (error) => showApiErrorWithTitle(t('goals.workReport.saveFailedTitleMonthly'), error),
   })
 
   const handleDownload = () => {
@@ -83,18 +86,18 @@ export function WorkReportTab({ goalId, kind }: { goalId: number; kind: WorkRepo
        body / period_key を取り出すための型の絞り込みである（上の saveMutation と同じ）。 */
     if (!report) return
     const blob = new Blob([report.body], { type: 'text/markdown;charset=utf-8' })
-    downloadBlob(blob, `${kind}-${report.period_key}.md`)
+    downloadBlob(blob, `monthly-${report.period_key}.md`)
   }
 
   return (
     <div className="flex flex-col gap-3">
       <Card className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm text-text-secondary">
-          {t(config.periodLabelKey)}
+          {t('goals.workReport.periodLabelMonthly')}
           <Input
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
-            placeholder={config.periodPlaceholder}
+            placeholder="YYYY-MM"
           />
         </label>
         {aiConfigured ? (
@@ -120,18 +123,16 @@ export function WorkReportTab({ goalId, kind }: { goalId: number; kind: WorkRepo
         <p className="text-sm text-text-faint">{t('goals.workReport.empty')}</p>
       )}
 
-      {report?.target_period_label && (
+      {report?.target_period_label && report.reporting_period_label && (
         <WorkReportPeriodHeader
           targetLabel={report.target_period_label}
-          reportingLabel={report.reporting_period_label ?? null}
+          reportingLabel={report.reporting_period_label}
         />
       )}
 
       {report && (
         <WorkReportForm
           draft={draft}
-          nextGoalTextLabelKey={config.nextGoalTextLabelKey}
-          showReportNotes={config.showReportNotes}
           isSaving={saveMutation.isPending}
           onSave={() => saveMutation.mutate()}
           onDownload={handleDownload}

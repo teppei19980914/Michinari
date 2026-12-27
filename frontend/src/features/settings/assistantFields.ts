@@ -48,10 +48,6 @@ export const ASSISTANT_FIELDS = [
     labelKey: 'settings.aiConnection.assistant.goalRetrospectiveWorkMonthly',
   },
   {
-    field: 'assistant_uid_goal_retrospective_work_semiannual',
-    labelKey: 'settings.aiConnection.assistant.goalRetrospectiveWorkSemiannual',
-  },
-  {
     field: 'assistant_uid_evaluation_report_work',
     labelKey: 'settings.aiConnection.assistant.evaluationReportWork',
   },

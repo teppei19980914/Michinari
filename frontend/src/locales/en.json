@@ -280,7 +280,6 @@
         "book": "Book",
         "workAssignment": "Project info",
         "monthlyReport": "Monthly report",
-        "semiannualReview": "Semiannual review",
         "evaluationReport": "Evaluation report",
         "schedule": "Schedule",
         "goalConsultation": "Goal consultation"
@@ -298,7 +297,6 @@
         "book": "A tab to register the title, author, total pages, and target completion date, and check your reading progress (days remaining, last recorded date, current streak, page progress). Total pages is required (to display page progress). When you finish reading, choose \"Mark as complete\" from the goal detail actions (a finished reading goal is shown as \"Finished\").",
         "workAssignment": "A tab to register the client, expected work content, start date, team members, and roles, and check your work progress (elapsed days, last recorded date, current streak).",
         "monthlyReport": "A tab to generate a monthly report draft, review and edit it on the spot, and download it as Markdown.",
-        "semiannualReview": "A tab to generate a semiannual review report, review and edit it on the spot, and download it as Markdown.",
         "evaluationReport": "A tab to select a registered team member and generate an evaluation report draft based on their daily work records and AI feedback history, then review, edit, and download it. Only shown when your role is set to \"Evaluator.\"",
         "schedule": "A tab to manage work items as a table (add, delete, and reorder rows) and check planned vs. actual progress on a Gantt chart. Status and actual dates can also be updated from the daily report.",
         "goalConsultation": "A tab to ask the AI free-form questions grounded in your accumulated records (e.g. What should I study next?). Separate from the daily report feedback feature.",
@@ -431,16 +429,12 @@
     },
     "workReport": {
       "periodLabelMonthly": "Target month (YYYY-MM, blank = last month)",
-      "periodLabelSemiannual": "Target half (YYYY-H1 / YYYY-H2, blank = current half)",
       "generateButton": "Generate draft",
       "regenerateButton": "Regenerate",
       "empty": "Not generated yet",
       "generateFailedTitleMonthly": "Could not generate the monthly report",
-      "generateFailedTitleSemiannual": "Could not generate the semiannual review",
       "saveFailedTitleMonthly": "Could not save the monthly report",
-      "saveFailedTitleSemiannual": "Could not save the semiannual review",
       "periodHeaderMonthly": "Target month: {{target}} / Reporting month: {{reporting}}",
-      "periodHeaderSemiannual": "Target half: {{target}}",
       "targetGoalTextLabel": "Goal for this period",
       "businessSummaryLabel": "Work content (project details)",
       "achievementScoreLabel": "How much of the goal was achieved",
@@ -453,7 +447,6 @@
       },
       "achievementReflectionLabel": "Reflection on goal achievement and progress",
       "nextGoalTextLabelMonthly": "Goal for next month",
-      "nextGoalTextLabelSemiannual": "Goal for next half",
       "reportNotesLabel": "Notes / remarks",
       "downloadButton": "Download as Markdown"
     },
@@ -745,7 +738,6 @@
         "goalRetrospective": "Retrospective report assistant",
         "goalRetrospectiveReading": "Retrospective report assistant (reading)",
         "goalRetrospectiveWorkMonthly": "Monthly report assistant (work)",
-        "goalRetrospectiveWorkSemiannual": "Semiannual review assistant (work)",
         "evaluationReportWork": "AI evaluation report assistant (work)",
         "helpAssistant": "Help question assistant",
         "goalConsultation": "Goal consultation assistant",
@@ -878,7 +870,6 @@
         "WEEKLY_SUMMARY_READING": "Weekly summary (reading)",
         "DAILY_FEEDBACK_WORK": "Daily report feedback (work)",
         "GOAL_RETROSPECTIVE_WORK_MONTHLY": "Monthly report (work)",
-        "GOAL_RETROSPECTIVE_WORK_SEMIANNUAL": "Semiannual review (work)",
         "WEEKLY_SUMMARY_WORK": "Weekly summary (work)",
         "RECAP_CLASSIFY": "Recap (theme classification)",
         "RECAP_THEME_BODY": "Recap (theme body)",
@@ -1082,8 +1073,8 @@
     "retrospective": {
       "title": "Retrospective report",
       "readingTitle": "Completion report",
-      "workTitle": "Monthly report / semiannual review",
-      "workNotice": "Please generate, review, and edit the monthly report / semiannual review from the \"Monthly report\" / \"Semiannual review\" tabs on the goal details screen. This screen only includes them in the preview/export content.",
+      "workTitle": "Monthly report",
+      "workNotice": "Please generate, review, and edit the monthly report from the \"Monthly report\" tab on the goal details screen. This screen only includes it in the preview/export content.",
       "empty": "The retrospective report has not been generated yet",
       "readingEmpty": "The completion report has not been generated yet",
       "generateButton": "Generate",
@@ -1122,14 +1113,14 @@
       "examResults": "Exam results",
       "retrospective": "Retrospective report",
       "readingRetrospective": "Completion report",
-      "workRetrospective": "Monthly report / semiannual review",
+      "workRetrospective": "Monthly report",
       "recapThemes": "Recap themes (cumulative body text by theme)"
     },
     "anonymize": {
       "label": "Anonymize",
       "description": "When enabled, diary entries are excluded and the weekly summaries / retrospective report are regenerated as an anonymized version",
       "readingDescription": "When enabled, recall records are excluded and the completion report is regenerated as an anonymized version",
-      "workDescription": "When enabled, work records are excluded and the monthly report / semiannual review are regenerated as an anonymized version"
+      "workDescription": "When enabled, work records are excluded and the monthly report is regenerated as an anonymized version"
     },
     "previewButton": "Preview",
     "previewTitle": "Preview",
@@ -1604,7 +1595,7 @@
         "p3": "The goal's action area shows \"Start,\" \"Pause,\" \"Resume,\" \"Mark as complete,\" or \"Abandon,\" depending on its status. After completing or abandoning, the goal becomes read-only; a completed or abandoned goal can be reverted with \"Resume\" to continue it. A certification exam goal cannot be completed until results are in for every subject.",
         "p4": "Completed, abandoned, or paused goals can be hidden from the list with \"Archive\" (view them again with \"Show all\"). Archived goals, or any goal that isn't currently active, can be permanently erased with \"Delete.\" Deletion cannot be undone and removes all related records and data, so you must type the goal's name to confirm.",
         "p5": "A reading goal's detail screen has 5 tabs — \"Basic info,\" \"Book,\" \"Resource allocation,\" \"Schedule,\" and \"Goal consultation\" — and doesn't use a daily quota or effective speed. Since reading is also a flexible activity, it's included in the resource allocation that uses study time slots (you may compete for time slots with other reading goals; setting it is optional, and you can start without it). Registering the title, author, total pages, and target completion date on the \"Book\" tab lets you start, and when you finish reading, choose \"Mark as complete\" from the goal detail actions. The completion report is generated at the same time.",
-        "p6": "A work goal's detail screen has 6 tabs — \"Basic info,\" \"Project info,\" \"Schedule,\" \"Monthly report,\" \"Semiannual review,\" and \"Goal consultation\" — plus an \"Evaluation report\" tab that appears once you set your role to \"Evaluator\" on the project info tab (daily quota, effective speed, and resource allocation aren't used). Registering the project name, expected work content, start date, and role on the \"Project info\" tab lets you start; you can also register, edit, and deactivate team members (name, traits, etc.) from the same tab. The monthly report and semiannual review tabs have the AI generate a draft for the target period, which you can edit on the spot and download as Markdown. The evaluation report tab lets you select a registered member and generate a report draft based on their daily work records and AI feedback history, which you can edit and download."
+        "p6": "A work goal's detail screen has 5 tabs — \"Basic info,\" \"Project info,\" \"Schedule,\" \"Monthly report,\" and \"Goal consultation\" — plus an \"Evaluation report\" tab that appears once you set your role to \"Evaluator\" on the project info tab (daily quota, effective speed, and resource allocation aren't used). Registering the project name, expected work content, start date, and role on the \"Project info\" tab lets you start; you can also register, edit, and deactivate team members (name, traits, etc.) from the same tab. The monthly report tab has the AI generate a draft for the target month, which you can edit on the spot and download as Markdown. The evaluation report tab lets you select a registered member and generate a report draft based on their daily work records and AI feedback history, which you can edit and download."
       },
       "vocab": {
         "title": "Vocabulary",
@@ -1824,13 +1815,13 @@
             }
           },
           "goalRetrospectiveWork": {
-            "title": "Monthly report / semiannual review (work)",
+            "title": "Monthly report (work)",
             "variables": {
               "work_summary": "Project name, client/project name, expected work content, start date",
-              "target_month_or_period": "Target month (monthly report) / target half (semiannual review)",
+              "target_month": "Target month",
               "target_goal_text": "The \"goal for next period\" set last time",
               "weekly_summaries": "Generated weekly summaries (for long periods, used in place of raw logs for earlier periods)",
-              "month_or_period_logs": "Work records (raw logs) for periods without a weekly summary yet",
+              "month_logs": "Work records (raw logs) for periods without a weekly summary yet",
               "anonymize": "Anonymization instruction (inserted only when generating an anonymized version)"
             }
           },

@@ -16,7 +16,6 @@ from app.schemas.retrospective import (
     MonthlyReportUpdateRequest,
     RetrospectiveGenerateRequest,
     RetrospectiveRead,
-    SemiannualReviewUpdateRequest,
     WorkReportGenerateRequest,
     WorkReportRead,
 )
@@ -89,28 +88,20 @@ def generate_retrospective(
     return RetrospectiveRead.model_validate(retrospective)
 
 
-# --- 月次報告・半期評価（category=WORKの場合のみ、データ構造編6.2、
+# --- 月次報告（category=WORKの場合のみ、データ構造編6.2、
 # --- 実装フェーズ分割計画書Phase22） ---
 
 
 def _serialize_work_report(retrospective: GoalRetrospective) -> WorkReportRead:
-    """月次報告・半期評価の応答を組み立てる。報告月は保存せず、対象期間から都度導出する
-    （CLAUDE.md「派生値の保存禁止」）。月次・半期の全エンドポイントがこの1箇所を通る。"""
+    """月次報告の応答を組み立てる。報告月は保存せず、対象月から都度導出する
+    （CLAUDE.md「派生値の保存禁止」）。月次報告の全エンドポイントがこの1箇所を通る。"""
     report = WorkReportRead.model_validate(retrospective)
-    reporting_key = work_report_service.reporting_period_key(
-        retrospective.period_type, retrospective.period_key
-    )
+    reporting_key = work_report_service.reporting_period_key(retrospective.period_key)
     return report.model_copy(
         update={
             "reporting_period_key": reporting_key,
-            "target_period_label": work_report_service.period_display(
-                retrospective.period_type, retrospective.period_key
-            ),
-            "reporting_period_label": (
-                work_report_service.period_display(RetrospectivePeriodType.MONTHLY, reporting_key)
-                if reporting_key is not None
-                else None
-            ),
+            "target_period_label": work_report_service.period_display(retrospective.period_key),
+            "reporting_period_label": work_report_service.period_display(reporting_key),
         }
     )
 
@@ -157,54 +148,6 @@ def update_monthly_report(
 ) -> WorkReportRead:
     goal = goal_service.get_goal(session, goal_id)
     retrospective = work_report_service.update_monthly_report(
-        session, goal, period_key=period, **payload.model_dump(exclude_unset=True)
-    )
-    session.commit()
-    return _serialize_work_report(retrospective)
-
-
-@router.post("/goals/{goal_id}/semiannual-review", response_model=WorkReportRead)
-def generate_semiannual_review(
-    goal_id: int, payload: WorkReportGenerateRequest, session: Session = Depends(get_db)
-) -> WorkReportRead:
-    goal = goal_service.get_goal(session, goal_id)
-    today = goal_service.resolve_today(session)
-    retrospective = work_report_service.generate_semiannual_review(
-        session, goal, period_key=payload.period, today=today, anonymize=payload.anonymize
-    )
-    session.commit()
-    return _serialize_work_report(retrospective)
-
-
-@router.get("/goals/{goal_id}/semiannual-review", response_model=WorkReportRead | None)
-def get_semiannual_review(
-    goal_id: int,
-    period: str | None = None,
-    anonymized: bool = False,
-    session: Session = Depends(get_db),
-) -> WorkReportRead | None:
-    goal = goal_service.get_goal(session, goal_id)
-    today = goal_service.resolve_today(session)
-    resolved_period = period or work_report_service.default_semiannual_period_key(today)
-    retrospective = work_report_service.get_work_report(
-        session,
-        goal,
-        period_type=RetrospectivePeriodType.SEMI_ANNUAL,
-        period_key=resolved_period,
-        anonymized=anonymized,
-    )
-    return _serialize_work_report(retrospective) if retrospective is not None else None
-
-
-@router.patch("/goals/{goal_id}/semiannual-review", response_model=WorkReportRead)
-def update_semiannual_review(
-    goal_id: int,
-    period: str,
-    payload: SemiannualReviewUpdateRequest,
-    session: Session = Depends(get_db),
-) -> WorkReportRead:
-    goal = goal_service.get_goal(session, goal_id)
-    retrospective = work_report_service.update_semiannual_review(
         session, goal, period_key=period, **payload.model_dump(exclude_unset=True)
     )
     session.commit()

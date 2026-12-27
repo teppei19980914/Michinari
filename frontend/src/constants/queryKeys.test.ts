@@ -105,16 +105,15 @@ describe('QUERY_KEYS', () => {
     })
 
     it('invalidates every period of a work report', () => {
-      expect(QUERY_KEYS.workReport('monthly', GOAL_ID)).toEqual(['workReport', 'monthly', GOAL_ID])
-      expect(QUERY_KEYS.workReportPeriod('monthly', GOAL_ID, '2026-09')).toEqual([
+      expect(QUERY_KEYS.workReport(GOAL_ID)).toEqual(['workReport', GOAL_ID])
+      expect(QUERY_KEYS.workReportPeriod(GOAL_ID, '2026-09')).toEqual([
         'workReport',
-        'monthly',
         GOAL_ID,
         '2026-09',
       ])
       expectPrefixOf(
-        QUERY_KEYS.workReport('semiannual', GOAL_ID),
-        QUERY_KEYS.workReportPeriod('semiannual', GOAL_ID, '2026-H1'),
+        QUERY_KEYS.workReport(GOAL_ID),
+        QUERY_KEYS.workReportPeriod(GOAL_ID, '2026-09'),
       )
     })
   })

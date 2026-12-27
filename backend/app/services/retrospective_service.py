@@ -66,7 +66,7 @@ def get_latest_retrospective(
     period_type／period_keyを指定しない場合はperiod_type IS NULLの行（EXAM総括レポート・
     READING読了レポート）のみを対象とする（データ構造編5.4「『最新の総括レポートを取得
     する』ロジックの拡張」、実装フェーズ分割計画書Phase22）。指定した場合はWORKの月次
-    報告・半期評価を対象とし、該当行は高々1件のため実質的に完全一致の取得となる。
+    報告を対象とし、該当行は高々1件のため実質的に完全一致の取得となる。
     """
     query = session.query(GoalRetrospective).filter(
         GoalRetrospective.goal_id == goal.id, GoalRetrospective.is_anonymized == anonymized

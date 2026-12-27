@@ -247,25 +247,6 @@ def test_goal_retrospective_work_columns_save_and_load(db_session):
     assert reloaded.edited_at is None
 
 
-def test_goal_retrospective_semi_annual_period_type(db_session):
-    goal = _make_work_goal("半期評価列検証用", dt.date(2026, 9, 1))
-    db_session.add(goal)
-    db_session.flush()
-
-    retrospective = GoalRetrospective(
-        goal_id=goal.id,
-        body="## 業務内容の要約\n...",
-        period_type=RetrospectivePeriodType.SEMI_ANNUAL,
-        period_key="2026-H2",
-    )
-    db_session.add(retrospective)
-    db_session.commit()
-
-    assert db_session.get(GoalRetrospective, retrospective.id).period_type == (
-        RetrospectivePeriodType.SEMI_ANNUAL
-    )
-
-
 def test_goal_retrospective_multiple_period_keys_for_same_goal(db_session):
     """完了条件: goal_retrospectiveにperiod_type／period_keyを指定した複数レコード
     （同一goal・異なるperiod_key）が保存できること。"""
@@ -287,17 +268,11 @@ def test_goal_retrospective_multiple_period_keys_for_same_goal(db_session):
                 period_type=RetrospectivePeriodType.MONTHLY,
                 period_key="2026-09",
             ),
-            GoalRetrospective(
-                goal_id=goal.id,
-                body="H1分",
-                period_type=RetrospectivePeriodType.SEMI_ANNUAL,
-                period_key="2026-H1",
-            ),
         ]
     )
     db_session.commit()
 
-    assert db_session.query(GoalRetrospective).filter_by(goal_id=goal.id).count() == 3
+    assert db_session.query(GoalRetrospective).filter_by(goal_id=goal.id).count() == 2
 
 
 def test_goal_retrospective_work_period_unique_constraint(db_session):

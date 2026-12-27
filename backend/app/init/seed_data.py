@@ -21,7 +21,6 @@ from app.constants.app_setting_keys import (
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_READING,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
     AI_ASSISTANT_UID_HELP,
     AI_ASSISTANT_UID_SCHEDULE_REVISION,
     AI_ASSISTANT_UID_SUMMARY_CARD,
@@ -194,15 +193,11 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
         "8ed280bb-3040-4ee3-9821-66bb7a4db125",
         AppSettingValueType.STRING,
     ),
-    # 月次報告・半期評価は低頻度・高品質重視のため、総括レポート（AI-04）・読了レポート
+    # 月次報告は低頻度・高品質重視のため、総括レポート（AI-04）・読了レポート
     # （AI-07）と同じアシスタント（GPT-5.4・高性能。「複雑なタスクの整理や具体的な提案に
     # 適しています」）を既定値とする（2026-09-16、S-09解消。理由はAI_ASSISTANT_UID_
     # WEEKLY_SUMMARY_READINGと同じ、空文字のまま投入しない方針）。
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY: (
-        "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b",
-        AppSettingValueType.STRING,
-    ),
-    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL: (
         "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b",
         AppSettingValueType.STRING,
     ),
@@ -212,7 +207,7 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
         "849c4042-c6de-404e-a1ce-89812eaf850e",
         AppSettingValueType.STRING,
     ),
-    # AI評価レポート（要件定義書6.11）は月次報告・半期評価と同様に低頻度・高品質重視の
+    # AI評価レポート（要件定義書6.11）は月次報告と同様に低頻度・高品質重視の
     # 用途のため、同じアシスタント（GPT-5.4・高性能）を既定値とする。
     AI_ASSISTANT_UID_EVALUATION_REPORT_WORK: (
         "d18ad1c0-c7e6-4651-9ff2-4fe86af1a73b",
@@ -427,9 +422,6 @@ INITIAL_PROMPT_TEMPLATES: dict[AiPurpose, str] = {
     AiPurpose.WEEKLY_SUMMARY_READING: prompt_texts_reading.WEEKLY_SUMMARY_READING,
     AiPurpose.DAILY_FEEDBACK_WORK: prompt_texts_work.DAILY_FEEDBACK_WORK,
     AiPurpose.GOAL_RETROSPECTIVE_WORK_MONTHLY: prompt_texts_work.GOAL_RETROSPECTIVE_WORK_MONTHLY,
-    AiPurpose.GOAL_RETROSPECTIVE_WORK_SEMIANNUAL: (
-        prompt_texts_work.GOAL_RETROSPECTIVE_WORK_SEMIANNUAL
-    ),
     AiPurpose.WEEKLY_SUMMARY_WORK: prompt_texts_work.WEEKLY_SUMMARY_WORK,
     AiPurpose.EVALUATION_REPORT_WORK: prompt_texts_work.EVALUATION_REPORT_WORK,
     AiPurpose.HELP_ASSISTANT: prompt_texts_common.HELP_ASSISTANT,
@@ -537,7 +529,7 @@ def seed_day_type_defaults(session: Session) -> None:
 # 当初は空欄で投入されており、seed_app_settingsの「既存キーは上書きしない」仕組みだけでは
 # 既存DBの空欄値が更新されない。ユーザーが設定画面から既に値を入れている場合
 # （空文字以外）は上書きしない。2026-09-16、アシスタント一覧（説明付き）の提供を受けて
-# 月次報告・半期評価・読書用/仕事用週次要約の既定値も選定し対象に追加した
+# 月次報告・読書用/仕事用週次要約の既定値も選定し対象に追加した
 # （万が一設定を変更し忘れても空文字のままにはしないため、L-09・L-11解消）。
 _READING_ASSISTANT_DEFAULT_KEYS = (
     AI_ASSISTANT_UID_DAILY_FEEDBACK_READING,
@@ -548,7 +540,6 @@ _READING_ASSISTANT_DEFAULT_KEYS = (
 _WORK_ASSISTANT_DEFAULT_KEYS = (
     AI_ASSISTANT_UID_DAILY_FEEDBACK_WORK,
     AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
-    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_SEMIANNUAL,
     AI_ASSISTANT_UID_WEEKLY_SUMMARY_WORK,
     AI_ASSISTANT_UID_EVALUATION_REPORT_WORK,
 )

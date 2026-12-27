@@ -1,8 +1,5 @@
 import type { Granularity } from '../api/analytics'
 
-/** 仕事目標の定期報告の種別（月次／半期）。クエリキーの一部になるためここに置く。 */
-export type WorkReportKind = 'monthly' | 'semiannual'
-
 /**
  * TanStack Query のキャッシュキー（CODING_RULES.md 置き場所ルール「コード上の名前」）。
  *
@@ -104,10 +101,9 @@ export const QUERY_KEYS = {
   summaryCard: (goalId: number, dateFrom: string, dateTo: string) =>
     ['summaryCard', goalId, dateFrom, dateTo] as const,
 
-  // --- 仕事目標の定期報告（workReport が workReportPeriod の前方一致になる） ---
-  workReport: (kind: WorkReportKind, goalId: number) => ['workReport', kind, goalId] as const,
-  workReportPeriod: (kind: WorkReportKind, goalId: number, period: string) =>
-    ['workReport', kind, goalId, period] as const,
+  // --- 仕事目標の月次報告（workReport が workReportPeriod の前方一致になる） ---
+  workReport: (goalId: number) => ['workReport', goalId] as const,
+  workReportPeriod: (goalId: number, period: string) => ['workReport', goalId, period] as const,
 
   // --- 仕事目標のチームメンバー・AI評価レポート ---
   // メンバー自体はWorkAssignmentRead.membersに埋め込まれているため専用キーを持たず、

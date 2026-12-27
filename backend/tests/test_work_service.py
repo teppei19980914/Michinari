@@ -193,27 +193,6 @@ def test_has_recent_monthly_report_true_for_current_month(db_session):
     assert progress.has_recent_monthly_report is True
 
 
-def test_has_recent_monthly_report_false_for_semiannual_only(db_session):
-    """半期評価のみでは「直近の月次報告有無」はFalseのまま（period_type=MONTHLYのみ対象）。"""
-    goal = _make_work_goal(db_session)
-    work_assignment = _make_work_assignment(db_session, goal)
-    db_session.add(
-        GoalRetrospective(
-            goal_id=goal.id,
-            body="半期評価本文",
-            period_type=RetrospectivePeriodType.SEMI_ANNUAL,
-            period_key="2026-H1",
-        )
-    )
-    db_session.flush()
-
-    progress = work_service.get_work_assignment_progress(
-        db_session, work_assignment, dt.date(2026, 9, 1)
-    )
-
-    assert progress.has_recent_monthly_report is False
-
-
 def test_has_recent_monthly_report_ignores_anonymized_only(db_session):
     """匿名化版のみが存在する場合は対象外（is_anonymized=Falseの行のみ数える）。"""
     goal = _make_work_goal(db_session)

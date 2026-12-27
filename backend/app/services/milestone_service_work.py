@@ -1,6 +1,6 @@
 """節目のお祝い（開発Todo_節目のお祝い_v1.0）：仕事（category=WORK）固有の判定。
 
-記録件数（閾値あり）と、評価期間（半期、work_report_service.semiannual_period_range）を
+記録件数（閾値あり）と、評価期間（半期、semiannual_period.semiannual_period_range）を
 通して月次報告を出し続けたこと（閾値を持たないイベント型）を判定する。連続/累計記録日数は
 3種別共通のため`milestone_service_common.py`が判定する。
 """
@@ -15,14 +15,14 @@ from app.constants.app_setting_keys import MILESTONE_WORK_RECORD_COUNT_THRESHOLD
 from app.constants.enums import MilestoneType, RetrospectivePeriodType
 from app.models.goal import Goal
 from app.models.retrospective import GoalRetrospective
-from app.services import work_report_service, work_service
+from app.services import semiannual_period, work_service
 from app.services.milestone_service_common import PendingMilestone, threshold_milestones
 
 
 def _monthly_keys_in_semiannual(period_key: str) -> list[str]:
-    """半期評価の対象期間に含まれる月のperiod_key一覧（"YYYY-MM"）を返す。
+    """半期の対象期間に含まれる月のperiod_key一覧（"YYYY-MM"）を返す。
 
-    `work_report_service.semiannual_period_range`は日付（開始日・終了日）を返すが、
+    `semiannual_period.semiannual_period_range`は日付（開始日・終了日）を返すが、
     月次報告の存在確認には月単位のperiod_keyが必要なため、ここで月キーへ分解する
     （既存にこの分解を行う関数は無かった）。
     """
@@ -68,8 +68,8 @@ def detect_work_milestones(session: Session, goal: Goal, today: dt.date) -> list
     # 評価期間（直近に終了した半期）を通して月次報告を出し続けたことを祝う。進行中の
     # 半期（todayが属する期間）は対象外（期間が終わるまで「通して」出し続けたかどうかを
     # 確定できない）ため、1つ前の半期を見る。
-    previous_period_key = work_report_service.previous_semiannual_period_key(
-        work_report_service.default_semiannual_period_key(today)
+    previous_period_key = semiannual_period.previous_semiannual_period_key(
+        semiannual_period.default_semiannual_period_key(today)
     )
     if _recorded_every_month(session, goal, previous_period_key):
         pending.append(
