@@ -188,4 +188,9 @@ D-11・D-12はデータ追加が不要で実装規模も小さいため、着手
 - `label-checker`：`PublishListPage.tsx`の区切り文字`' ・ '`が未外部化 → `list.separator`ロケールキーへ外部化
 - `style-reviewer`：`vocab_card_filter_service.py`のモジュール関数`mastered_card_ids`が同名引数とシャドウし、backend側の`compute_`接頭辞規約から逸脱 → `compute_mastered_card_ids`へ改名
 - `dry-reviewer`：`PublishGanttRow.tsx`と`ScheduleGanttRow.tsx`で遅れの印の位置計算式が逐語的に重複 → `schedule-gantt-shared`へ`computeDelayMarkLeftRem`として切り出し、両ファイルから再利用
-- `auth-reviewer`：Web回答取込（単位C）が`local_card_id`のみでローカルの`vocab_card`を特定しており、カードID再利用や複数ローカルインストール運用で別デッキ（別目標）のカードへ誤って成績が取り込まれうる（アカウント境界は越えない、同一アカウント内のデータ誤帰属） → `GET /publish/vocab-answers`のレスポンス（`VocabAnswerOut`）に`published_vocab_deck`をJOINした`local_deck_id`を追加し、ローカル側`import_remote_answers`が`vocab_card.deck_id`との一致を確認してから取り込むよう変更（不一致はスキップ）
+- `auth-reviewer`：Web回答取込（単位C）が`local_card_id`のみでローカルの`vocab_card`を特定しており、カードID再利用や複数ローカルインストール運用で別デッキ（別目標）のカードへ誤って成績が取り込まれうる（アカウント境界は越えない、同一アカウント内のデータ誤帰属） → `GET /publish/vocab-answers`のレスポンス（`VocabAnswerOut`）に`published_vocab_deck`をJOINした`local_deck_id`を追加し、ローカル側`import_remote_answers`が`vocab_card.deck_id`との一致を確認してから取り込むよう変更（不一致はスキップ）。設計書 ロジック・プロンプト編32.2・32.3（改83）へも反映済み
+
+**修正後の全テスト回帰（2026-12-27）**：上記4件の修正後、backend全体を独立に2回フル実行し、両方とも3066 passed・100%カバレッジを確認。この過程で、修正自体に起因する回帰3件を発見し、その場で修正済み：
+- `test_api_publish.py::test_import_answers_endpoint_returns_counts`・`test_publish_local_service.py::test_import_remote_answers_delegates_and_returns_result`：`local_deck_id`追加に伴い、これら2テストのモック辞書が追従していなかった（横展開漏れ）→ 修正
+- `test_help_assistant_service.py::test_ask_uses_selected_sections_when_full_help_exceeds_budget`：単位F（2026-12-27早い時間帯）でpublishヘルプセクションの本文を増量した結果、同セクションのサイズと「目標」との一致数がanalyticsセクションを上回るようになり、固定の予算値（2500文字）ではpublishセクションだけが選ばれてしまっていた → テストの予算値を、実データサイズの軽微な変動では崩れない余裕を持たせた値（1420文字）に変更
+その後、publish_server（204 passed・100%）・publish_viewer（96 passed・100%）・frontend（100%カバレッジ）・schedule-gantt-shared（45 passed・100%）も再実行し、いずれも緑を確認。`ruff check`（backend・publish_server）・`oxlint`・`tsc --noEmit`（publish_viewer・frontend・schedule-gantt-shared）もすべて合格。`vuln-scan.sh`（OSV）を複数回実行し、CRITICAL/HIGHは0件（Medium 1件＝pillow、ImageMath未使用のため実害なしと判断済み、`pillow_imagemath_unfixed_vuln_accepted`参照）であることを確認。
