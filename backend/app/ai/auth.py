@@ -84,6 +84,16 @@ def _unavailable_assistant_fields(session: Session, assistants: list[dict]) -> l
     return sorted(unavailable_fields)
 
 
+def _not_authenticated_status() -> AiStatusSnapshot:
+    """未認証（ローカル判定・疎通確認のいずれかで失敗）を表すスナップショットを返す
+    （`get_status`の2つの早期returnで共通、2026-12-27のassistants一覧再利用に伴う分岐追加で
+    重複したため切り出し。CODING_RULES.md DRYの原則）。
+    """
+    return AiStatusSnapshot(
+        authenticated=False, model_status={}, login_in_progress=_state.in_progress
+    )
+
+
 def get_status(session: Session) -> AiStatusSnapshot:
     """認証状態とAI基盤の稼働状況を取得する（データ構造編6.2 GET /ai/status）。
 
@@ -93,14 +103,10 @@ def get_status(session: Session) -> AiStatusSnapshot:
     区別できない（2026-10-14の実機障害：失効後もこの判定だけは「認証済み」のままだった）。
     """
     if not ai_client.is_authenticated(session):
-        return AiStatusSnapshot(
-            authenticated=False, model_status={}, login_in_progress=_state.in_progress
-        )
+        return _not_authenticated_status()
     assistants = _confirms_connectivity(session)
     if assistants is None:
-        return AiStatusSnapshot(
-            authenticated=False, model_status={}, login_in_progress=_state.in_progress
-        )
+        return _not_authenticated_status()
     try:
         model_status = ai_client.get_model_status(session)
     except Exception:  # noqa: BLE001 - 稼働状況の取得失敗で状態確認自体を失敗させない（16.7）
