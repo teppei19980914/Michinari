@@ -270,6 +270,7 @@ def test_import_answers_endpoint_returns_counts(
         "fetch_vocab_answers",
         lambda *a: [
             {
+                "local_deck_id": deck.id,
                 "local_card_id": card.id,
                 "is_correct": True,
                 "answered_at": "2026-01-02T09:00:00+00:00",
