@@ -84,7 +84,7 @@ def test_get_int_list_ignores_empty_parts(seeded_session):
 
 
 def test_get_json_parses_the_seeded_default_layout(seeded_session):
-    """ダッシュボードのカスタマイズ機能（1.1改XX）の既定値がJSONとして読めること。"""
+    """ダッシュボードのカスタマイズ機能（1.1改87）の既定値がJSONとして読めること。"""
     cards = setting_reader.get_json(seeded_session, DASHBOARD_LAYOUT_CARDS)
 
     assert cards[0] == {"id": "todayMessage", "span": 3, "hidden": False}

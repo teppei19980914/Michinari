@@ -99,7 +99,7 @@ def _make_schedule_item(session, goal_id, **overrides):
 
 
 def test_dashboard_reflects_layout_saved_via_patch_settings(client, seeded_session):
-    """ダッシュボードのカスタマイズ機能（1.1改XX）: 保存はPATCH /settings、読み出しは
+    """ダッシュボードのカスタマイズ機能（1.1改87）: 保存はPATCH /settings、読み出しは
     GET /dashboard（初期表示2秒以内の性能要件、専用の往復を増やさない方針）。"""
     _override_day_types(seeded_session, TODAY, TODAY)
     seeded_session.commit()

@@ -7,7 +7,7 @@ from app.constants.enums import AiPurpose
 
 
 def test_get_settings_returns_dashboard_layout_defaults(client):
-    """ダッシュボードのカスタマイズ機能（1.1改XX）の既定配置がGET /settingsからも読めること
+    """ダッシュボードのカスタマイズ機能（1.1改87）の既定配置がGET /settingsからも読めること
     （GET /dashboardと同じapp_setting、PATCHの往復確認用）。"""
     response = client.get("/api/v1/settings")
     assert response.status_code == 200
