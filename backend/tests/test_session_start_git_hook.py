@@ -237,6 +237,34 @@ def test_switches_to_the_newer_unmerged_branch_when_an_older_one_is_checked_out(
     assert "作業中と判断し dev/2000-01-02" in result.stdout
 
 
+def test_reconsiders_a_mergeable_marked_branch_once_new_commits_land_on_it(
+    ws: Workspace,
+) -> None:
+    """「マージ済みだが今チェックアウト中」の印（mark_mergeable）を付けたブランチでも、
+    その後に新しいコミットが積まれれば、次回起動時に印を無効とみなして作業継続の候補へ
+    戻す（2026-12-27の事故の回帰テスト。同一ブランチ名で複数PRを順に重ねる運用で、印が
+    コミットの更新を検知できず、本来継続すべき最新の作業ブランチが候補から外れ、残って
+    いた別の古いブランチへ切り替わってしまった）。
+    """
+    make_branch(ws.work, PREV_BRANCH)
+    make_branch(ws.work, PREV_BRANCH_2, push=True)
+    git(ws.work, "checkout", "-q", PREV_BRANCH_2)
+
+    first = run_hook(ws, FAKE_PR_STATE="MERGED")
+    assert current_branch(ws.work) == PREV_BRANCH_2
+    assert "削除を見送ります" in first.stdout
+
+    # 印を付けた後も同じブランチで作業が継続し、新しいコミットが積まれた状況を再現する。
+    commit_file(ws.work, "extra.txt")
+
+    second = run_hook(ws, FAKE_PR_STATE="MERGED")
+
+    assert current_branch(ws.work) == PREV_BRANCH_2
+    assert PREV_BRANCH_2 in branches(ws.work)
+    assert "居座らず" not in second.stdout
+    assert "作業中と判断し dev/2000-01-02" in second.stdout
+
+
 def test_commits_wip_only_on_the_branch_it_belongs_to(ws: Workspace) -> None:
     """未コミット変更は、起動時のブランチにだけコミットする。チェックアウトしていない
     他の前日ブランチには（作業ツリーを持たないため）コミットが起きないことを確認する。
