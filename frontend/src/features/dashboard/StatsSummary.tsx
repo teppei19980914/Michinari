@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { t } from '../../locales/t'
 import { Card } from '../../components/Card'
+import { ProgressBar } from '../../components/ProgressBar'
+import { StatTile } from '../../components/StatTile'
 import { formatPercent } from '../../utils/format'
 import { ROUTES } from '../../constants/routes'
 import type { DashboardRead } from '../../api/dashboard'
@@ -42,26 +44,36 @@ export function StatsSummary({ goalStats, goalCards, reportRateWindowDays }: Sta
                 {t('dashboard.stats.analyticsLink')}
               </Link>
             </div>
-            <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-text-muted sm:grid-cols-3">
-              <div className="flex justify-between">
-                <dt>{t('dashboard.stats.consecutiveReportDays')}</dt>
-                <dd>{stats.consecutive_report_days}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>
-                  {t('dashboard.stats.recentReportRate', { windowDays: reportRateWindowDays })}
-                </dt>
-                <dd>{formatPercent(stats.recent_report_rate)}</dd>
-              </div>
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              <StatTile
+                label={t('dashboard.stats.consecutiveReportDays')}
+                value={String(stats.consecutive_report_days)}
+              />
+              <StatTile
+                label={t('dashboard.stats.recentReportRate', { windowDays: reportRateWindowDays })}
+                value={formatPercent(stats.recent_report_rate)}
+              >
+                <ProgressBar
+                  ratio={stats.recent_report_rate}
+                  label={`${t('dashboard.stats.recentReportRate', { windowDays: reportRateWindowDays })} ${formatPercent(stats.recent_report_rate)}`}
+                />
+              </StatTile>
               {showsBufferUsageRate(categoryByGoalId[stats.goal_id]) && (
-                <div className="flex justify-between">
-                  <dt>{t('dashboard.stats.bufferUsageRate')}</dt>
-                  <dd>
-                    {stats.buffer_usage_rate === null
+                <StatTile
+                  label={t('dashboard.stats.bufferUsageRate')}
+                  value={
+                    stats.buffer_usage_rate === null
                       ? t('dashboard.stats.bufferUsageRateUnavailable')
-                      : formatPercent(stats.buffer_usage_rate)}
-                  </dd>
-                </div>
+                      : formatPercent(stats.buffer_usage_rate)
+                  }
+                >
+                  {stats.buffer_usage_rate !== null && (
+                    <ProgressBar
+                      ratio={stats.buffer_usage_rate}
+                      label={`${t('dashboard.stats.bufferUsageRate')} ${formatPercent(stats.buffer_usage_rate)}`}
+                    />
+                  )}
+                </StatTile>
               )}
             </dl>
           </div>

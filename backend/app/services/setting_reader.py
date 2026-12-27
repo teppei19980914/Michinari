@@ -4,6 +4,9 @@ value は文字列で保存されているため（設計書 データ構造編 
 変換ロジックを呼び出し側に重複させないための共通窓口。
 """
 
+import json
+from typing import Any
+
 from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import DISPLAY_LOCALE
@@ -42,6 +45,14 @@ def get_int_list(session: Session, key: str) -> list[int]:
     raw = _get_row(session, key).value
     values = {int(part) for part in raw.split(",") if part.strip()}
     return sorted(values)
+
+
+def get_json(session: Session, key: str) -> Any:
+    """JSON文字列として保存された設定値をパースして返す（ダッシュボードのカスタマイズ機能、
+    `AppSettingValueType.JSON`）。構造の妥当性（形状）の検証は呼び出し側（設定の読み書きを
+    担うサービス、例: `settings_service`）の責務とし、ここでは変換のみ行う。
+    """
+    return json.loads(_get_row(session, key).value)
 
 
 def get_items_with_prefix(session: Session, prefix: str) -> list[tuple[str, str]]:

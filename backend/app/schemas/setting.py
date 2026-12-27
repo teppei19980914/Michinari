@@ -249,6 +249,31 @@ class PublishConnectionSettingsUpdate(BaseModel):
     server_url: str | None = None
 
 
+class DashboardLayoutCard(BaseModel):
+    """ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示）の1カード分の設定
+    （1.1改XX）。`id`の意味づけ（存在するカードの種類）はフロントエンドの登録表
+    （`frontend/src/features/dashboard/dashboardCardRegistry.ts`）のみが持ち、
+    バックエンドは形状の検証のみ行う単純なストアに徹する（カードの追加・削除で
+    バックエンド側の変更が不要になるようにするため）。
+    """
+
+    id: str = Field(min_length=1)
+    #: 3カラムグリッド中の占有幅（1〜3）。
+    span: int = Field(ge=1, le=3)
+    hidden: bool
+
+
+class DashboardLayoutSettingsRead(BaseModel):
+    #: 並び順がそのまま表示順。
+    cards: list[DashboardLayoutCard]
+
+
+class DashboardLayoutSettingsUpdate(BaseModel):
+    #: 部分更新ではなく、配列全体を1つの値として置き換える（並び順そのものが
+    #: 意味を持つため、要素単位の差分更新にはしない）。
+    cards: list[DashboardLayoutCard] | None = None
+
+
 class AppSettingsRead(BaseModel):
     ai_connection: AiConnectionSettingsRead
     prompt_degradation: PromptDegradationSettingsRead
@@ -261,6 +286,7 @@ class AppSettingsRead(BaseModel):
     vocab_mastery: VocabMasterySettingsRead
     vocab_situation_limits: VocabSituationLimitsSettingsRead
     publish_connection: PublishConnectionSettingsRead
+    dashboard_layout: DashboardLayoutSettingsRead
 
 
 class AppSettingsUpdate(BaseModel):
@@ -275,6 +301,7 @@ class AppSettingsUpdate(BaseModel):
     vocab_mastery: VocabMasterySettingsUpdate | None = None
     vocab_situation_limits: VocabSituationLimitsSettingsUpdate | None = None
     publish_connection: PublishConnectionSettingsUpdate | None = None
+    dashboard_layout: DashboardLayoutSettingsUpdate | None = None
 
 
 class PromptTemplateRead(BaseModel):

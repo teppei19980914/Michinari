@@ -40,6 +40,21 @@ describe('GoalCardList', () => {
 
     expect(container.querySelector('svg')).toBeTruthy()
   })
+
+  it.each([
+    ['EXAM', 'border-l-blue-500'],
+    ['READING', 'border-l-emerald-500'],
+    ['WORK', 'border-l-amber-500'],
+  ] as const)(
+    '種別別の色分け（UIリッチ化の見送り項目の再検討、1.1改XX）: %s は %s',
+    (category, expectedClass) => {
+      const { container } = renderWithProviders(
+        <GoalCardList goalCards={[makeGoalCard({ category })]} />,
+      )
+
+      expect(container.querySelector(`.${expectedClass}`)).toBeTruthy()
+    },
+  )
 })
 
 describe('GoalCardList（資格試験）', () => {
@@ -59,6 +74,22 @@ describe('GoalCardList（資格試験）', () => {
 
     expect(screen.getByText(t('dashboard.goalCard.notAvailable'))).toBeDefined()
     expect(screen.getByText(t('dashboard.goalCard.remainingDaysUnavailable'))).toBeDefined()
+  })
+
+  it('shows a progress bar reflecting the progress rate (dataviz richness)', () => {
+    renderWithProviders(
+      <GoalCardList goalCards={[makeGoalCard({ progress_rate: 0.42, remaining_days: 80 })]} />,
+    )
+
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42')
+  })
+
+  it('does not render a progress bar when the progress rate cannot be computed', () => {
+    renderWithProviders(
+      <GoalCardList goalCards={[makeGoalCard({ progress_rate: null, remaining_days: null })]} />,
+    )
+
+    expect(screen.queryByRole('progressbar')).toBeNull()
   })
 
   it('shows the EXAM category icon (UI-08)', () => {
@@ -94,6 +125,12 @@ describe('GoalCardList（読書）', () => {
     renderWithProviders(<GoalCardList goalCards={[readingCard({ last_reading_date: null })]} />)
 
     expect(screen.getByText(t('dashboard.goalCard.lastReadingDateUnavailable'))).toBeDefined()
+  })
+
+  it('shows a progress bar for the page progress (dataviz richness)', () => {
+    renderWithProviders(<GoalCardList goalCards={[readingCard({ progress_rate: 0.3 })]} />)
+
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('30')
   })
 
   it('hides the page progress until it can be computed', () => {

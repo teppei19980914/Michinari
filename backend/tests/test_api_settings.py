@@ -6,6 +6,52 @@ from pathlib import Path
 from app.constants.enums import AiPurpose
 
 
+def test_get_settings_returns_dashboard_layout_defaults(client):
+    """ダッシュボードのカスタマイズ機能（1.1改XX）の既定配置がGET /settingsからも読めること
+    （GET /dashboardと同じapp_setting、PATCHの往復確認用）。"""
+    response = client.get("/api/v1/settings")
+    assert response.status_code == 200
+    cards = response.json()["dashboard_layout"]["cards"]
+    assert cards[0] == {"id": "todayMessage", "span": 3, "hidden": False}
+    assert len(cards) == 8
+
+
+def test_patch_settings_replaces_dashboard_layout_cards(client):
+    """並び替え・幅変更・非表示化をまとめて1回のPATCHで反映し、GETで読み返せること。"""
+    new_cards = [
+        {"id": "goalCards", "span": 3, "hidden": False},
+        {"id": "stats", "span": 2, "hidden": True},
+    ]
+    response = client.patch(
+        "/api/v1/settings",
+        json={"dashboard_layout": {"cards": new_cards}},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["dashboard_layout"]["cards"] == new_cards
+
+    confirmed = client.get("/api/v1/settings").json()
+    assert confirmed["dashboard_layout"]["cards"] == new_cards
+
+
+def test_patch_settings_rejects_dashboard_layout_card_with_invalid_span(client):
+    """spanが1〜3の範囲外の場合は保存せず400を返すこと（形状検証、バックエンドは
+    単純なストアに徹するがshapeだけは守る。このAPIの入力検証エラーは400、
+    FastAPI既定の422ではない。app/api/errors.py参照）。"""
+    response = client.patch(
+        "/api/v1/settings",
+        json={"dashboard_layout": {"cards": [{"id": "stats", "span": 4, "hidden": False}]}},
+    )
+    assert response.status_code == 400
+
+
+def test_patch_settings_rejects_dashboard_layout_card_with_empty_id(client):
+    response = client.patch(
+        "/api/v1/settings",
+        json={"dashboard_layout": {"cards": [{"id": "", "span": 1, "hidden": False}]}},
+    )
+    assert response.status_code == 400
+
+
 def test_get_settings_returns_grouped_defaults(client):
     response = client.get("/api/v1/settings")
     assert response.status_code == 200

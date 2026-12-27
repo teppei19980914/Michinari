@@ -27,6 +27,31 @@ describe('StatsSummary', () => {
     expect(container.textContent).toBe('')
   })
 
+  it('shows a progress bar for the report rate (dataviz richness)', () => {
+    renderWithProviders(
+      <StatsSummary
+        goalStats={[makeGoalStats({ recent_report_rate: 0.6 })]}
+        goalCards={[makeGoalCard()]}
+        reportRateWindowDays={WINDOW_DAYS}
+      />,
+    )
+
+    expect(screen.getAllByRole('progressbar')[0].getAttribute('aria-valuenow')).toBe('60')
+  })
+
+  it('does not render a progress bar for the buffer usage rate when it is unavailable', () => {
+    renderWithProviders(
+      <StatsSummary
+        goalStats={[makeGoalStats({ buffer_usage_rate: null })]}
+        goalCards={[makeGoalCard()]}
+        reportRateWindowDays={WINDOW_DAYS}
+      />,
+    )
+
+    // 報告率の1本のみ（バッファ消費率は算出不可のため描かない）。
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1)
+  })
+
   it('shows the buffer usage rate for an exam goal', () => {
     renderWithProviders(
       <StatsSummary

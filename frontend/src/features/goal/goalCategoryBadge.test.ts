@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { GOAL_CATEGORIES } from '../../constants/goalCategories'
 import { CHARACTER_ICONS } from '../../constants/characterIcons'
-import { resolveGoalCategoryBadgeClass, resolveGoalCategoryIcon } from './goalCategoryBadge'
+import {
+  resolveGoalCategoryAccentClass,
+  resolveGoalCategoryBadgeClass,
+  resolveGoalCategoryIcon,
+} from './goalCategoryBadge'
 
 describe('resolveGoalCategoryBadgeClass', () => {
   it('assigns a distinct color to each goal category', () => {
@@ -16,6 +20,22 @@ describe('resolveGoalCategoryBadgeClass', () => {
     ['WORK', 'bg-amber-100 text-amber-800'],
   ] as const)('maps %s to %s', (category, expected) => {
     expect(resolveGoalCategoryBadgeClass(category)).toBe(expected)
+  })
+})
+
+describe('resolveGoalCategoryAccentClass', () => {
+  it('assigns a distinct accent border to each goal category', () => {
+    const classes = GOAL_CATEGORIES.map(resolveGoalCategoryAccentClass)
+
+    expect(new Set(classes).size).toBe(classes.length)
+  })
+
+  it.each([
+    ['EXAM', 'border-l-4 border-l-blue-500'],
+    ['READING', 'border-l-4 border-l-emerald-500'],
+    ['WORK', 'border-l-4 border-l-amber-500'],
+  ] as const)('maps %s to %s', (category, expected) => {
+    expect(resolveGoalCategoryAccentClass(category)).toBe(expected)
   })
 })
 

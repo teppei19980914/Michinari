@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { ROUTES } from '../../constants/routes'
 import { t } from '../../locales/t'
 import { Card } from '../../components/Card'
+import { ProgressBar } from '../../components/ProgressBar'
 import { formatPercent } from '../../utils/format'
 import type { DashboardRead } from '../../api/dashboard'
-import { resolveGoalCategoryIcon } from '../goal/goalCategoryBadge'
+import { resolveGoalCategoryAccentClass, resolveGoalCategoryIcon } from '../goal/goalCategoryBadge'
 import { GoalRoadmapMini } from '../goal/GoalRoadmapMini'
 
 function formatProgressRate(rate: number | null): string {
@@ -25,6 +26,24 @@ function formatRemainingDaysReading(days: number | null): string {
 }
 
 type GoalCard = DashboardRead['goal_cards'][number]
+
+/** 進捗率の数値表記＋視覚的なバー（UIリッチ化の続き、dataviz skillの手順）。
+ * `null`（算出不可）の間はバーを描かず数値のフォールバック文言のみ表示する
+ * （進捗0%と算出不可を混同させないため、formatProgressRateと同じ区別）。
+ * 資格試験の全体進捗率・読書のページ進捗の両方で使う（DRYの原則）。 */
+function GoalCardProgressRow({ label, rate }: { label: string; rate: number | null }) {
+  return (
+    <div>
+      <div className="flex justify-between">
+        <dt>{label}</dt>
+        <dd>{formatProgressRate(rate)}</dd>
+      </div>
+      {rate !== null && (
+        <ProgressBar ratio={rate} label={`${label} ${formatPercent(rate)}`} className="mt-1" />
+      )}
+    </div>
+  )
+}
 
 /** 目標カードの見出し（目標種別アイコンUI-08/09/10＋目標名）。3種別のカードで共通に使う
  * （CLAUDE.md DRYの原則、種別ごとに書き写さない）。 */
@@ -79,10 +98,7 @@ function ReadingGoalCard({ goal }: { goal: GoalCard }) {
               {t('dashboard.goalCard.currentStreak', { days: book.current_streak })}
             </div>
             {book.progress_rate !== null && (
-              <div className="flex justify-between">
-                <dt>{t('dashboard.goalCard.pageProgress')}</dt>
-                <dd>{formatProgressRate(book.progress_rate)}</dd>
-              </div>
+              <GoalCardProgressRow label={t('dashboard.goalCard.pageProgress')} rate={book.progress_rate} />
             )}
           </>
         )}
@@ -155,10 +171,7 @@ function ExamGoalCard({ goal }: { goal: GoalCard }) {
       <GoalCardHeader goal={goal} />
       <GoalCardRoadmap goal={goal} />
       <dl className="space-y-1 text-sm text-text-muted">
-        <div className="flex justify-between">
-          <dt>{t('dashboard.goalCard.progressRate')}</dt>
-          <dd>{formatProgressRate(goal.progress_rate)}</dd>
-        </div>
+        <GoalCardProgressRow label={t('dashboard.goalCard.progressRate')} rate={goal.progress_rate} />
         <div>{formatRemainingDays(goal.remaining_days)}</div>
       </dl>
     </>
@@ -177,7 +190,9 @@ export function GoalCardList({ goalCards }: { goalCards: DashboardRead['goal_car
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {goalCards.map((goal) => (
         <Link key={goal.goal_id} to={ROUTES.goalDetail(goal.goal_id)}>
-          <Card className="h-full hover:border-accent-disabled">
+          <Card
+            className={`h-full hover:border-accent-disabled ${resolveGoalCategoryAccentClass(goal.category)}`}
+          >
             <GoalCardBody goal={goal} />
           </Card>
         </Link>

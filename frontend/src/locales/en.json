@@ -183,6 +183,28 @@
         "one": "{{count}} entry",
         "other": "{{count}} entries"
       }
+    },
+    "cards": {
+      "todayMessage": "Today's message",
+      "goalCards": "Goal cards",
+      "weeklyRecap": "Last week's recap"
+    },
+    "layoutEditor": {
+      "editButton": "Customize cards",
+      "doneButton": "Done",
+      "resetButton": "Reset to default",
+      "moveUp": "Move {{card}} up",
+      "moveDown": "Move {{card}} down",
+      "hide": "Hide {{card}}",
+      "hideShort": "Hide",
+      "show": "Show {{card}}",
+      "showShort": "Show",
+      "hiddenBadge": "Hidden",
+      "widthLabel": "Width",
+      "widthSmall": "Small",
+      "widthMedium": "Medium",
+      "widthLarge": "Large",
+      "dragHandleLabel": "Drag to reorder {{card}}"
     }
   },
   "goals": {
