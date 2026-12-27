@@ -12,6 +12,7 @@ from app.schemas.setting import (
     AiConnectionSettingsRead,
     AppSettingsRead,
     AppSettingsUpdate,
+    DashboardLayoutSettingsRead,
     DesktopSettingsRead,
     DisplaySettingsRead,
     LogSettingsRead,
@@ -46,6 +47,7 @@ def _serialize_settings(settings: settings_service.AppSettings) -> AppSettingsRe
             **vars(settings.vocab_situation_limits)
         ),
         publish_connection=PublishConnectionSettingsRead(**vars(settings.publish_connection)),
+        dashboard_layout=DashboardLayoutSettingsRead(**vars(settings.dashboard_layout)),
     )
 
 
@@ -87,6 +89,7 @@ def update_settings(
         vocab_mastery=groups.get("vocab_mastery"),
         vocab_situation_limits=groups.get("vocab_situation_limits"),
         publish_connection=groups.get("publish_connection"),
+        dashboard_layout=groups.get("dashboard_layout"),
     )
     session.commit()
     return _serialize_settings(updated)

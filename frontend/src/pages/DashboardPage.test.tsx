@@ -351,3 +351,94 @@ describe('DashboardPage の今日の復習（開発Todo_復習クイズ_v1.0）'
     expect(screen.queryByText(t('quiz.dashboardTitle'))).toBeNull()
   })
 })
+
+describe('DashboardPage のカスタマイズ機能（表示順・幅・表示/非表示、仕様書1.1改87）', () => {
+  it('編集モードに入ると各カードの編集枠（上下移動ボタン等）が現れ、完了で消える', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<DashboardPage />)
+    await screen.findByText(t('dashboard.title'))
+
+    expect(screen.queryByRole('button', { name: /上へ移動/ })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.editButton') }))
+    expect(screen.getAllByRole('button', { name: /上へ移動/ }).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.doneButton') }))
+    expect(screen.queryByRole('button', { name: /上へ移動/ })).toBeNull()
+  })
+
+  it('非表示にしたカードは編集中は薄く残り、編集を抜けると描画されなくなる', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<DashboardPage />)
+    await screen.findByText(t('dashboard.title'))
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.editButton') }))
+    const statsLabel = t('dashboard.stats.title')
+    await user.click(
+      screen.getByRole('button', {
+        name: t('dashboard.layoutEditor.hide', { card: statsLabel }),
+      }),
+    )
+
+    // 編集中は「非表示中」バッジ付きで残る（内容を薄く表示したまま、カード見出しとDashboard
+    // CardFrameのラベルの両方にstatsLabelの文字列が出るためgetAllByTextで確かめる）。
+    expect(await screen.findByText(t('dashboard.layoutEditor.hiddenBadge'))).toBeDefined()
+    expect(screen.getAllByText(statsLabel).length).toBeGreaterThan(0)
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.doneButton') }))
+    expect(screen.queryByText(statsLabel)).toBeNull()
+
+    expect(updateSettings).toHaveBeenCalled()
+  })
+
+  it('上へ移動ボタンでカードの並び順が入れ替わり、保存される', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<DashboardPage />)
+    await screen.findByText(t('dashboard.title'))
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.editButton') }))
+    const statsLabel = t('dashboard.stats.title')
+    await user.click(
+      screen.getByRole('button', { name: t('dashboard.layoutEditor.moveUp', { card: statsLabel }) }),
+    )
+
+    await waitFor(() =>
+      expect(updateSettings).toHaveBeenCalledWith({
+        dashboard_layout: { cards: expect.any(Array) },
+      }),
+    )
+    const savedCardIds = updateSettings.mock.calls
+      .at(-1)?.[0].dashboard_layout.cards.map((card: { id: string }) => card.id)
+    // 既定順は [todayMessage, todaySchedule, stats, ...] のため、statsを上へ移動すると
+    // 直前のtodayScheduleと入れ替わる。
+    expect(savedCardIds.indexOf('stats')).toBeLessThan(savedCardIds.indexOf('todaySchedule'))
+  })
+
+  it('初期配置に戻すボタンで既定の並びに保存し直す', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<DashboardPage />)
+    await screen.findByText(t('dashboard.title'))
+
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.editButton') }))
+    await user.click(
+      screen.getByRole('button', {
+        name: t('dashboard.layoutEditor.moveUp', { card: t('dashboard.stats.title') }),
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: t('dashboard.layoutEditor.resetButton') }))
+
+    await waitFor(() => {
+      const savedCards = updateSettings.mock.calls.at(-1)?.[0].dashboard_layout.cards
+      expect(savedCards.map((card: { id: string }) => card.id)).toEqual([
+        'todayMessage',
+        'todaySchedule',
+        'stats',
+        'goalCards',
+        'weeklyRecap',
+        'calendar',
+        'quiz',
+        'onThisDay',
+      ])
+    })
+  })
+})

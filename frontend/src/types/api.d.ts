@@ -2912,6 +2912,7 @@ export interface components {
             vocab_mastery: components["schemas"]["VocabMasterySettingsRead"];
             vocab_situation_limits: components["schemas"]["VocabSituationLimitsSettingsRead"];
             publish_connection: components["schemas"]["PublishConnectionSettingsRead"];
+            dashboard_layout: components["schemas"]["DashboardLayoutSettingsRead"];
         };
         /** AppSettingsUpdate */
         AppSettingsUpdate: {
@@ -2926,6 +2927,7 @@ export interface components {
             vocab_mastery?: components["schemas"]["VocabMasterySettingsUpdate"] | null;
             vocab_situation_limits?: components["schemas"]["VocabSituationLimitsSettingsUpdate"] | null;
             publish_connection?: components["schemas"]["PublishConnectionSettingsUpdate"] | null;
+            dashboard_layout?: components["schemas"]["DashboardLayoutSettingsUpdate"] | null;
         };
         /**
          * AttachmentLimitsRead
@@ -3233,6 +3235,32 @@ export interface components {
             schedule_revision_candidates?: number[];
         };
         /**
+         * DashboardLayoutCard
+         * @description ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示）の1カード分の設定
+         *     （データ構造編1.1改85）。`id`の意味づけ（存在するカードの種類）はフロントエンドの登録表
+         *     （`frontend/src/features/dashboard/dashboardCardRegistry.ts`）のみが持ち、
+         *     バックエンドは形状の検証のみ行う単純なストアに徹する（カードの追加・削除で
+         *     バックエンド側の変更が不要になるようにするため）。
+         */
+        DashboardLayoutCard: {
+            /** Id */
+            id: string;
+            /** Span */
+            span: number;
+            /** Hidden */
+            hidden: boolean;
+        };
+        /** DashboardLayoutSettingsRead */
+        DashboardLayoutSettingsRead: {
+            /** Cards */
+            cards: components["schemas"]["DashboardLayoutCard"][];
+        };
+        /** DashboardLayoutSettingsUpdate */
+        DashboardLayoutSettingsUpdate: {
+            /** Cards */
+            cards?: components["schemas"]["DashboardLayoutCard"][] | null;
+        };
+        /**
          * DashboardRead
          * @description データ構造編6.2「GET /dashboard: ダッシュボードに必要な全情報を一括取得」。
          *
@@ -3276,6 +3304,8 @@ export interface components {
             /** Today Quiz Counts */
             today_quiz_counts: components["schemas"]["GoalQuizCountRead"][];
             on_this_day: components["schemas"]["OnThisDayRead"] | null;
+            /** Layout Cards */
+            layout_cards: components["schemas"]["DashboardLayoutCard"][];
         };
         /** DayBoundaryHourRead */
         DayBoundaryHourRead: {

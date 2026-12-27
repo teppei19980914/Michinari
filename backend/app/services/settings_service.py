@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -40,6 +41,7 @@ from app.constants.app_setting_keys import (
     AI_PERSPECTIVE_SUGGESTION_MIN_RECORDS,
     AI_TENANT_ID,
     AI_TIMEOUT_SECONDS,
+    DASHBOARD_LAYOUT_CARDS,
     DESKTOP_AUTOSTART_BANNER_DISMISSED,
     DESKTOP_LAUNCH_AT_LOGIN,
     DESKTOP_NOTIFICATION_ENABLED,
@@ -275,6 +277,18 @@ class VocabSituationLimitsSettings:
 
 
 @dataclass(frozen=True)
+class DashboardLayoutSettings:
+    """ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、データ構造編1.1改85）。
+
+    `cards`の各要素は`{"id": str, "span": 1-3, "hidden": bool}`。idの意味づけ（カードの
+    種類）はフロントエンドの登録表（`dashboardCardRegistry.ts`）のみが持ち、ここでは
+    形状の検証（`DashboardLayoutCard`スキーマ）のみを行う単純なストアに徹する。
+    """
+
+    cards: list[dict]
+
+
+@dataclass(frozen=True)
 class AppSettings:
     ai_connection: AiConnectionSettings
     prompt_degradation: PromptDegradationSettings
@@ -287,6 +301,7 @@ class AppSettings:
     vocab_mastery: VocabMasterySettings
     vocab_situation_limits: VocabSituationLimitsSettings
     publish_connection: PublishConnectionSettings
+    dashboard_layout: DashboardLayoutSettings
 
 
 def get_app_settings(session: Session) -> AppSettings:
@@ -434,6 +449,9 @@ def get_app_settings(session: Session) -> AppSettings:
         username=setting_reader.get_str(session, PUBLISH_USERNAME),
         connected=setting_reader.get_bool(session, PUBLISH_CONNECTED),
     )
+    dashboard_layout = DashboardLayoutSettings(
+        cards=setting_reader.get_json(session, DASHBOARD_LAYOUT_CARDS),
+    )
     return AppSettings(
         ai_connection=ai_connection,
         prompt_degradation=prompt_degradation,
@@ -446,6 +464,7 @@ def get_app_settings(session: Session) -> AppSettings:
         vocab_mastery=vocab_mastery,
         vocab_situation_limits=vocab_situation_limits,
         publish_connection=publish_connection,
+        dashboard_layout=dashboard_layout,
     )
 
 
@@ -718,6 +737,18 @@ def _update_publish_connection(session: Session, **fields: object) -> None:
         _set_str(session, PUBLISH_SERVER_URL, server_url)
 
 
+def _update_dashboard_layout(session: Session, **fields: object) -> None:
+    """ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示）を更新する。
+
+    `cards`はAPIスキーマ（`DashboardLayoutCard`）側で各要素の形状（id:
+    空でない文字列、span: 1〜3、hidden: bool）を検証済みのため、ここではJSON文字列化して
+    保存するのみ。並び順はリストの順序をそのまま使う。
+    """
+    cards = fields.get("cards")
+    if cards is not None:
+        _set_str(session, DASHBOARD_LAYOUT_CARDS, json.dumps(cards, ensure_ascii=False))
+
+
 def update_app_settings(
     session: Session,
     *,
@@ -732,6 +763,7 @@ def update_app_settings(
     vocab_mastery: dict | None = None,
     vocab_situation_limits: dict | None = None,
     publish_connection: dict | None = None,
+    dashboard_layout: dict | None = None,
 ) -> AppSettings:
     if ai_connection:
         _update_ai_connection(session, **ai_connection)
@@ -755,6 +787,8 @@ def update_app_settings(
         _update_vocab_situation_limits(session, **vocab_situation_limits)
     if publish_connection:
         _update_publish_connection(session, **publish_connection)
+    if dashboard_layout:
+        _update_dashboard_layout(session, **dashboard_layout)
     session.flush()
     return get_app_settings(session)
 

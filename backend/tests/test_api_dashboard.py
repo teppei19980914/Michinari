@@ -98,6 +98,22 @@ def _make_schedule_item(session, goal_id, **overrides):
     return item
 
 
+def test_dashboard_reflects_layout_saved_via_patch_settings(client, seeded_session):
+    """ダッシュボードのカスタマイズ機能（1.1改87）: 保存はPATCH /settings、読み出しは
+    GET /dashboard（初期表示2秒以内の性能要件、専用の往復を増やさない方針）。"""
+    _override_day_types(seeded_session, TODAY, TODAY)
+    seeded_session.commit()
+    custom_cards = [{"id": "stats", "span": 1, "hidden": True}]
+
+    patch_response = client.patch(
+        "/api/v1/settings", json={"dashboard_layout": {"cards": custom_cards}}
+    )
+    assert patch_response.status_code == 200, patch_response.text
+
+    response = client.get("/api/v1/dashboard")
+    assert response.json()["layout_cards"] == custom_cards
+
+
 def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_session):
     _override_day_types(seeded_session, TODAY, TODAY)
     seeded_session.commit()
@@ -121,6 +137,16 @@ def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_sessi
         "show_reminder_autostart_banner": True,
         "today_quiz_counts": [],
         "on_this_day": None,
+        "layout_cards": [
+            {"id": "todayMessage", "span": 3, "hidden": False},
+            {"id": "todaySchedule", "span": 2, "hidden": False},
+            {"id": "stats", "span": 1, "hidden": False},
+            {"id": "goalCards", "span": 3, "hidden": False},
+            {"id": "weeklyRecap", "span": 2, "hidden": False},
+            {"id": "calendar", "span": 1, "hidden": False},
+            {"id": "quiz", "span": 2, "hidden": False},
+            {"id": "onThisDay", "span": 1, "hidden": False},
+        ],
     }
 
 

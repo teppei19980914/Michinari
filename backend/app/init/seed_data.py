@@ -53,6 +53,7 @@ from app.constants.app_setting_keys import (
     AI_TIMEOUT_SECONDS,
     BACKUP_RETENTION_COUNT,
     CALENDAR_DAY_BOUNDARY_HOUR,
+    DASHBOARD_LAYOUT_CARDS,
     DASHBOARD_REPORT_RATE_WINDOW_DAYS,
     DESKTOP_AUTOSTART_BANNER_DISMISSED,
     DESKTOP_LAUNCH_AT_LOGIN,
@@ -314,6 +315,20 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
     DESKTOP_AUTOSTART_BANNER_DISMISSED: ("false", AppSettingValueType.BOOLEAN),
     BACKUP_RETENTION_COUNT: ("5", AppSettingValueType.INTEGER),
     DASHBOARD_REPORT_RATE_WINDOW_DAYS: ("30", AppSettingValueType.INTEGER),
+    # ダッシュボードのカスタマイズ機能（カード表示順・幅・表示/非表示、データ構造編1.1改85）
+    # の既定配置。idの意味づけはフロント側の登録表（dashboardCardRegistry.ts）が持つため、ここでは
+    # 初期値の文字列として並べるのみで、バックエンド側はこの並びに意味を持たせない。
+    DASHBOARD_LAYOUT_CARDS: (
+        '[{"id":"todayMessage","span":3,"hidden":false},'
+        '{"id":"todaySchedule","span":2,"hidden":false},'
+        '{"id":"stats","span":1,"hidden":false},'
+        '{"id":"goalCards","span":3,"hidden":false},'
+        '{"id":"weeklyRecap","span":2,"hidden":false},'
+        '{"id":"calendar","span":1,"hidden":false},'
+        '{"id":"quiz","span":2,"hidden":false},'
+        '{"id":"onThisDay","span":1,"hidden":false}]',
+        AppSettingValueType.JSON,
+    ),
     # 節目のお祝い（開発Todo_節目のお祝い_v1.0 §4）。値はカンマ区切りの整数文字列。
     MILESTONE_CONSECUTIVE_DAYS_THRESHOLDS: (
         "3,7,14,30,50,100,200,365",

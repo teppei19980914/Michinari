@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.books import serialize_book
 from app.api.work import serialize_work_assignment
-from app.constants.app_setting_keys import DASHBOARD_REPORT_RATE_WINDOW_DAYS
+from app.constants.app_setting_keys import DASHBOARD_LAYOUT_CARDS, DASHBOARD_REPORT_RATE_WINDOW_DAYS
 from app.constants.enums import GoalCategory
 from app.database import get_db
 from app.models.goal import Goal
@@ -199,6 +199,7 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
     treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
     today_day_type = calendar_service.resolve_day_type(session, today, treat_holiday_as_buffer)
     report_rate_window_days = setting_reader.get_int(session, DASHBOARD_REPORT_RATE_WINDOW_DAYS)
+    layout_cards = setting_reader.get_json(session, DASHBOARD_LAYOUT_CARDS)
     today_record = record_service_common.get_daily_record(session, today)
 
     active_goals = ai_context_common.list_active_goals(session)
@@ -296,4 +297,5 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
         show_reminder_autostart_banner=reminder_onboarding_flags.show_reminder_autostart_banner,
         today_quiz_counts=today_quiz_counts,
         on_this_day=on_this_day,
+        layout_cards=layout_cards,
     )

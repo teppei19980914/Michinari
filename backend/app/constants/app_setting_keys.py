@@ -97,6 +97,12 @@ SUMMARY_RETROACTIVE_MAX_PER_RUN = "summary.retroactive_max_per_run"
 
 # ダッシュボード（仕様書6.1、実装フェーズ分割計画書Phase6）。
 DASHBOARD_REPORT_RATE_WINDOW_DAYS = "dashboard.report_rate_window_days"
+#: カードの表示/非表示・並び順・幅（ダッシュボードのカスタマイズ機能、データ構造編1.1改85）。
+#: 値はJSON文字列（`[{"id": "...", "span": 1-3, "hidden": false}, ...]`）。
+#: カードの種類（id）の意味づけはフロント側の登録表（`dashboardCardRegistry.ts`）のみが持ち、
+#: バックエンドは形状の検証のみ行う単純なストアに徹する
+#: （カードの追加・削除でバックエンド側の変更が不要になるようにするため）。
+DASHBOARD_LAYOUT_CARDS = "dashboard.layout_cards"
 
 # 表示設定（仕様書6.11、実装フェーズ分割計画書Phase7）。
 DISPLAY_LOCALE = "display.locale"

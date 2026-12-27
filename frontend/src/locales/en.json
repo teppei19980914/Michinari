@@ -183,6 +183,28 @@
         "one": "{{count}} entry",
         "other": "{{count}} entries"
       }
+    },
+    "cards": {
+      "todayMessage": "Today's message",
+      "goalCards": "Goal cards",
+      "weeklyRecap": "Last week's recap"
+    },
+    "layoutEditor": {
+      "editButton": "Customize cards",
+      "doneButton": "Done",
+      "resetButton": "Reset to default",
+      "moveUp": "Move {{card}} up",
+      "moveDown": "Move {{card}} down",
+      "hide": "Hide {{card}}",
+      "hideShort": "Hide",
+      "show": "Show {{card}}",
+      "showShort": "Show",
+      "hiddenBadge": "Hidden",
+      "widthLabel": "Width",
+      "widthSmall": "Small",
+      "widthMedium": "Medium",
+      "widthLarge": "Large",
+      "dragHandleLabel": "Drag to reorder {{card}}"
     }
   },
   "goals": {
@@ -1572,7 +1594,8 @@
         "p2": "The \"Today's report\" button takes you to the daily report screen. Clicking a warning banner or goal card takes you to that goal's details/edit screen. Clicking a schedule revision proposal banner takes you straight to that goal's Schedule tab. You can also go to the analytics screen from the stats cards.",
         "p3": "If you have 2 or more active goals, a goal tab appears at the top of the screen, letting you select one goal at a time (the same approach as the daily report screen). Today's message, warning banners, today's schedule items, goal cards, and summary stats show only the selected goal's data. Today's status isn't tied to a goal, so it's shared regardless of which goal tab is selected.",
         "p4": "If you have an active certification exam or reading goal, \"This week's recap (by theme)\" is also shown. The AI classifies your diary and recall records into multiple themes and automatically builds up each theme's body over time (not available for work). Clicking a theme name takes you to its detail screen, where you can rename the theme, merge it into another theme, or have the AI rebuild its body.",
-        "p5": "Once your recap themes or vocabulary decks (certification exams use both; reading uses themes only) build up, \"Today's review\" starts arriving. You answer AI-generated 4-choice quizzes at spaced intervals, which helps you retain what you've learned through active recall. The \"Review\" button takes you to the question screen, where you see whether you were right or wrong along with the explanation and source right away. The section doesn't appear on days with no questions due."
+        "p5": "Once your recap themes or vocabulary decks (certification exams use both; reading uses themes only) build up, \"Today's review\" starts arriving. You answer AI-generated 4-choice quizzes at spaced intervals, which helps you retain what you've learned through active recall. The \"Review\" button takes you to the question screen, where you see whether you were right or wrong along with the explanation and source right away. The section doesn't appear on days with no questions due.",
+        "p6": "The \"Customize\" button at the top right lets you freely change each card's visibility, order (by dragging or using the up/down buttons), and width (small/medium/large). Changes are saved to the server right away and restored the same way the next time you start the app. \"Reset to default\" brings back the default layout at any time. A few elements, such as the report button and the goal tabs, are excluded so they can't be hidden by mistake."
       },
       "goals": {
         "title": "Goal list / goal detail editing",

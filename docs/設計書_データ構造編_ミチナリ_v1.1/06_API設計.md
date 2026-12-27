@@ -30,6 +30,8 @@
 
 目標カード（goal_cards）は`category`を含み、`category=READING`の場合はprogress_rate・remaining_daysを書籍の派生値（ページ進捗・読了目標日までの残日数）で置き換え、forecast_deviation_days・has_warning・has_forced_replanは対象外（null／false）とする。書籍の詳細（残日数・直近記録日・連続記録日数・ページ進捗）は`book`フィールドに`BookRead`をそのまま含める（Phase17実装）。`category=WORK`の場合は、progress_rate・remaining_daysに相当する定量指標を持たないため、着手日からの経過日数・直近記録日・連続記録日数・直近の月次報告有無という軽量な表示に置き換える（読書のDSH-06相当の設計を踏襲、6.2「案件」参照）。forecast_deviation_days・has_warning・has_forced_replanはREADINGと同様に対象外（null／false）とする。
 
+`layout_cards`（`DashboardLayoutCard`の配列、ダッシュボードのカスタマイズ機能、仕様書6.1.8・1.1改87）は、`app_setting`の`dashboard.layout_cards`（5.2参照）をそのまま返す。保存（書き込み）は専用エンドポイントを新設せず、既存の`PATCH /settings`（`dashboard_layout.cards`）を使う。読み出しのみ`GET /dashboard`に含めるのは、本節冒頭の「複数のリソースを個別に取得せず1回の呼び出しで返す」性能要件を保つため、カスタム配置の読み出しだけに専用の往復（`GET /settings`）を増やさない判断による（今日の一言・直近4週間カレンダーと同様、読み書きが非対称な前例がある）。
+
 目標カードは、道のりマップの縮小版（開発Todo「道のりマップ」v1.0、仕様書6.1.5）用に`roadmap_progress_ratio`（進捗比率、既存のprogress_rateを再利用。WORKのみ評価期間に対する経過日数の割合）・`roadmap_is_achieved`（達成フラグ）・`roadmap_overrun_days`（完了予測との乖離、EXAMのみ算出）の3フィールドを含む。線データ・足跡・道標等の詳細な点列は持たず、詳細版（`GET /goals/{id}/roadmap`）を開いたときに別途取得する。これにより新規データ取得をダッシュボード初期表示（2秒要件）から分離する。
 
 `on_this_day`（`OnThisDayRead | null`、開発Todo「1年前の今日」v1.0、仕様書6.1.7）は、過去の同じ日の記録を1件表示するための値。`record_date`・`goal_id`・`goal_name`・`category`・`excerpt`・`months_ago`を持つ。`on_this_day_service.build_on_this_day_entry`が、`on_this_day.enabled`・`on_this_day.show_probability`・`on_this_day.candidate_months_ago`・`on_this_day.body_preview_chars`（いずれも`app_setting`）とサーバーの論理日から都度決定的に算出し、新規テーブルへの保存は行わない。表示しない日・候補が無い日は`null`。目標に紐づかないアプリ全体の値のため`goal_cards`配列には含めない（`has_ever_reported_record`・`weekly_digests`と同じトップレベル配置）。削除済み目標の記録は、目標の完全削除時にカスケード削除（`goal_service.delete_goal`）されDBに残らないため追加の除外フィルタなしで対象外となり、アーカイブ済み・クローズ済みの目標の記録は論理フラグのみで物理データが残るため対象に含まれる。
@@ -250,6 +252,8 @@
 | PUT | /settings/prompts/{purpose} | テンプレート更新 |
 | POST | /settings/prompts/{purpose}/reset | テンプレートを初期値に戻す |
 | POST | /desktop/autostart/sync | 保存済みの`desktop.launch_at_login`をWindowsレジストリへ今すぐ反映する（開発Todo「リマインド導線」v1.0 D6）。応答は`{launch_at_login, supported, applied}`。自動起動の値自体の保存は`PATCH /settings`（desktopグループ）で行い、本APIは反映のみを行う |
+
+`AppSettingsRead`/`Update`は`dashboard_layout`グループ（`cards`：`DashboardLayoutCard`の配列、ダッシュボードのカスタマイズ機能、仕様書6.1.8・1.1改87）を持つ。読み出しは`GET /dashboard`の`layout_cards`（上記）と同じ値を返すが、保存は本`PATCH /settings`（`dashboard_layout.cards`）でのみ行う。
 | GET | /ai/status | 認証状態とAI基盤の稼働状況 |
 | POST | /ai/login | 認証の実行（非同期）。PAT指定時の`authenticated`は、ローカルのPAT形式チェックに加え、軽量なAPI呼び出し（アシスタント一覧取得）による実疎通確認の結果（S-5 5-2、ロジック・プロンプト編16.2） |
 | POST | /ai/logout | トークンの破棄 |

@@ -19,6 +19,7 @@ import type {
 } from '../api/goals'
 import type { WorkReportRead } from '../api/closure'
 import type { DashboardRead } from '../api/dashboard'
+import { DASHBOARD_CARD_DEFAULTS } from '../features/dashboard/dashboardCardRegistry'
 import type {
   PublishConnectionRead,
   PublishHistoryRead,
@@ -197,6 +198,7 @@ export function makeDashboard(overrides: Partial<DashboardRead> = {}): Dashboard
     show_reminder_autostart_banner: false,
     today_quiz_counts: [],
     on_this_day: null,
+    layout_cards: DASHBOARD_CARD_DEFAULTS.map((card) => ({ ...card })),
     ...overrides,
   }
 }
