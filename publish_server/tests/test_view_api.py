@@ -1,6 +1,7 @@
-"""閲覧API（ガント・単語帳・問題一覧）の統合テスト（開発Todo_Web公開_v1.0 単位2）。
+"""閲覧API（ガント・単語帳・問題集カード一覧）の統合テスト（開発Todo_Web公開_v1.0 単位2。
+開発Todo_Web版問題集・ガント充実_v1.0 単位Bでカード一覧まわりを作り直し）。
 
-認可境界（IDOR）・公開停止後の挙動・情報漏洩チェック（D-07）を中心に検証する。
+認可境界（IDOR）・公開停止後の挙動・絞り込み（D-4）を中心に検証する。
 """
 
 from tests.publish_helpers import (
@@ -9,6 +10,7 @@ from tests.publish_helpers import (
     gantt_payload,
     issue_api_token,
     publish_full_set,
+    vocab_card,
     vocab_payload,
 )
 
@@ -77,32 +79,66 @@ def test_view_vocab_decks_and_detail_round_trips_uploaded_content(client):
     assert detail["cards"][0]["term"] == "apple"
 
 
-def test_view_quiz_list_round_trips_uploaded_questions(client):
+def test_view_cards_with_stats_round_trips_uploaded_cards(client):
     csrf = create_and_login(client, "carol")
     token = issue_api_token(client, csrf)
     publish_full_set(client, token)
     deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
 
-    questions = client.get(f"/api/v1/view/vocab/{deck_id}/quiz").json()
+    cards = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats").json()["cards"]
 
-    assert len(questions) == 1
-    assert questions[0]["question_text"] == "appleの意味は？"
-    assert questions[0]["choice_1"] == "りんご"
-
-
-# ---- 情報漏洩チェック（D-07必須） --------------------------------------------
+    assert len(cards) == 1
+    assert cards[0]["term"] == "apple"
+    assert cards[0]["answered_count"] == 0
+    assert cards[0]["correct_count"] == 0
 
 
-def test_quiz_list_does_not_leak_correct_choice_index_or_explanation(client):
+# ---- 絞り込み（開発Todo_Web版問題集・ガント充実_v1.0 D-4） --------------------
+
+
+def test_cards_with_stats_checked_filter_only_returns_checked_cards(client):
     csrf = create_and_login(client, "dave")
     token = issue_api_token(client, csrf)
-    publish_full_set(client, token)
+    headers = bearer_header(token)
+    cards = [vocab_card(1, is_checked=True), vocab_card(2, is_checked=False)]
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(cards=cards), headers=headers)
     deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
 
-    questions = client.get(f"/api/v1/view/vocab/{deck_id}/quiz").json()
+    response = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats?filter=CHECKED")
 
-    assert "correct_choice_index" not in questions[0]
-    assert "explanation" not in questions[0]
+    cards_out = response.json()["cards"]
+    assert len(cards_out) == 1
+    assert cards_out[0]["local_card_id"] == 1
+
+
+def test_cards_with_stats_card_type_filter_only_returns_matching_cards(client):
+    csrf = create_and_login(client, "dave2")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    cards = [
+        vocab_card(1, card_type="TERM"),
+        vocab_card(2, card_type="SITUATION", situation_text="状況"),
+    ]
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(cards=cards), headers=headers)
+    deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+
+    response = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats?card_type=SITUATION")
+
+    cards_out = response.json()["cards"]
+    assert len(cards_out) == 1
+    assert cards_out[0]["local_card_id"] == 2
+
+
+def test_cards_with_stats_unknown_filter_is_rejected(client):
+    csrf = create_and_login(client, "dave3")
+    token = issue_api_token(client, csrf)
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(), headers=bearer_header(token))
+    deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+
+    response = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats?filter=BOGUS")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 # ---- 認可境界（D-21、IDOR） ---------------------------------------------------
@@ -136,7 +172,7 @@ def test_viewing_other_accounts_vocab_deck_is_rejected(client):
     assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
-def test_viewing_other_accounts_quiz_list_is_rejected(client):
+def test_viewing_other_accounts_cards_with_stats_is_rejected(client):
     csrf_a = create_and_login(client, "ivan")
     token_a = issue_api_token(client, csrf_a)
     publish_full_set(client, token_a)
@@ -144,7 +180,7 @@ def test_viewing_other_accounts_quiz_list_is_rejected(client):
 
     create_and_login(client, "judy")
 
-    response = client.get(f"/api/v1/view/vocab/{deck_id}/quiz")
+    response = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats")
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "NOT_FOUND"

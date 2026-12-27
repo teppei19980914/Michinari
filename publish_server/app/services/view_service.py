@@ -1,9 +1,10 @@
-"""閲覧API向けサービス（開発Todo_Web公開_v1.0 単位2、D-21）。
+"""閲覧API向けサービス（開発Todo_Web公開_v1.0 単位2、D-21。開発Todo_Web版問題集・
+ガント充実_v1.0 単位Bで問題集まわりを作り直し）。
 
-全クエリに`account_id`フィルタを必須化する（D-21、認可境界。他アカウントの公開物ID・
-問題IDを指定した場合は`SnapshotNotFoundError`/`QuestionNotFoundError`になる＝IDOR対策）。
-回答前は正解番号・解説を含めない（D-07。`list_quiz_questions`が返す`PublishedQuizQuestion`
-から、API層が`app/schemas/quiz.py`の`QuizQuestionPreview`へ変換する際にフィールドを絞る）。
+全クエリに`account_id`フィルタを必須化する（D-21、認可境界。他アカウントの公開物IDを
+指定した場合は`SnapshotNotFoundError`になる＝IDOR対策）。絞り込み済みカード一覧
+（`list_filtered_vocab_cards`）は回答前の問題一覧と同様、正解番号に相当する秘匿情報を
+含めない設計を維持する（D-07の精神、`app/schemas/vocab_quiz.py`のdocstring参照）。
 
 `_get_or_404`・`_list_by_account`は「id＋account_idで検索→無ければ404系例外」「account_idで
 一覧→更新日時降順」という、D-21の要となる骨格を一箇所に集約する（同じ骨格を関数ごとに
@@ -13,18 +14,15 @@ dry-reviewerレビュー2026-11-28指摘）。
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
 
-from sqlalchemy import Integer, func
 from sqlalchemy.orm import Session
 
 from app.models.account import PublishAccount
 from app.models.base import Base
-from app.models.quiz_answer_record import QuizAnswerRecord
 from app.models.snapshot_gantt import PublishedGanttSnapshot
-from app.models.snapshot_quiz import PublishedQuizQuestion
 from app.models.snapshot_vocab import PublishedVocabDeck
-from app.services.exceptions import QuestionNotFoundError, SnapshotNotFoundError
+from app.services import vocab_card_filter_service
+from app.services.exceptions import SnapshotNotFoundError
 
 
 def _get_or_404[ModelT: Base](
@@ -74,73 +72,33 @@ def get_vocab_deck(db: Session, account: PublishAccount, deck_id: int) -> Publis
     return _get_or_404(db, PublishedVocabDeck, deck_id, account, SnapshotNotFoundError)
 
 
-def list_quiz_questions(
-    db: Session, account: PublishAccount, deck_id: int
-) -> list[PublishedQuizQuestion]:
-    """D-07：正解番号・解説を含まない一覧（API層のスキーマ変換でフィールドを絞る）。"""
-    get_vocab_deck(db, account, deck_id)  # 存在・所有確認（IDOR対策）
-    return (
-        db.query(PublishedQuizQuestion)
-        .filter(
-            PublishedQuizQuestion.vocab_deck_snapshot_id == deck_id,
-            PublishedQuizQuestion.account_id == account.id,
-        )
-        .order_by(PublishedQuizQuestion.id.asc())
-        .all()
-    )
+def list_filtered_vocab_cards(
+    db: Session,
+    account: PublishAccount,
+    deck_id: int,
+    *,
+    filter_key: str,
+    card_type_filter: str,
+) -> tuple[PublishedVocabDeck, list[dict], dict[int, vocab_card_filter_service.CardStats]]:
+    """絞り込み済みのカード一覧＋成績集計（開発Todo_Web版問題集・ガント充実_v1.0 D-4）。
 
-
-def get_quiz_question(
-    db: Session, account: PublishAccount, question_id: int | None
-) -> PublishedQuizQuestion:
-    return _get_or_404(db, PublishedQuizQuestion, question_id, account, QuestionNotFoundError)
-
-
-def decode_choices(choices_json: str) -> dict[str, str]:
-    return json.loads(choices_json)
-
-
-@dataclass(frozen=True)
-class QuestionAnswerStats:
-    """ローカル解答実績のWeb同期（単位4拡張）。Web・ローカル両方の回答を区別せず集計する
-    （`quiz_answer_record`はWeb・ローカルどちらが起源かを区別しない設計）。
+    `deck.weak_accuracy_percent`・`deck.mastery_streak`（D-5、公開時点の値）を使って
+    ワードノートと同じ判定を再現する。戻り値の`dict[int, CardStats]`は絞り込み後の
+    カードのみを含む（`local_card_id`をキーとする）。
     """
-
-    answered_count: int
-    correct_count: int
-
-
-_EMPTY_STATS = QuestionAnswerStats(answered_count=0, correct_count=0)
-
-
-def get_quiz_answer_stats(
-    db: Session, account: PublishAccount, deck_id: int
-) -> dict[int, QuestionAnswerStats]:
-    """問題一覧（`GET /view/vocab/{deck_id}/quiz`）に添える正誤件数の集計。
-
-    `published_quiz_question.id`（現在そのデッキに公開されている問題のid）をキーに返す。
-    1クエリでGROUP BY集計する（N+1禁止）。account_idで絞るためD-21の認可境界も満たす。
-    """
-    rows = (
-        db.query(
-            QuizAnswerRecord.question_id,
-            func.count(QuizAnswerRecord.id),
-            func.sum(func.cast(QuizAnswerRecord.is_correct, Integer)),
-        )
-        .filter(
-            QuizAnswerRecord.account_id == account.id,
-            QuizAnswerRecord.question_id.isnot(None),
-        )
-        .group_by(QuizAnswerRecord.question_id)
-        .all()
+    deck = get_vocab_deck(db, account, deck_id)  # 存在・所有確認（IDOR対策）
+    cards = vocab_card_filter_service.filter_cards_by_type(
+        json.loads(deck.cards_json), card_type_filter
     )
-    return {
-        question_id: QuestionAnswerStats(answered_count=answered, correct_count=correct or 0)
-        for question_id, answered, correct in rows
-    }
-
-
-def answer_stats_for(
-    stats: dict[int, QuestionAnswerStats], question_id: int
-) -> QuestionAnswerStats:
-    return stats.get(question_id, _EMPTY_STATS)
+    grouped = vocab_card_filter_service.fetch_answer_logs_by_card(db, deck.id)
+    card_ids = [card["local_card_id"] for card in cards]
+    stats_by_card = vocab_card_filter_service.stats_from_logs(card_ids, grouped)
+    mastered = vocab_card_filter_service.mastered_card_ids(grouped, deck.mastery_streak)
+    filtered = vocab_card_filter_service.filter_cards(
+        cards,
+        stats_by_card,
+        filter_key=filter_key,
+        weak_accuracy_percent=deck.weak_accuracy_percent,
+        mastered_card_ids=frozenset(mastered),
+    )
+    return deck, filtered, stats_by_card
