@@ -1,8 +1,8 @@
 import { t } from '../../../locales/t'
 import { Card } from '../../../components/Card'
-import { Input } from '../../../components/Input'
 import { Button } from '../../../components/Button'
-import { SubjectExamDateFields } from '../SubjectFormFields'
+import { Input } from '../../../components/Input'
+import { SubjectExamDateFields, SubjectPassingScoreFields } from '../SubjectFormFields'
 import { emptySubjectDraft, type ExamSubjectDraft } from './examWizardDrafts'
 
 function SubjectDraftRow({
@@ -29,16 +29,10 @@ function SubjectDraftRow({
           {t('common.action.delete')}
         </Button>
       </div>
-      <label className="flex flex-col gap-1 text-sm text-text-secondary">
-        {t('goals.subjects.passingScoreLabel')}
-        <Input
-          type="number"
-          min={0}
-          max={100}
-          value={draft.passingScore}
-          onChange={(e) => onChange({ ...draft, passingScore: e.target.value })}
-        />
-      </label>
+      <SubjectPassingScoreFields
+        value={draft.passingScore}
+        onChange={(update) => onChange({ ...draft, passingScore: { ...draft.passingScore, ...update } })}
+      />
       <SubjectExamDateFields
         examDateType={draft.examDateType}
         onChangeExamDateType={(value) => onChange({ ...draft, examDateType: value })}

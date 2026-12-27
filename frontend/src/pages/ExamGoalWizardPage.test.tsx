@@ -114,6 +114,47 @@ describe('ExamGoalWizardPage の一連の流れ', () => {
     expect(navigate).toHaveBeenCalledWith(ROUTES.dashboard)
   }, 15000)
 
+  it('switches a template subject to a raw score out of a non-100 total (e.g. 700/1000)', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ExamGoalWizardPage />)
+
+    // Step1: テンプレートを選ぶ。
+    await user.click(await screen.findByText(TEMPLATE.exam_name))
+    await user.click(nextButton())
+    await screen.findByText(t('goals.examWizard.step2.description'))
+
+    // Step2: 科目Aの合格基準を素点方式に切り替え、700/1000を入力する。
+    const selects = screen.getAllByRole('combobox')
+    await user.selectOptions(selects[0], 'RAW_SCORE')
+    await user.type(screen.getAllByLabelText(t('goals.subjects.passingScoreRawLabel'))[0], '700')
+    await user.type(screen.getAllByLabelText(t('goals.subjects.passingScoreMaxLabel'))[0], '1000')
+    fillExamDates()
+
+    await user.click(nextButton())
+    await waitFor(() => expect(createSubject).toHaveBeenCalledTimes(2), { timeout: 8000 })
+
+    expect(createSubject).toHaveBeenNthCalledWith(
+      1,
+      1,
+      expect.objectContaining({
+        name: '科目A',
+        passing_score_type: 'RAW_SCORE',
+        passing_score: 700,
+        passing_score_max: 1000,
+      }),
+    )
+    expect(createSubject).toHaveBeenNthCalledWith(
+      2,
+      1,
+      expect.objectContaining({
+        name: '科目B',
+        passing_score_type: 'PERCENTAGE',
+        passing_score: 60,
+        passing_score_max: null,
+      }),
+    )
+  }, 15000)
+
   it('disables next until a template (or manual name) is chosen', async () => {
     renderWithProviders(<ExamGoalWizardPage />)
 

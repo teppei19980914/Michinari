@@ -7,12 +7,13 @@ import {
   materialDraftFromTemplate,
   subjectDraftFromTemplate,
 } from './examWizardDrafts'
+import { PERCENT_60 } from './examWizardTestFixtures'
 
 describe('subjectDraftFromTemplate', () => {
   it('carries over the name and passing score as a RANGE draft with empty dates', () => {
     expect(subjectDraftFromTemplate({ name: '科目A', passing_score_type: 'PERCENTAGE', passing_score: 60 })).toEqual({
       name: '科目A',
-      passingScore: '60',
+      passingScore: PERCENT_60,
       examDateType: 'RANGE',
       examDateFrom: '',
       examDateTo: '',
@@ -23,7 +24,11 @@ describe('subjectDraftFromTemplate', () => {
 
 describe('emptySubjectDraft', () => {
   it('defaults to a 60% RANGE draft', () => {
-    expect(emptySubjectDraft()).toMatchObject({ name: '', passingScore: '60', examDateType: 'RANGE' })
+    expect(emptySubjectDraft()).toMatchObject({
+      name: '',
+      passingScore: PERCENT_60,
+      examDateType: 'RANGE',
+    })
   })
 })
 
@@ -50,7 +55,7 @@ describe('buildSubjectCreatePayload', () => {
     expect(
       buildSubjectCreatePayload({
         name: '科目A',
-        passingScore: '60',
+        passingScore: PERCENT_60,
         examDateType: 'RANGE',
         examDateFrom: '2026-10-01',
         examDateTo: '2026-10-31',
@@ -64,13 +69,14 @@ describe('buildSubjectCreatePayload', () => {
       exam_date_fixed: null,
       passing_score_type: 'PERCENTAGE',
       passing_score: 60,
+      passing_score_max: null,
     })
   })
 
   it('sends only the fixed date when examDateType is FIXED', () => {
     const payload = buildSubjectCreatePayload({
       name: '科目A',
-      passingScore: '60',
+      passingScore: PERCENT_60,
       examDateType: 'FIXED',
       examDateFrom: '2026-10-01',
       examDateTo: '2026-10-31',
@@ -85,7 +91,7 @@ describe('buildSubjectCreatePayload', () => {
   it('sends a null fixed date when it is left blank', () => {
     const payload = buildSubjectCreatePayload({
       name: '科目A',
-      passingScore: '60',
+      passingScore: PERCENT_60,
       examDateType: 'FIXED',
       examDateFrom: '',
       examDateTo: '',
@@ -98,7 +104,7 @@ describe('buildSubjectCreatePayload', () => {
   it('sends null range dates when they are left blank', () => {
     const payload = buildSubjectCreatePayload({
       name: '科目A',
-      passingScore: '',
+      passingScore: { type: 'PERCENTAGE', percentValue: '', rawScoreValue: '', rawMaxValue: '' },
       examDateType: 'RANGE',
       examDateFrom: '',
       examDateTo: '',
@@ -108,6 +114,21 @@ describe('buildSubjectCreatePayload', () => {
     expect(payload.exam_date_from).toBeNull()
     expect(payload.exam_date_to).toBeNull()
     expect(payload.passing_score).toBeNull()
+  })
+
+  it('sends a raw score with its max out of a non-100 total (e.g. 700/1000)', () => {
+    const payload = buildSubjectCreatePayload({
+      name: '科目A',
+      passingScore: { type: 'RAW_SCORE', percentValue: '', rawScoreValue: '700', rawMaxValue: '1000' },
+      examDateType: 'RANGE',
+      examDateFrom: '2026-10-01',
+      examDateTo: '2026-10-31',
+      examDateFixed: '',
+    })
+
+    expect(payload.passing_score_type).toBe('RAW_SCORE')
+    expect(payload.passing_score).toBe(700)
+    expect(payload.passing_score_max).toBe(1000)
   })
 })
 

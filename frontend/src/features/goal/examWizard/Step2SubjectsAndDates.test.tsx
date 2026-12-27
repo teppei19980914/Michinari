@@ -4,11 +4,17 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../../locales/t'
 import { emptySubjectDraft, type ExamSubjectDraft } from './examWizardDrafts'
+import { PERCENT_60 } from './examWizardTestFixtures'
 import { Step2SubjectsAndDates } from './Step2SubjectsAndDates'
+
+/** 合格基準セレクト・受験日タイプセレクトの順でレンダリングされる（Step2SubjectsAndDates.tsx）。
+ * 受験日タイプのラベルはTooltipを含むため文字列が完全一致せずgetByLabelTextが使えない
+ * （SubjectsTab.test.tsxと同じ理由で、同ファイルと同じ index 指定の方式に合わせる）。 */
+const selects = () => screen.getAllByRole('combobox')
 
 const SUBJECT_A: ExamSubjectDraft = {
   name: '科目A',
-  passingScore: '60',
+  passingScore: PERCENT_60,
   examDateType: 'RANGE',
   examDateFrom: '',
   examDateTo: '',
@@ -67,7 +73,30 @@ describe('Step2SubjectsAndDates', () => {
     await user.clear(screen.getByLabelText(t('goals.subjects.passingScoreLabel')))
     await user.type(screen.getByLabelText(t('goals.subjects.passingScoreLabel')), '70')
 
-    expect(onChange).toHaveBeenLastCalledWith([{ ...SUBJECT_A, passingScore: '70' }])
+    expect(onChange).toHaveBeenLastCalledWith([
+      { ...SUBJECT_A, passingScore: { ...SUBJECT_A.passingScore, percentValue: '70' } },
+    ])
+  })
+
+  it('switches to raw score and accepts a non-100 total (e.g. 700/1000)', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Harness initial={[SUBJECT_A]} onChange={onChange} />)
+
+    await user.selectOptions(selects()[0], 'RAW_SCORE')
+    expect(onChange).toHaveBeenLastCalledWith([
+      { ...SUBJECT_A, passingScore: { ...SUBJECT_A.passingScore, type: 'RAW_SCORE' } },
+    ])
+
+    await user.type(screen.getByLabelText(t('goals.subjects.passingScoreRawLabel')), '700')
+    await user.type(screen.getByLabelText(t('goals.subjects.passingScoreMaxLabel')), '1000')
+
+    expect(onChange).toHaveBeenLastCalledWith([
+      {
+        ...SUBJECT_A,
+        passingScore: { ...SUBJECT_A.passingScore, type: 'RAW_SCORE', rawScoreValue: '700', rawMaxValue: '1000' },
+      },
+    ])
   })
 
   it('switches to FIXED and fills the fixed date', async () => {
@@ -75,7 +104,7 @@ describe('Step2SubjectsAndDates', () => {
     const onChange = vi.fn()
     render(<Harness initial={[SUBJECT_A]} onChange={onChange} />)
 
-    await user.selectOptions(screen.getByRole('combobox'), 'FIXED')
+    await user.selectOptions(selects()[1], 'FIXED')
     expect(onChange).toHaveBeenLastCalledWith([{ ...SUBJECT_A, examDateType: 'FIXED' }])
 
     await user.type(screen.getByLabelText(t('goals.subjects.examDateFixedLabel')), '2026-11-15')
