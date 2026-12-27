@@ -1,9 +1,8 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getDashboard } from '../api/dashboard'
-import { listGoals } from '../api/goals'
-import { updateSettings } from '../api/settings'
+import { useQuery } from '@tanstack/react-query'
+import { getDashboard, type DashboardRead } from '../api/dashboard'
+import { listGoals, type GoalRead } from '../api/goals'
 import { apiErrorMessage } from '../api/client'
 import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
@@ -25,27 +24,75 @@ import { GoalTabBar } from '../features/record/GoalTabBar'
 import { useGoalReportTabs } from '../features/record/useGoalReportTabs'
 import { resolveTargetGoalId } from '../features/record/resolveTargetGoalId'
 import { resolveDashboardGuard } from '../features/dashboard/resolveDashboardGuard'
-import { DashboardCardFrame } from '../features/dashboard/DashboardCardFrame'
-import {
-  DASHBOARD_CARD_DEFAULTS,
-  moveDashboardCardDown,
-  moveDashboardCardTo,
-  moveDashboardCardUp,
-  reconcileDashboardLayout,
-  setDashboardCardHidden,
-  setDashboardCardSpan,
-  type DashboardCardId,
-  type DashboardLayoutCard,
-} from '../features/dashboard/dashboardCardRegistry'
+import { DashboardCardSlot } from '../features/dashboard/DashboardCardSlot'
+import { reconcileDashboardLayout, type DashboardCardId } from '../features/dashboard/dashboardCardRegistry'
+import { useDashboardLayoutEditor } from '../features/dashboard/useDashboardLayoutEditor'
 import { QUERY_KEYS } from '../constants/queryKeys'
 
-/** 3カラムグリッド中の占有幅（1〜3）→ Tailwindクラスの対応表。`lg:col-span-${n}`のような
- * 動的な文字列組み立てはTailwind v4の自動クラス検出に乗らないため、リテラルな対応表で
- * 静的に持つ（frontend/src/index.cssの`@source`明示登録の注意書きと同じ理由）。 */
-const SPAN_CLASS: Record<number, string> = {
-  1: 'lg:col-span-1',
-  2: 'lg:col-span-2',
-  3: 'lg:col-span-3',
+/** カードの種類→ローカライズ済み見出しのロケールキー対応表。 */
+const CARD_LABEL_KEYS: Record<DashboardCardId, string> = {
+  todayMessage: 'dashboard.cards.todayMessage',
+  todaySchedule: 'dashboard.todaySchedule.title',
+  stats: 'dashboard.stats.title',
+  goalCards: 'dashboard.cards.goalCards',
+  weeklyRecap: 'dashboard.cards.weeklyRecap',
+  calendar: 'dashboard.recentActivityCalendar.title',
+  quiz: 'quiz.dashboardTitle',
+  onThisDay: 'dashboard.onThisDay.title',
+}
+
+/** `renderDashboardCardContent`が必要とする、選択中の目標・日付に絞り込み済みの値一式。 */
+type DashboardCardContext = {
+  dashboard: DashboardRead
+  targetGoalId: number | null
+  targetGoalCategory: GoalRead['category'] | undefined
+  goalCards: DashboardRead['goal_cards']
+  goalStats: DashboardRead['goal_stats']
+  todayScheduleItems: DashboardRead['today_schedule_items']
+  weeklyDigest: DashboardRead['weekly_digests'][number] | null
+  todayQuizCount: number
+}
+
+/** カードの種類とここで使う値の対応づけ（返り値をReactElementに固定した網羅的なswitch。
+ * GoalCardBodyと同じ理由で、idの追加漏れをtscが検知するようにする）。DashboardPage本体の
+ * 行数を抑えるためモジュールスコープの純粋関数として切り出す（CODING_RULES.md
+ * 「1関数100行以内」）。 */
+function renderDashboardCardContent(id: DashboardCardId, ctx: DashboardCardContext): ReactElement | null {
+  const { dashboard, targetGoalId, targetGoalCategory, goalCards, goalStats, todayScheduleItems, weeklyDigest, todayQuizCount } =
+    ctx
+  switch (id) {
+    case 'todayMessage':
+      return <TodayMessage goalId={targetGoalId} />
+    case 'todaySchedule':
+      return (
+        <TodayScheduleItemsSection
+          todayScheduleItems={todayScheduleItems}
+          availableSlotNames={dashboard.available_slot_names}
+        />
+      )
+    case 'stats':
+      return (
+        <StatsSummary
+          goalStats={goalStats}
+          goalCards={goalCards}
+          reportRateWindowDays={dashboard.report_rate_window_days}
+        />
+      )
+    case 'goalCards':
+      return <GoalCardList goalCards={goalCards} />
+    case 'weeklyRecap':
+      return targetGoalId !== null && targetGoalCategory !== 'WORK' ? (
+        <RecapThemeSection goalId={targetGoalId} />
+      ) : (
+        <WeeklyDigestSection digest={weeklyDigest} />
+      )
+    case 'quiz':
+      return targetGoalId !== null ? <QuizTodaySection goalId={targetGoalId} count={todayQuizCount} /> : null
+    case 'calendar':
+      return <RecentActivityCalendarSection today={dashboard.logical_date} />
+    case 'onThisDay':
+      return <OnThisDaySection onThisDay={dashboard.on_this_day} />
+  }
 }
 
 /** SC-01 ダッシュボード（仕様書6.1）。起動時の初期表示画面。
@@ -54,7 +101,7 @@ const SPAN_CLASS: Record<number, string> = {
  * （データ構造編6.2「複数のリソースを個別に取得せず1回の呼び出しで返す」、
  * 初期表示2秒以内の性能要件）。今日の一言・直近4週間カレンダー（S-4 4-5）のみ
  * 例外として別クエリで非同期取得する（前者はAI応答待ちのため、後者はGET /calendarを
- * 月次カレンダーと共用するため）。ダッシュボードのカスタマイズ機能（1.1改XX）の配置も
+ * 月次カレンダーと共用するため）。ダッシュボードのカスタマイズ機能（仕様書1.1改87）の配置も
  * `layout_cards`としてGET /dashboardに含めており、専用の往復は増やさない。
  *
  * 進行中の目標が2件以上の場合、日次報告・カレンダーと同じGoalTabBarで対象目標を
@@ -69,19 +116,11 @@ export function DashboardPage() {
   const goalsQuery = useQuery({ queryKey: QUERY_KEYS.goals(), queryFn: () => listGoals() })
   const goalTabs = useGoalReportTabs(goalsQuery.data ?? [])
   const { reportableGoals, showGoalSelector, selectedGoalId, setSelectedGoalId } = goalTabs
-
-  // ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、1.1改XX）。編集中はローカル
-  // stateを真実源にして即座に再描画し、裏でPATCH /settingsへ保存する（AutostartBannerと
-  // 同じ「即時ローカル反映＋保存」方式）。保存先はdashboard.layout_cardsと同じ
-  // app_setting（dashboard.layout_cards）のため、保存成功後はdashboardクエリを無効化する。
-  const [isEditingLayout, setIsEditingLayout] = useState(false)
-  const [draftCards, setDraftCards] = useState<DashboardLayoutCard[] | null>(null)
-  const [draggedCardId, setDraggedCardId] = useState<string | null>(null)
-  const queryClient = useQueryClient()
-  const saveLayoutMutation = useMutation({
-    mutationFn: (cards: DashboardLayoutCard[]) => updateSettings({ dashboard_layout: { cards } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard() }),
-  })
+  // ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、仕様書1.1改87）。まだ取得中
+  // （dashboardQuery.data === undefined）の間は空配列を渡す。フック自体は呼び出し順を
+  // 一定に保つ必要がある（Reactのフックのルール）ため、後続のガードより前で呼ぶ。
+  const effectiveCards = reconcileDashboardLayout(dashboardQuery.data?.layout_cards ?? [])
+  const layoutEditor = useDashboardLayoutEditor(effectiveCards)
 
   useEffect(() => {
     if (selectedGoalId === null && reportableGoals.length > 0) {
@@ -124,119 +163,20 @@ export function DashboardPage() {
   const showFirstRecordBanner =
     !dashboard.has_ever_reported_record && dashboard.goal_cards.length > 0
 
-  // サーバーに保存済みの配置と、現在の登録表を突き合わせる（将来のカード追加・削除に強くする、
-  // reconcileDashboardLayoutのコメント参照）。編集中はdraftCardsを真実源にする。
-  const effectiveCards = reconcileDashboardLayout(dashboard.layout_cards)
-  const baseCards = draftCards ?? effectiveCards
-
-  function applyLayoutChange(next: DashboardLayoutCard[]) {
-    setDraftCards(next)
-    saveLayoutMutation.mutate(next)
-  }
-
-  function startEditingLayout() {
-    setDraftCards(effectiveCards)
-    setIsEditingLayout(true)
-  }
-
-  function finishEditingLayout() {
-    setIsEditingLayout(false)
-    setDraftCards(null)
-  }
-
-  function resetLayout() {
-    applyLayoutChange(DASHBOARD_CARD_DEFAULTS.map((card) => ({ ...card })))
-  }
-
-  /** カードの種類とここで使う値の対応づけ（返り値をReactElementに固定した網羅的なswitch。
-   * GoalCardBodyと同じ理由で、idの追加漏れをtscが検知するようにする）。 */
-  function renderCardContent(id: DashboardCardId): ReactElement | null {
-    switch (id) {
-      case 'todayMessage':
-        return <TodayMessage goalId={targetGoalId} />
-      case 'todaySchedule':
-        return (
-          <TodayScheduleItemsSection
-            todayScheduleItems={todayScheduleItems}
-            availableSlotNames={dashboard.available_slot_names}
-          />
-        )
-      case 'stats':
-        return (
-          <StatsSummary
-            goalStats={goalStats}
-            goalCards={goalCards}
-            reportRateWindowDays={dashboard.report_rate_window_days}
-          />
-        )
-      case 'goalCards':
-        return <GoalCardList goalCards={goalCards} />
-      case 'weeklyRecap':
-        return targetGoalId !== null && targetGoalCategory !== 'WORK' ? (
-          <RecapThemeSection goalId={targetGoalId} />
-        ) : (
-          <WeeklyDigestSection digest={weeklyDigest} />
-        )
-      case 'quiz':
-        return targetGoalId !== null ? (
-          <QuizTodaySection goalId={targetGoalId} count={todayQuizCount} />
-        ) : null
-      case 'calendar':
-        return <RecentActivityCalendarSection today={dashboard.logical_date} />
-      case 'onThisDay':
-        return <OnThisDaySection onThisDay={dashboard.on_this_day} />
-    }
-  }
-
-  const cardLabelKey: Record<DashboardCardId, string> = {
-    todayMessage: 'dashboard.cards.todayMessage',
-    todaySchedule: 'dashboard.todaySchedule.title',
-    stats: 'dashboard.stats.title',
-    goalCards: 'dashboard.cards.goalCards',
-    weeklyRecap: 'dashboard.cards.weeklyRecap',
-    calendar: 'dashboard.recentActivityCalendar.title',
-    quiz: 'quiz.dashboardTitle',
-    onThisDay: 'dashboard.onThisDay.title',
-  }
-
   // 編集中は非表示カードも薄く表示したまま残す（何を隠しているか確認できるように、
   // DashboardCardFrame参照）。通常表示では非表示カードを描画自体しない。
-  const visibleCards = isEditingLayout ? baseCards : baseCards.filter((card) => !card.hidden)
-
-  function renderCard(card: DashboardLayoutCard, index: number): ReactNode {
-    const label = t(cardLabelKey[card.id as DashboardCardId])
-    const content = renderCardContent(card.id as DashboardCardId)
-    const body = isEditingLayout ? (
-      <DashboardCardFrame
-        cardLabel={label}
-        span={card.span as 1 | 2 | 3}
-        hidden={card.hidden}
-        isFirst={index === 0}
-        isLast={index === visibleCards.length - 1}
-        onMoveUp={() => applyLayoutChange(moveDashboardCardUp(baseCards, card.id))}
-        onMoveDown={() => applyLayoutChange(moveDashboardCardDown(baseCards, card.id))}
-        onToggleHidden={() => applyLayoutChange(setDashboardCardHidden(baseCards, card.id, !card.hidden))}
-        onChangeSpan={(span) => applyLayoutChange(setDashboardCardSpan(baseCards, card.id, span))}
-        onDragStart={() => setDraggedCardId(card.id)}
-        onDragOver={() => undefined}
-        onDrop={() => {
-          if (draggedCardId !== null) {
-            applyLayoutChange(moveDashboardCardTo(baseCards, draggedCardId, card.id))
-            setDraggedCardId(null)
-          }
-        }}
-      >
-        {content}
-      </DashboardCardFrame>
-    ) : (
-      content
-    )
-
-    return (
-      <div key={card.id} className={SPAN_CLASS[card.span] ?? SPAN_CLASS[1]}>
-        {body}
-      </div>
-    )
+  const visibleCards = layoutEditor.isEditing
+    ? layoutEditor.cards
+    : layoutEditor.cards.filter((card) => !card.hidden)
+  const cardContext: DashboardCardContext = {
+    dashboard,
+    targetGoalId,
+    targetGoalCategory,
+    goalCards,
+    goalStats,
+    todayScheduleItems,
+    weeklyDigest,
+    todayQuizCount,
   }
 
   return (
@@ -244,16 +184,18 @@ export function DashboardPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text-primary">{t('dashboard.title')}</h1>
         <div className="flex items-center gap-2">
-          {isEditingLayout && (
-            <Button variant="secondary" onClick={resetLayout}>
-              {t('common.action.reset')}
+          {layoutEditor.isEditing && (
+            <Button variant="secondary" onClick={layoutEditor.resetToDefault}>
+              {t('dashboard.layoutEditor.resetButton')}
             </Button>
           )}
           <Button
             variant="secondary"
-            onClick={isEditingLayout ? finishEditingLayout : startEditingLayout}
+            onClick={layoutEditor.isEditing ? layoutEditor.finishEditing : layoutEditor.startEditing}
           >
-            {isEditingLayout ? t('dashboard.layoutEditor.doneButton') : t('dashboard.layoutEditor.editButton')}
+            {layoutEditor.isEditing
+              ? t('dashboard.layoutEditor.doneButton')
+              : t('dashboard.layoutEditor.editButton')}
           </Button>
         </div>
       </div>
@@ -279,7 +221,24 @@ export function DashboardPage() {
       <TodayStatusSection logicalDate={dashboard.logical_date} recordState={dashboard.record_state} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {visibleCards.map((card, index) => renderCard(card, index))}
+        {visibleCards.map((card, index) => (
+          <DashboardCardSlot
+            key={card.id}
+            card={card}
+            label={t(CARD_LABEL_KEYS[card.id as DashboardCardId])}
+            isEditing={layoutEditor.isEditing}
+            isFirst={index === 0}
+            isLast={index === visibleCards.length - 1}
+            onMoveUp={() => layoutEditor.moveUp(card.id)}
+            onMoveDown={() => layoutEditor.moveDown(card.id)}
+            onToggleHidden={() => layoutEditor.toggleHidden(card.id, card.hidden)}
+            onChangeSpan={(span) => layoutEditor.changeSpan(card.id, span)}
+            onDragStart={() => layoutEditor.beginDrag(card.id)}
+            onDrop={() => layoutEditor.dropOn(card.id)}
+          >
+            {renderDashboardCardContent(card.id as DashboardCardId, cardContext)}
+          </DashboardCardSlot>
+        ))}
       </div>
     </div>
   )

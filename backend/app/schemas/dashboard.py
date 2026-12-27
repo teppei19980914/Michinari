@@ -154,7 +154,7 @@ class DashboardRead(BaseModel):
     today_quiz_counts: list[GoalQuizCountRead]
     #: 1年前の今日（開発Todo_1年前の今日_v1.0）。表示しない日・候補が無い日はNone。
     on_this_day: OnThisDayRead | None
-    #: ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、1.1改XX）。
+    #: ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、データ構造編1.1改85）。
     #: `PATCH /settings`（`dashboard_layout.cards`）と同じ構造をそのまま返す。
     #: 読み出しをGET /dashboardに含めるのは、初期表示2秒以内の性能要件のため
     #: 専用の往復（GET /settings）を増やさない方針（本ファイル冒頭の原則）に従うため。

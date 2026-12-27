@@ -93,4 +93,25 @@ describe('DashboardCardFrame', () => {
 
     expect(screen.getByText('中身')).toBeDefined()
   })
+
+  it('calls onDragOver on drag-over (and prevents the default to allow dropping)', () => {
+    const handlers = renderFrame()
+    const container = screen.getByText('中身').closest('[draggable="true"]') as HTMLElement
+
+    const event = fireEvent.dragOver(container)
+
+    expect(handlers.onDragOver).toHaveBeenCalledTimes(1)
+    // fireEventはpreventDefault()が呼ばれるとfalseを返す。
+    expect(event).toBe(false)
+  })
+
+  it('calls onDrop on drop (and prevents the default)', () => {
+    const handlers = renderFrame()
+    const container = screen.getByText('中身').closest('[draggable="true"]') as HTMLElement
+
+    const event = fireEvent.drop(container)
+
+    expect(handlers.onDrop).toHaveBeenCalledTimes(1)
+    expect(event).toBe(false)
+  })
 })

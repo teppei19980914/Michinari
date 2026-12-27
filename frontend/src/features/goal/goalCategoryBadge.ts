@@ -20,7 +20,7 @@ export function resolveGoalCategoryBadgeClass(category: GoalCategory): string {
 
 /**
  * ダッシュボードの目標カードを種別ごとに自動着色する左ボーダー（UIリッチ化の見送り項目
- * 「カードの種別別自動着色」の再検討、1.1改XX）。`resolveGoalCategoryBadgeClass`と同じ
+ * 「カードの種別別自動着色」の再検討、仕様書1.1改87）。`resolveGoalCategoryBadgeClass`と同じ
  * 色相ファミリー（blue/emerald/amber）を再利用し、新しい意味色を増やさない
  * （目標種別バッジ等「意味を持つ固定色」の例外規定、CODING_RULES.md「置き場所ルール」）。
  *

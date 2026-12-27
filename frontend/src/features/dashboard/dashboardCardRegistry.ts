@@ -3,7 +3,7 @@ import type { DashboardRead } from '../../api/dashboard'
 export type DashboardLayoutCard = DashboardRead['layout_cards'][number]
 
 /** ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示）で動かせるカードのid一覧
- * （1.1改XX）。バックエンド（`app_setting`の`dashboard.layout_cards`）はこのidの意味づけを
+ * （仕様書1.1改87）。バックエンド（`app_setting`の`dashboard.layout_cards`）はこのidの意味づけを
  * 持たない単純なストアのため、カードの種類はここだけが知っている（CLAUDE.md
  * 「サービス層でのビジネスロジック」と同じ発想で、意味づけをAPI境界の手前に閉じ込める）。
  *
@@ -44,7 +44,7 @@ function defaultFor(id: DashboardCardId): DashboardLayoutCard {
 }
 
 /** サーバーに保存済みの配置と、現在の登録表（`DASHBOARD_CARD_IDS`）を突き合わせる
- * （将来のカード追加・削除に強くするため、1.1改XX設計メモ）。
+ * （将来のカード追加・削除に強くするため、仕様書1.1改87設計メモ）。
  *
  * - `saved`に登場する既知idは、その順序・span・hiddenをそのまま尊重する
  * - 登録表にあって`saved`に無いid（アプリ更新で新しく増えたカード）は末尾へ既定値で補う

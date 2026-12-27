@@ -14,7 +14,7 @@ type DashboardCardFrameProps = {
   onMoveDown: () => void
   onToggleHidden: () => void
   onChangeSpan: (span: Span) => void
-  /** HTML5標準のドラッグ&ドロップ（新規npm依存を増やさない、1.1改XX設計メモ）。
+  /** HTML5標準のドラッグ&ドロップ（新規npm依存を増やさない、仕様書1.1改87設計メモ）。
    * 上下ボタンと機能が重複するが、より直感的な並び替え手段として併設する。 */
   onDragStart: () => void
   onDragOver: (event: DragEvent<HTMLDivElement>) => void
@@ -28,7 +28,7 @@ const WIDTH_OPTIONS: { span: Span; labelKey: string }[] = [
   { span: 3, labelKey: 'dashboard.layoutEditor.widthLarge' },
 ]
 
-/** ダッシュボードのカスタマイズ機能（編集モード）で各カードを包む枠（1.1改XX）。
+/** ダッシュボードのカスタマイズ機能（編集モード）で各カードを包む枠（仕様書1.1改87）。
  * 並び替え（ドラッグ＋上下ボタンの二重の手段）・幅変更・表示/非表示トグルを提供する。
  * 非表示中のカードも内容を薄く表示したまま残す（何を隠しているか利用者が確認できるように
  * するため、通常表示〈編集モード外〉では描画自体をスキップする点とは異なる）。 */

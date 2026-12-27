@@ -3237,7 +3237,7 @@ export interface components {
         /**
          * DashboardLayoutCard
          * @description ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示）の1カード分の設定
-         *     （1.1改XX）。`id`の意味づけ（存在するカードの種類）はフロントエンドの登録表
+         *     （データ構造編1.1改85）。`id`の意味づけ（存在するカードの種類）はフロントエンドの登録表
          *     （`frontend/src/features/dashboard/dashboardCardRegistry.ts`）のみが持ち、
          *     バックエンドは形状の検証のみ行う単純なストアに徹する（カードの追加・削除で
          *     バックエンド側の変更が不要になるようにするため）。

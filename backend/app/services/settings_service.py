@@ -278,7 +278,7 @@ class VocabSituationLimitsSettings:
 
 @dataclass(frozen=True)
 class DashboardLayoutSettings:
-    """ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、1.1改XX）。
+    """ダッシュボードのカスタマイズ機能（表示順・幅・表示/非表示、データ構造編1.1改85）。
 
     `cards`の各要素は`{"id": str, "span": 1-3, "hidden": bool}`。idの意味づけ（カードの
     種類）はフロントエンドの登録表（`dashboardCardRegistry.ts`）のみが持ち、ここでは

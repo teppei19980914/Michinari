@@ -46,7 +46,7 @@ describe('GoalCardList', () => {
     ['READING', 'border-l-emerald-500'],
     ['WORK', 'border-l-amber-500'],
   ] as const)(
-    '種別別の色分け（UIリッチ化の見送り項目の再検討、1.1改XX）: %s は %s',
+    '種別別の色分け（UIリッチ化の見送り項目の再検討、仕様書1.1改87）: %s は %s',
     (category, expectedClass) => {
       const { container } = renderWithProviders(
         <GoalCardList goalCards={[makeGoalCard({ category })]} />,

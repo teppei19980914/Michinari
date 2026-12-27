@@ -315,7 +315,7 @@ INITIAL_APP_SETTINGS: dict[str, tuple[str, AppSettingValueType]] = {
     DESKTOP_AUTOSTART_BANNER_DISMISSED: ("false", AppSettingValueType.BOOLEAN),
     BACKUP_RETENTION_COUNT: ("5", AppSettingValueType.INTEGER),
     DASHBOARD_REPORT_RATE_WINDOW_DAYS: ("30", AppSettingValueType.INTEGER),
-    # ダッシュボードのカスタマイズ機能（カード表示順・幅・表示/非表示、1.1改XX）の既定配置。
+    # ダッシュボードのカスタマイズ機能（カード表示順・幅・表示/非表示、データ構造編1.1改85）の既定配置。
     # idの意味づけはフロント側の登録表（dashboardCardRegistry.ts）が持つため、ここでは
     # 初期値の文字列として並べるのみで、バックエンド側はこの並びに意味を持たせない。
     DASHBOARD_LAYOUT_CARDS: (
