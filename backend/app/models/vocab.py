@@ -5,7 +5,9 @@ VocabDeck: 資格試験の目標に紐づくデッキ本体。目標削除時は
 VocabCard: デッキに属するカード（用語・意味・別名・補足）。
 VocabAnswerLog: 単語帳の問題集（AI非依存）での解答履歴のみ。今日の復習（要件B）での
 解答はここへ記録しない（開発Todo §0 U4）。正答数・誤答数・正答率・連続誤答数は
-保存せず、本テーブルから都度算出する（開発Todo §0 U6）。
+保存せず、本テーブルから都度算出する（開発Todo §0 U6）。`client_answer_uuid`は
+Web版問題集機能（開発Todo_Web版問題集・ガント充実_v1.0 D-7・D-8）でのWeb回答取込の
+重複防止用（ローカルでの自己解答では使わずNULLのまま）。
 VocabTermSuggestion: 日次報告の日記（学んだこと）から抜き出した用語候補（要件D）。
 目標削除時はCASCADEで連動削除する（`VocabDeck`と同じ目標への直接CASCADE方式）。
 """
@@ -20,6 +22,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
     UniqueConstraint,
 )
@@ -90,6 +93,9 @@ class VocabAnswerLog(CreatedAtMixin, Base):
     )
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
     answered_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    #: Web版問題集機能でのWeb回答取込の重複防止キー（開発Todo_Web版問題集・ガント充実_v1.0
+    #: D-7・D-8）。ローカル自己解答（`record_answer`）では付与せずNULLのまま。
+    client_answer_uuid: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
 
 
 class VocabTermSuggestion(TimestampMixin, Base):

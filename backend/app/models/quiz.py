@@ -76,12 +76,13 @@ class QuizQuestion(CreatedAtMixin, Base):
 
 
 class QuizAnswerLog(CreatedAtMixin, Base):
-    """単語帳由来（`vocab_card_id`が入っている）行のうち未アップロードのものは、
-    Web公開機能（開発Todo_Web公開_v1.0 単位4、`publish_answer_sync_service.py`）が
-    `client_answer_uuid`を付与してpublish_serverへアップロードする（正誤件数の
-    集計表示のため）。`chosen_index`（どの選択肢を選んだか）はここに保存していないため、
-    アップロード時に正解/不正解から再構成する（アップロード側の簡略化、本クラス自体の
-    設計は変更しない）。
+    """`client_answer_uuid`・`uploaded_at`は、Web公開機能のローカル解答実績アップロード
+    （開発Todo_Web公開_v1.0 単位4、`publish_answer_sync_service.py`）向けに追加した列だった。
+    同機能はWeb版問題集機能の新設計（開発Todo_Web版問題集・ガント充実_v1.0 D-7）により
+    片方向（Web→ローカルの取込のみ）へ作り直され、対象もワードノートの単語帳カード
+    （`vocab_answer_log`）へ移ったため、本テーブルのこの2列は現在どこからも更新されない
+    （常にNULL。列自体の削除は復習クイズ機能本体への影響範囲確認を要するため見送り、
+    既知の未使用列として記録する）。
     """
 
     __tablename__ = "quiz_answer_log"

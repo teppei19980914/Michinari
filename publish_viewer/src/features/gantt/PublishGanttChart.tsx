@@ -43,6 +43,7 @@ export function PublishGanttChart({
         <LegendSwatch className="bg-schedule-saturday-bg" label={t('gantt.legendSaturday')} />
         <LegendSwatch className="bg-schedule-holiday-bg" label={t('gantt.legendHoliday')} />
         <LegendSwatch className="bg-schedule-today-line" label={t('gantt.todayLabel')} />
+        <LegendSwatch className="bg-schedule-delay-mark" label={t('gantt.legendDelay')} />
       </div>
       <div className="flex">
         <div style={{ width: `${labelColumnWidthRem}rem` }} className="flex shrink-0 flex-col">

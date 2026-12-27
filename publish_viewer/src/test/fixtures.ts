@@ -3,6 +3,7 @@ import type {
   GanttSnapshotDetail,
   GanttSnapshotListItem,
   VocabCard,
+  VocabCardWithStats,
   VocabDeckDetail,
   VocabDeckListItem,
 } from '../api/view'
@@ -71,6 +72,18 @@ export function vocabCardFixture(overrides: Partial<VocabCard> = {}): VocabCard 
     situation_text: null,
     question_text: null,
     display_order: 0,
+    is_checked: false,
+    ...overrides,
+  }
+}
+
+export function vocabCardWithStatsFixture(
+  overrides: Partial<VocabCardWithStats> = {},
+): VocabCardWithStats {
+  return {
+    ...vocabCardFixture(),
+    answered_count: 0,
+    correct_count: 0,
     ...overrides,
   }
 }

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Healthz */
+        get: operations["healthz_healthz_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/account": {
         parameters: {
             query?: never;
@@ -169,46 +186,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/publish/quiz/{local_deck_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Put Quiz */
-        put: operations["put_quiz_api_v1_publish_quiz__local_deck_id__put"];
-        post?: never;
-        /** Delete Quiz */
-        delete: operations["delete_quiz_api_v1_publish_quiz__local_deck_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/publish/quiz/{local_deck_id}/answers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Put Quiz Answers
-         * @description ローカル解答実績のWeb同期（単位4拡張）。既存の`quiz_answer_record`へ、Web上での
-         *     回答と区別せず記録する（正誤件数の集計表示に使う、`GET /view/vocab/{deck_id}/quiz`参照）。
-         */
-        put: operations["put_quiz_answers_api_v1_publish_quiz__local_deck_id__answers_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/publish/quiz/answers": {
+    "/api/v1/publish/vocab-answers": {
         parameters: {
             query?: never;
             header?: never;
@@ -216,12 +194,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Quiz Answers
-         * @description Web回答履歴のローカル取込（単位5）。アカウント単位で全件返す（`publish_service.
-         *     list_account_answer_records`のdocstring参照、デッキ単位にできない理由）。どの行が
-         *     未取込かはローカル側が`client_answer_uuid`で判定する。
+         * Get Vocab Answers
+         * @description Web回答履歴のローカル取込（開発Todo_Web版問題集・ガント充実_v1.0 D-7）。アカウント
+         *     単位で全件返す（`publish_service.list_account_vocab_answer_records`のdocstring参照）。
+         *     どの行が未取込かはローカル側が`client_answer_uuid`で判定する。
          */
-        get: operations["get_quiz_answers_api_v1_publish_quiz_answers_get"];
+        get: operations["get_vocab_answers_api_v1_publish_vocab_answers_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -298,15 +276,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/view/vocab/{deck_id}/quiz": {
+    "/api/v1/view/vocab/{deck_id}/cards-with-stats": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List Quiz Questions */
-        get: operations["list_quiz_questions_api_v1_view_vocab__deck_id__quiz_get"];
+        /**
+         * Get Vocab Cards With Stats
+         * @description 絞り込み済みのカード一覧＋正誤件数の集計（開発Todo_Web版問題集・ガント充実_v1.0
+         *     D-4）。`filter`はワードノートと同じ7値（`vocab_card_filter_service`参照）、`card_type`は
+         *     `ALL`/`TERM`/`SITUATION`。
+         */
+        get: operations["get_vocab_cards_with_stats_api_v1_view_vocab__deck_id__cards_with_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -315,7 +298,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/view/quiz/{question_id}/answer": {
+    "/api/v1/view/vocab/{deck_id}/cards/{local_card_id}/answer": {
         parameters: {
             query?: never;
             header?: never;
@@ -325,7 +308,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Answer */
-        post: operations["answer_api_v1_view_quiz__question_id__answer_post"];
+        post: operations["answer_api_v1_view_vocab__deck_id__cards__local_card_id__answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -499,39 +482,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /**
-         * LocalAnswerIn
-         * @description ローカル解答実績のWeb同期（単位4拡張）の1件分。`chosen_index`はローカル側が
-         *     正誤から再構成した値（`backend/app/services/publish_answer_sync_service.py`
-         *     `_reconstruct_chosen_index`参照、ローカルは実際に選んだ選択肢を保存していないため）。
-         */
-        LocalAnswerIn: {
-            /** Local Question Id */
-            local_question_id: number;
-            /** Chosen Index */
-            chosen_index: number;
-            /** Is Correct */
-            is_correct: boolean;
-            /**
-             * Answered At
-             * Format: date-time
-             */
-            answered_at: string;
-            /** Client Answer Uuid */
-            client_answer_uuid: string;
-        };
-        /** LocalAnswerUploadRequest */
-        LocalAnswerUploadRequest: {
-            /** Entries */
-            entries: components["schemas"]["LocalAnswerIn"][];
-        };
-        /** LocalAnswerUploadResult */
-        LocalAnswerUploadResult: {
-            /** Accepted Count */
-            accepted_count: number;
-            /** Skipped Count */
-            skipped_count: number;
-        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -544,103 +494,6 @@ export interface components {
             account: components["schemas"]["AccountResponse"];
             /** Csrf Token */
             csrf_token: string;
-        };
-        /** QuizAnswerRequest */
-        QuizAnswerRequest: {
-            /** Chosen Index */
-            chosen_index: number;
-            /** Client Answer Uuid */
-            client_answer_uuid: string;
-        };
-        /** QuizAnswerResult */
-        QuizAnswerResult: {
-            /** Is Correct */
-            is_correct: boolean;
-            /** Correct Choice Index */
-            correct_choice_index: number;
-            /** Explanation */
-            explanation: string;
-        };
-        /** QuizQuestionIn */
-        QuizQuestionIn: {
-            /** Local Question Id */
-            local_question_id: number;
-            /** Local Card Id */
-            local_card_id: number;
-            /** Question Text */
-            question_text: string;
-            /** Choice 1 */
-            choice_1: string;
-            /** Choice 2 */
-            choice_2: string;
-            /** Choice 3 */
-            choice_3: string;
-            /** Choice 4 */
-            choice_4: string;
-            /** Correct Choice Index */
-            correct_choice_index: number;
-            /** Explanation */
-            explanation: string;
-        };
-        /**
-         * QuizQuestionPreview
-         * @description D-07：回答前のレスポンス。正解番号・解説を含めない。
-         *
-         *     `answered_count`・`correct_count`はローカル解答実績のWeb同期（単位4拡張）で追加。
-         *     正解番号ではなく件数の集計のみのため、D-07には抵触しない。
-         */
-        QuizQuestionPreview: {
-            /** Id */
-            id: number;
-            /** Question Text */
-            question_text: string;
-            /** Choice 1 */
-            choice_1: string;
-            /** Choice 2 */
-            choice_2: string;
-            /** Choice 3 */
-            choice_3: string;
-            /** Choice 4 */
-            choice_4: string;
-            /**
-             * Answered Count
-             * @default 0
-             */
-            answered_count: number;
-            /**
-             * Correct Count
-             * @default 0
-             */
-            correct_count: number;
-        };
-        /** QuizQuestionUploadRequest */
-        QuizQuestionUploadRequest: {
-            /** Questions */
-            questions: components["schemas"]["QuizQuestionIn"][];
-        };
-        /** RemoteAnswerListResult */
-        RemoteAnswerListResult: {
-            /** Entries */
-            entries: components["schemas"]["RemoteAnswerOut"][];
-        };
-        /**
-         * RemoteAnswerOut
-         * @description Web回答履歴のローカル取込（単位5）の1件分。`question_id`が差し替えでSET NULLされても
-         *     `local_question_id`は残るため、照合キーにはこちらを使う
-         *     （`app/models/quiz_answer_record.py`参照）。
-         */
-        RemoteAnswerOut: {
-            /** Local Question Id */
-            local_question_id: number;
-            /** Is Correct */
-            is_correct: boolean;
-            /**
-             * Answered At
-             * Format: date-time
-             */
-            answered_at: string;
-            /** Client Answer Uuid */
-            client_answer_uuid: string;
         };
         /** TodayResponse */
         TodayResponse: {
@@ -663,6 +516,49 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VocabAnswerListResult */
+        VocabAnswerListResult: {
+            /** Entries */
+            entries: components["schemas"]["VocabAnswerOut"][];
+        };
+        /**
+         * VocabAnswerOut
+         * @description Web回答履歴のローカル取込（D-7）の1件分。
+         *
+         *     `local_deck_id`は、`local_card_id`がカードID再利用等で別デッキのカードと取り違えられ
+         *     ないよう、ローカル側が取込前に照合するために含める（auth-reviewer指摘、2026-12-27）。
+         */
+        VocabAnswerOut: {
+            /** Local Deck Id */
+            local_deck_id: number;
+            /** Local Card Id */
+            local_card_id: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /**
+             * Answered At
+             * Format: date-time
+             */
+            answered_at: string;
+            /** Client Answer Uuid */
+            client_answer_uuid: string;
+        };
+        /** VocabCardAnswerRequest */
+        VocabCardAnswerRequest: {
+            /** Chosen Index */
+            chosen_index: number;
+            /** Is Correct */
+            is_correct: boolean;
+            /** Client Answer Uuid */
+            client_answer_uuid: string;
+        };
+        /** VocabCardAnswerResult */
+        VocabCardAnswerResult: {
+            /** Answered Count */
+            answered_count: number;
+            /** Correct Count */
+            correct_count: number;
+        };
         /** VocabCardIn */
         VocabCardIn: {
             /** Local Card Id */
@@ -683,6 +579,52 @@ export interface components {
             question_text?: string | null;
             /** Display Order */
             display_order: number;
+            /**
+             * Is Checked
+             * @default false
+             */
+            is_checked: boolean;
+        };
+        /** VocabCardWithStats */
+        VocabCardWithStats: {
+            /** Local Card Id */
+            local_card_id: number;
+            /** Card Type */
+            card_type: string;
+            /** Term */
+            term: string;
+            /** Meaning */
+            meaning: string;
+            /** Aliases */
+            aliases?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Situation Text */
+            situation_text?: string | null;
+            /** Question Text */
+            question_text?: string | null;
+            /** Display Order */
+            display_order: number;
+            /**
+             * Is Checked
+             * @default false
+             */
+            is_checked: boolean;
+            /**
+             * Answered Count
+             * @default 0
+             */
+            answered_count: number;
+            /**
+             * Correct Count
+             * @default 0
+             */
+            correct_count: number;
+        };
+        /** VocabCardsWithStatsResult */
+        VocabCardsWithStatsResult: {
+            /** Cards */
+            cards: components["schemas"]["VocabCardWithStats"][];
         };
         /** VocabDeckDetail */
         VocabDeckDetail: {
@@ -722,6 +664,10 @@ export interface components {
             deck_name: string;
             /** Cards */
             cards: components["schemas"]["VocabCardIn"][];
+            /** Weak Accuracy Percent */
+            weak_accuracy_percent: number;
+            /** Mastery Streak */
+            mastery_streak: number;
         };
     };
     responses: never;
@@ -733,6 +679,26 @@ export interface components {
 export type $defs = Record<string, never>;
 export interface operations {
     health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    healthz_healthz_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1049,104 +1015,7 @@ export interface operations {
             };
         };
     };
-    put_quiz_api_v1_publish_quiz__local_deck_id__put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                local_deck_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuizQuestionUploadRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_quiz_api_v1_publish_quiz__local_deck_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                local_deck_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    put_quiz_answers_api_v1_publish_quiz__local_deck_id__answers_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                local_deck_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LocalAnswerUploadRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LocalAnswerUploadResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_quiz_answers_api_v1_publish_quiz_answers_get: {
+    get_vocab_answers_api_v1_publish_vocab_answers_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1161,7 +1030,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RemoteAnswerListResult"];
+                    "application/json": components["schemas"]["VocabAnswerListResult"];
                 };
             };
         };
@@ -1268,9 +1137,12 @@ export interface operations {
             };
         };
     };
-    list_quiz_questions_api_v1_view_vocab__deck_id__quiz_get: {
+    get_vocab_cards_with_stats_api_v1_view_vocab__deck_id__cards_with_stats_get: {
         parameters: {
-            query?: never;
+            query?: {
+                filter?: string;
+                card_type?: string;
+            };
             header?: never;
             path: {
                 deck_id: number;
@@ -1285,7 +1157,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuizQuestionPreview"][];
+                    "application/json": components["schemas"]["VocabCardsWithStatsResult"];
                 };
             };
             /** @description Validation Error */
@@ -1299,18 +1171,19 @@ export interface operations {
             };
         };
     };
-    answer_api_v1_view_quiz__question_id__answer_post: {
+    answer_api_v1_view_vocab__deck_id__cards__local_card_id__answer_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                question_id: number;
+                deck_id: number;
+                local_card_id: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["QuizAnswerRequest"];
+                "application/json": components["schemas"]["VocabCardAnswerRequest"];
             };
         };
         responses: {
@@ -1320,7 +1193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QuizAnswerResult"];
+                    "application/json": components["schemas"]["VocabCardAnswerResult"];
                 };
             };
             /** @description Validation Error */

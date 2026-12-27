@@ -27,19 +27,18 @@ from app.models.base import utcnow
 from app.models.publish import PublishTarget, PublishUnpublishHistory
 from app.services import (
     goal_service,
-    publish_answer_import_service,
-    publish_answer_sync_service,
     publish_client_service,
     publish_snapshot_builder,
     publish_token_storage,
     publish_url_validation,
+    publish_vocab_answer_import_service,
     setting_reader,
     settings_service,
     vocab_service,
 )
 from app.services.exceptions import NotFoundError
-from app.services.publish_answer_import_service import ImportResult
 from app.services.publish_exceptions import PublishNotConnectedError, PublishTargetNotEligibleError
+from app.services.publish_vocab_answer_import_service import ImportResult
 
 _logger = logging.getLogger(__name__)
 
@@ -100,15 +99,10 @@ def _resolve_timeout_seconds(session: Session) -> int:
 
 
 def build_target_snapshot(session: Session, target_type: PublishTargetType, local_id: int) -> dict:
-    """1対象分の送信本文を組み立てる（GANTTはそのまま、VOCABは単語帳＋由来の問題を
-    まとめて1つの辞書にする。保存・差分判定もこの単位で行う、CLAUDE.md DRYの原則）。
-    """
+    """1対象分の送信本文を組み立てる（保存・差分判定もこの単位で行う、CLAUDE.md DRYの原則）。"""
     if target_type == PublishTargetType.GANTT:
         return publish_snapshot_builder.build_gantt_snapshot(session, local_id)
-    return {
-        "vocab": publish_snapshot_builder.build_vocab_snapshot(session, local_id),
-        "quiz": publish_snapshot_builder.build_quiz_snapshot(session, local_id),
-    }
+    return publish_snapshot_builder.build_vocab_snapshot(session, local_id)
 
 
 def _ensure_target_eligible(session: Session, goal_id: int) -> None:
@@ -244,14 +238,7 @@ def _upload_target(
             connection.server_url,
             connection.api_token,
             local_id,
-            payload["vocab"],
-            timeout_seconds,
-        )
-        publish_client_service.upload_quiz(
-            connection.server_url,
-            connection.api_token,
-            local_id,
-            payload["quiz"],
+            payload,
             timeout_seconds,
         )
 
@@ -267,8 +254,9 @@ def _delete_target_remote(
             connection.server_url, connection.api_token, local_id, timeout_seconds
         )
     else:
-        # VOCABの削除はpublish_server側でそのデッキ由来の問題もCASCADEで削除する
-        # （単位2、`publish_server/app/api/publish.py`のDELETE /publish/vocab）。
+        # VOCABの削除はpublish_server側でそのデッキ由来の問題集の回答記録もCASCADEで削除する
+        # （単位2、開発Todo_Web版問題集・ガント充実_v1.0 D-2、
+        # `publish_server/app/api/publish.py`のDELETE /publish/vocab）。
         publish_client_service.delete_vocab(
             connection.server_url, connection.api_token, local_id, timeout_seconds
         )
@@ -432,13 +420,13 @@ def delete_remote_targets_silently(
 
 
 def import_remote_answers(session: Session) -> ImportResult:
-    """「Web回答を取り込む」ボタン専用（開発Todo_Web公開_v1.0 単位5）。全VOCAB対象を
-    まとめて1回で取り込む（デッキ単位にしない理由は`publish_answer_import_service`・
-    publish_server側`list_account_answer_records`のdocstring参照）。接続自体が無い場合は
-    例外を伝播する。
+    """「Web回答を取り込む」ボタン専用（開発Todo_Web版問題集・ガント充実_v1.0 単位C）。
+    Webの問題集で解いた結果をローカルのワードノートの成績（`vocab_answer_log`）へ取り込む。
+    全アカウント分をまとめて1回で取り込む（デッキ単位にしない理由は
+    `publish_vocab_answer_import_service`のdocstring参照）。接続自体が無い場合は例外を伝播する。
     """
     connection = _require_connection(session)
-    return publish_answer_import_service.import_remote_answers(
+    return publish_vocab_answer_import_service.import_remote_answers(
         session, connection.server_url, connection.api_token, _resolve_timeout_seconds(session)
     )
 
@@ -508,8 +496,11 @@ def disconnect(session: Session) -> None:
 def _sync_one_target(
     session: Session, connection: PublishConnection, target: PublishTarget
 ) -> None:
-    """1対象分の同期：内容が`STALE`なら再アップロードし、VOCABなら未アップロードの
-    解答実績も送る（ローカル解答実績のWeb同期、単位4拡張）。
+    """1対象分の同期：内容が`STALE`なら再アップロードする。
+
+    Web版問題集機能（開発Todo_Web版問題集・ガント充実_v1.0 D-7）により、ローカル解答実績の
+    Webへのアップロードは行わない（片方向：Web→ローカルの取込のみ、`import_remote_answers`
+    参照）。
     """
     timeout_seconds = _resolve_timeout_seconds(session)
     payload = build_target_snapshot(session, target.target_type, target.local_id)
@@ -518,14 +509,6 @@ def _sync_one_target(
         _upload_target(connection, target.target_type, target.local_id, payload, timeout_seconds)
         target.last_published_at = utcnow()
         target.last_published_snapshot_json = current_json
-    if target.target_type == PublishTargetType.VOCAB:
-        publish_answer_sync_service.sync_pending_answers(
-            session,
-            connection.server_url,
-            connection.api_token,
-            target.local_id,
-            timeout_seconds,
-        )
 
 
 def sync_all_published(session: Session) -> list[PublishTargetView]:

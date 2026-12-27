@@ -5,6 +5,7 @@ import {
   computeBandRem,
   computeDayTypeRuns,
   computeDayWidthRem,
+  computeDelayMarkLeftRem,
   computeDisplayRange,
   computeInitialScrollLeftRem,
   computeTodayLineLeftRem,
@@ -87,6 +88,19 @@ describe('computeBandRem', () => {
   it('開始日が表示期間の先頭と同じならleftRemは0', () => {
     const band = computeBandRem('2026-11-01', '2026-11-01', '2026-11-01', 2)
     expect(band).toEqual({ leftRem: 0, widthRem: 2 })
+  })
+})
+
+describe('computeDelayMarkLeftRem', () => {
+  it('実績帯があればその右端を返す', () => {
+    const plannedBand = { leftRem: 0, widthRem: 4 }
+    const actualBand = { leftRem: 0, widthRem: 6 }
+    expect(computeDelayMarkLeftRem(plannedBand, actualBand)).toBe(6)
+  })
+
+  it('実績帯が無ければ予定帯の右端を返す', () => {
+    const plannedBand = { leftRem: 2, widthRem: 4 }
+    expect(computeDelayMarkLeftRem(plannedBand, null)).toBe(6)
   })
 })
 

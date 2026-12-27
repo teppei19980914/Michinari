@@ -28,9 +28,9 @@ from app.api.auth import router as auth_router
 from app.api.errors import register_exception_handlers
 from app.api.health import router as health_router
 from app.api.publish import router as publish_router
-from app.api.quiz_answer import router as quiz_answer_router
 from app.api.today import router as today_router
 from app.api.view import router as view_router
+from app.api.vocab_answer import router as vocab_answer_router
 from app.config import get_settings
 from app.constants.paths import VIEWER_DIST_DIR
 from app.constants.security import CSRF_HEADER_NAME
@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=API_V1_PREFIX)
     app.include_router(publish_router, prefix=API_V1_PREFIX)
     app.include_router(view_router, prefix=API_V1_PREFIX)
-    app.include_router(quiz_answer_router, prefix=API_V1_PREFIX)
+    app.include_router(vocab_answer_router, prefix=API_V1_PREFIX)
     app.include_router(today_router, prefix=API_V1_PREFIX)
 
     # 公開ビューアの同一オリジン配信（単位7、D-30）。API/healthルートを登録した後に

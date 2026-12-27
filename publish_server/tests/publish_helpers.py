@@ -60,56 +60,44 @@ def gantt_payload(goal_name: str = "資格A", holidays: list[str] | None = None)
     return payload
 
 
-def vocab_payload(deck_name: str = "英単語") -> dict:
+def vocab_card(local_card_id: int = 1, **overrides) -> dict:
+    card = {
+        "local_card_id": local_card_id,
+        "card_type": "TERM",
+        "term": "apple",
+        "meaning": "りんご",
+        "aliases": None,
+        "note": None,
+        "situation_text": None,
+        "question_text": None,
+        "display_order": 0,
+        "is_checked": False,
+    }
+    card.update(overrides)
+    return card
+
+
+def vocab_payload(
+    deck_name: str = "英単語",
+    *,
+    cards: list[dict] | None = None,
+    weak_accuracy_percent: int = 70,
+    mastery_streak: int = 3,
+) -> dict:
     return {
         "deck_name": deck_name,
-        "cards": [
-            {
-                "local_card_id": 1,
-                "card_type": "TERM",
-                "term": "apple",
-                "meaning": "りんご",
-                "aliases": None,
-                "note": None,
-                "situation_text": None,
-                "question_text": None,
-                "display_order": 0,
-            }
-        ],
-    }
-
-
-def quiz_payload(
-    local_question_id: int = 1, correct_choice_index: int = 0, local_card_id: int = 1
-) -> dict:
-    """`local_card_id`の既定値（1）は`vocab_payload()`のカード（`local_card_id=1`）に合わせる
-    （`replace_quiz_questions`の出所検証、D-03・STRIDE対策）。"""
-    return {
-        "questions": [
-            {
-                "local_question_id": local_question_id,
-                "local_card_id": local_card_id,
-                "question_text": "appleの意味は？",
-                "choice_1": "りんご",
-                "choice_2": "バナナ",
-                "choice_3": "みかん",
-                "choice_4": "ぶどう",
-                "correct_choice_index": correct_choice_index,
-                "explanation": "appleはりんごです。",
-            }
-        ]
+        "cards": cards if cards is not None else [vocab_card()],
+        "weak_accuracy_percent": weak_accuracy_percent,
+        "mastery_streak": mastery_streak,
     }
 
 
 def publish_full_set(client, token: str, local_goal_id: int = 1, local_deck_id: int = 1) -> None:
-    """ガント・単語帳・問題をまとめて公開する（正常系テストの前提セットアップ用）。"""
+    """ガント・単語帳をまとめて公開する（正常系テストの前提セットアップ用）。"""
     headers = bearer_header(token)
     assert (
         client.put(f"/api/v1/publish/gantt/{local_goal_id}", json=gantt_payload(), headers=headers)
     ).status_code == 204
     assert (
         client.put(f"/api/v1/publish/vocab/{local_deck_id}", json=vocab_payload(), headers=headers)
-    ).status_code == 204
-    assert (
-        client.put(f"/api/v1/publish/quiz/{local_deck_id}", json=quiz_payload(), headers=headers)
     ).status_code == 204

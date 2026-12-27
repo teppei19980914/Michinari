@@ -2,11 +2,10 @@
 
 from app.models.account import PublishAccount
 from app.models.base import Base
-from app.models.quiz_answer_record import QuizAnswerRecord
+from app.models.published_vocab_answer_record import PublishedVocabAnswerRecord
 from app.models.session import PublishSession
 from app.models.share_link import ShareLink
 from app.models.snapshot_gantt import PublishedGanttSnapshot
-from app.models.snapshot_quiz import PublishedQuizQuestion
 from app.models.snapshot_vocab import PublishedVocabDeck
 from app.models.token import PublishApiToken
 
@@ -16,8 +15,7 @@ __all__ = [
     "PublishApiToken",
     "PublishSession",
     "PublishedGanttSnapshot",
-    "PublishedQuizQuestion",
+    "PublishedVocabAnswerRecord",
     "PublishedVocabDeck",
-    "QuizAnswerRecord",
     "ShareLink",
 ]

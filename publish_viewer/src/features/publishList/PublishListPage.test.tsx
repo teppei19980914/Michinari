@@ -36,6 +36,24 @@ describe('PublishListPage', () => {
     expect(screen.getByRole('link', { name: '英単語' }).getAttribute('href')).toBe('/vocab/9')
   })
 
+  it('同名の公開対象を判別できるよう、更新日・カード件数を添える（D-13）', async () => {
+    vi.mocked(viewApi.listGanttSnapshots).mockResolvedValue([
+      ganttListItemFixture({ id: 5, goal_name: '資格A', updated_at: '2026-03-04T12:00:00Z' }),
+    ])
+    vi.mocked(viewApi.listVocabDecks).mockResolvedValue([
+      vocabListItemFixture({
+        id: 9,
+        deck_name: '英単語',
+        card_count: 42,
+        updated_at: '2026-03-05T09:00:00Z',
+      }),
+    ])
+    renderWithProviders(<PublishListPage />)
+    expect(await screen.findByText('更新日: 2026-03-04')).not.toBe(null)
+    expect(screen.getByText(/42件/)).not.toBe(null)
+    expect(screen.getByText(/更新日: 2026-03-05/)).not.toBe(null)
+  })
+
   it('取得に失敗した場合は両セクションにエラー表示＋再試行ボタンを出し、再試行で再取得する', async () => {
     vi.mocked(viewApi.listGanttSnapshots).mockRejectedValue(new Error('fail'))
     vi.mocked(viewApi.listVocabDecks).mockRejectedValue(new Error('fail'))

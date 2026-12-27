@@ -11,10 +11,11 @@ get_schedule_view`・`vocab_service.get_deck`/`list_cards_for_deck`）を再利�
 文字列を比較するだけで行う（ハッシュ化はしない。文字列比較で十分なため、別の列を
 持たずDRYを保つ）。
 
-**D-03（単語帳由来の問題のみを公開）**: `build_quiz_snapshot`は
-`QuizQuestion.vocab_card_id.in_(そのデッキのカードid)`でのみ問い合わせる。
-`vocab_card_id`と`theme_id`は排他（`ck_quiz_question_single_source`、`app/models/quiz.py`）
-のため、この条件に合致する行は構造的にテーマ由来を含み得ない。
+**Web版問題集機能（開発Todo_Web版問題集・ガント充実_v1.0 D-5）**: `build_vocab_snapshot`は
+ワードノートタブの絞り込み（`vocab_service.filter_cards`）をpublish_server側でも再現できる
+よう、各カードの`is_checked`と、絞り込みの閾値設定（`vocab.weak_accuracy_percent`・
+`vocab.mastery_streak`）を同梱する。閾値は祝日データ（D-05、ガントスナップショット）と同じ
+理由でスナップショットへ同梱する方式を採る（publish_server側に設定の仕組みを新設しない）。
 """
 
 from __future__ import annotations
@@ -24,11 +25,12 @@ import json
 
 from sqlalchemy.orm import Session
 
+from app.constants.app_setting_keys import VOCAB_MASTERY_STREAK, VOCAB_WEAK_ACCURACY_PERCENT
 from app.services import (
     calendar_service,
     goal_service,
-    quiz_service,
     schedule_service,
+    setting_reader,
     vocab_service,
 )
 
@@ -103,11 +105,17 @@ def _holiday_dates_for_items(session: Session, items: list) -> list[dt.date]:
 
 
 def build_vocab_snapshot(session: Session, deck_id: int) -> dict:
-    """1単語帳デッキ分のスナップショットを組み立てる（`VocabDeckUploadRequest`形）。"""
+    """1単語帳デッキ分のスナップショットを組み立てる（`VocabDeckUploadRequest`形）。
+
+    `is_checked`・`weak_accuracy_percent`・`mastery_streak`はWeb版問題集機能の絞り込み用
+    （モジュールdocstring参照）。
+    """
     deck = vocab_service.get_deck(session, deck_id)
     cards = vocab_service.list_cards_for_deck(session, deck_id)
     return {
         "deck_name": deck.name,
+        "weak_accuracy_percent": setting_reader.get_int(session, VOCAB_WEAK_ACCURACY_PERCENT),
+        "mastery_streak": setting_reader.get_int(session, VOCAB_MASTERY_STREAK),
         "cards": [
             {
                 "local_card_id": card.id,
@@ -118,34 +126,9 @@ def build_vocab_snapshot(session: Session, deck_id: int) -> dict:
                 "note": card.note,
                 "situation_text": card.situation_text,
                 "question_text": card.question_text,
+                "is_checked": card.is_checked,
                 "display_order": card.display_order,
             }
             for card in cards
         ],
-    }
-
-
-def build_quiz_snapshot(session: Session, deck_id: int) -> dict:
-    """1単語帳デッキに由来する問題のスナップショットを組み立てる
-    （`QuizQuestionUploadRequest`形）。D-03：`vocab_card_id`がこのデッキのカードに
-    実在する行のみを対象にする（テーマ由来は構造的に含まれない）。
-    """
-    questions = quiz_service.list_vocab_sourced_questions_for_deck(session, deck_id)
-    if not questions:
-        return {"questions": []}
-    return {
-        "questions": [
-            {
-                "local_question_id": question.id,
-                "local_card_id": question.vocab_card_id,
-                "question_text": question.question_text,
-                "choice_1": question.choice_1,
-                "choice_2": question.choice_2,
-                "choice_3": question.choice_3,
-                "choice_4": question.choice_4,
-                "correct_choice_index": question.correct_choice_index,
-                "explanation": question.explanation,
-            }
-            for question in questions
-        ]
     }

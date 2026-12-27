@@ -17,7 +17,9 @@
     "ganttHeading": "ガントチャート",
     "vocabHeading": "単語帳",
     "emptyGantt": "公開されているガントチャートはありません",
-    "emptyVocab": "公開されている単語帳はありません"
+    "emptyVocab": "公開されている単語帳はありません",
+    "updatedAtLabel": "更新日: {{date}}",
+    "separator": " ・ "
   },
   "gantt": {
     "backLink": "一覧に戻る",
@@ -26,7 +28,26 @@
     "legendSaturday": "土曜",
     "legendHoliday": "日曜・祝日",
     "todayLabel": "本日",
-    "emptyItems": "項目がありません"
+    "legendDelay": "遅れ",
+    "delayDays": "予定より{{days}}日遅れ",
+    "notStartedDelayDays": "予定開始から{{days}}日遅れ（未着手）",
+    "zoomLabel": "表示の拡大・縮小",
+    "emptyItems": "項目がありません",
+    "showTableLabel": "表でも確認する",
+    "table": {
+      "title": "作業項目",
+      "status": "状況",
+      "plannedStartDate": "予定開始日",
+      "plannedEndDate": "予定終了日",
+      "actualStartDate": "実績開始日",
+      "actualEndDate": "実績終了日"
+    },
+    "status": {
+      "NOT_STARTED": "未着手",
+      "IN_PROGRESS": "進行中",
+      "DONE": "完了",
+      "CANCELLED": "中止"
+    }
   },
   "vocab": {
     "backLink": "一覧に戻る",
@@ -47,7 +68,25 @@
     "questionCountLabel": "出題数",
     "startButton": "出題をはじめる",
     "scoreSummary": "{{correct}} / {{total}} 正解",
-    "restartButton": "もう一度挑戦する"
+    "restartButton": "もう一度挑戦する",
+    "filterLabel": "絞り込み",
+    "filterOptions": {
+      "ALL": "全件",
+      "CHECKED": "チェック付きのみ",
+      "EVER_WRONG": "一度でも間違えた",
+      "CONSECUTIVE_WRONG": "連続して間違えている",
+      "WEAK": "苦手",
+      "UNANSWERED": "未解答",
+      "UNMASTERED": "未習得"
+    },
+    "cardTypeFilterLabel": "種類で絞り込む",
+    "cardTypeOptions": {
+      "ALL": "すべて",
+      "TERM": "用語",
+      "SITUATION": "シチュエーション"
+    },
+    "syncNotice": "この結果はローカル版に同期されます",
+    "cardStatsLabel": "このカードのこれまでの正答 {{correct}}/{{answered}}回"
   },
   "common": {
     "loading": "読み込み中…",

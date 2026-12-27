@@ -1383,3 +1383,56 @@ def test_remove_exam_slot_allocation_migration_drops_study_log_slot_time_table(
 
     assert minutes == 90
     assert "study_log_slot_time" not in table_names
+
+
+def test_vocab_answer_log_migration_preserves_existing_rows(tmp_path, monkeypatch):
+    """既存`vocab_answer_log`への`client_answer_uuid`列追加（d2f6a4c1b8e9）を、既存データが
+    ある状態への適用として検証する（CODING_RULES.md「DBマイグレーションのテスト」。本
+    マイグレーションはadd_columnのみのため、create_table限定の対象外規定には当たらない）。
+    既存行は新列がNULLのまま保持され、ユニーク索引を持つ列が複数行NULLでも（SQLiteの挙動
+    として）エラーにならないことを確認する（開発Todo_Web版問題集・ガント充実_v1.0 単位A）。
+    """
+    db_path = tmp_path / "vocab_answer_log_migration.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("73b3951f3ded")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO goal (id, category, name, start_date, status, updated_at, created_at) "
+            "VALUES (1, 'EXAM', '資格目標A', '2026-01-01', 'ACTIVE', "
+            "'2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO vocab_deck (id, goal_id, name, use_in_ai, display_order, "
+            "created_at, updated_at) "
+            "VALUES (1, 1, '単語帳A', 1, 0, '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO vocab_card (id, deck_id, term, meaning, is_checked, display_order, "
+            "created_at, updated_at, card_type) "
+            "VALUES (1, 1, '用語A', '意味A', 0, 0, '2026-01-01T00:00:00', "
+            "'2026-01-01T00:00:00', 'TERM')"
+        )
+        # 2件挿入し、両方NULLでもユニーク索引付与後にエラーにならないことを確認する。
+        connection.execute(
+            "INSERT INTO vocab_answer_log (id, card_id, mode, is_correct, answered_at, "
+            "created_at) "
+            "VALUES (1, 1, 'FLASH_TERM_TO_MEANING', 1, '2026-01-02T00:00:00', "
+            "'2026-01-02T00:00:00')"
+        )
+        connection.execute(
+            "INSERT INTO vocab_answer_log (id, card_id, mode, is_correct, answered_at, "
+            "created_at) "
+            "VALUES (2, 1, 'FLASH_TERM_TO_MEANING', 0, '2026-01-03T00:00:00', "
+            "'2026-01-03T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        rows = connection.execute(
+            "SELECT id, is_correct, client_answer_uuid FROM vocab_answer_log ORDER BY id"
+        ).fetchall()
+
+    assert rows == [(1, 1, None), (2, 0, None)]

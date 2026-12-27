@@ -183,58 +183,18 @@ def delete_vocab(base_url: str, api_token: str, local_deck_id: int, timeout_seco
     _raise_for_error(response)
 
 
-def upload_quiz(
-    base_url: str, api_token: str, local_deck_id: int, payload: dict, timeout_seconds: float
-) -> None:
-    response = _request(
-        "PUT",
-        f"{base_url}/api/v1/publish/quiz/{local_deck_id}",
-        timeout_seconds=timeout_seconds,
-        json=payload,
-        headers=_bearer_headers(api_token),
-    )
-    _raise_for_error(response)
-
-
-def delete_quiz(base_url: str, api_token: str, local_deck_id: int, timeout_seconds: float) -> None:
-    response = _request(
-        "DELETE",
-        f"{base_url}/api/v1/publish/quiz/{local_deck_id}",
-        timeout_seconds=timeout_seconds,
-        headers=_bearer_headers(api_token),
-    )
-    _raise_for_error(response)
-
-
-def upload_quiz_answers(
-    base_url: str,
-    api_token: str,
-    local_deck_id: int,
-    entries: list[dict],
-    timeout_seconds: float,
-) -> None:
-    """ローカルの解答実績をアップロードする（ローカル解答実績のWeb同期、単位4拡張）。"""
-    response = _request(
-        "PUT",
-        f"{base_url}/api/v1/publish/quiz/{local_deck_id}/answers",
-        timeout_seconds=timeout_seconds,
-        json={"entries": entries},
-        headers=_bearer_headers(api_token),
-    )
-    _raise_for_error(response)
-
-
-def fetch_quiz_answers(base_url: str, api_token: str, timeout_seconds: float) -> list[dict]:
-    """Web回答履歴を取得する（Webでの回答履歴のローカルへの取込、単位5）。
+def fetch_vocab_answers(base_url: str, api_token: str, timeout_seconds: float) -> list[dict]:
+    """Web版問題集でのWeb回答履歴を取得する（開発Todo_Web版問題集・ガント充実_v1.0 D-7、
+    Web→ローカルの片方向取込専用）。
 
     アカウント単位で全件返る（`publish_server/app/services/publish_service.py`
-    `list_account_answer_records`のdocstring参照）。通信が途中で失敗した場合は
-    ここで例外になり、呼び出し元（`publish_answer_import_service`）はまだ何も
+    `list_account_vocab_answer_records`のdocstring参照）。通信が途中で失敗した場合は
+    ここで例外になり、呼び出し元（`publish_vocab_answer_import_service`）はまだ何も
     ローカルへ反映していないため、部分的に反映されることはない。
     """
     response = _request(
         "GET",
-        f"{base_url}/api/v1/publish/quiz/answers",
+        f"{base_url}/api/v1/publish/vocab-answers",
         timeout_seconds=timeout_seconds,
         headers=_bearer_headers(api_token),
     )

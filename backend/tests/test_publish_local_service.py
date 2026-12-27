@@ -26,7 +26,6 @@ from app.services.publish_exceptions import (
 )
 from tests.publish_local_helpers import (
     make_goal,
-    make_quiz_question,
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
@@ -57,10 +56,7 @@ def fake_client(monkeypatch):
         "delete_gantt",
         "upload_vocab",
         "delete_vocab",
-        "upload_quiz",
-        "delete_quiz",
-        "upload_quiz_answers",
-        "fetch_quiz_answers",
+        "fetch_vocab_answers",
     ):
 
         def _make(name):
@@ -173,7 +169,9 @@ def test_publish_targets_rejects_non_active_exam_goal(seeded_session, connected,
     assert fake_client.calls == []
 
 
-def test_publish_targets_vocab_uploads_vocab_then_quiz(seeded_session, connected, fake_client):
+def test_publish_targets_vocab_uploads_vocab_only(seeded_session, connected, fake_client):
+    """開発Todo_Web版問題集・ガント充実_v1.0 D-1：単語帳デッキは`cards_json`にカードを
+    内包するため、別立ての問題集アップロードは発生しない。"""
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     make_vocab_card(seeded_session, deck)
@@ -181,7 +179,7 @@ def test_publish_targets_vocab_uploads_vocab_then_quiz(seeded_session, connected
     publish_local_service.publish_targets(seeded_session, [(PublishTargetType.VOCAB, deck.id)])
 
     call_names = [name for name, _args in fake_client.calls]
-    assert call_names == ["upload_vocab", "upload_quiz"]
+    assert call_names == ["upload_vocab"]
 
 
 def test_publish_targets_called_twice_updates_the_same_row(seeded_session, connected, fake_client):
@@ -756,6 +754,8 @@ def test_record_history_falls_back_to_empty_label_when_deck_already_gone(
 def test_sync_all_published_syncs_pending_answers_for_vocab_target(
     seeded_session, connected, fake_client
 ):
+    """開発Todo_Web版問題集・ガント充実_v1.0 D-7：ローカル→Webの解答アップロードは
+    廃止（片方向のみ）。内容に変化が無ければVOCABターゲットも再アップロードしない。"""
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     make_vocab_card(seeded_session, deck)
@@ -764,13 +764,11 @@ def test_sync_all_published_syncs_pending_answers_for_vocab_target(
 
     publish_local_service.sync_all_published(seeded_session)
 
-    # 未解答のため実際にアップロードする行は無いが、VOCABターゲットの同期経路自体が
-    # 呼ばれたこと（upload_quiz_answersへの到達）を確認する。
     call_names = [name for name, _args in fake_client.calls]
     assert call_names == []
 
 
-# ---- import_remote_answers（開発Todo_Web公開_v1.0 単位5） -------------------------
+# ---- import_remote_answers（開発Todo_Web版問題集・ガント充実_v1.0 D-7） -----------
 
 
 def test_import_remote_answers_requires_connection(seeded_session):
@@ -779,16 +777,17 @@ def test_import_remote_answers_requires_connection(seeded_session):
 
 
 def test_import_remote_answers_delegates_and_returns_result(seeded_session, connected, monkeypatch):
+    """Web版問題集での回答はワードノートの成績（`vocab_answer_log`）へ取り込まれる。"""
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     card = make_vocab_card(seeded_session, deck)
-    question = make_quiz_question(seeded_session, card)
     monkeypatch.setattr(
         publish_client_service,
-        "fetch_quiz_answers",
+        "fetch_vocab_answers",
         lambda *a: [
             {
-                "local_question_id": question.id,
+                "local_deck_id": deck.id,
+                "local_card_id": card.id,
                 "is_correct": True,
                 "answered_at": "2026-01-02T09:00:00+00:00",
                 "client_answer_uuid": "web-uuid-1",

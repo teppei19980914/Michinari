@@ -89,36 +89,6 @@ class TooManyItemsError(DomainError):
         super().__init__(f"Number of {item_name} ({actual_count}) exceeds the limit of {max_count}")
 
 
-class VocabDeckNotPublishedError(DomainError):
-    """問題のアップロード時、対応する単語帳デッキがまだ公開されていない場合（単位2設計）。
-
-    問題は単語帳デッキ（`published_vocab_deck`）に紐づくスナップショットのため、
-    先に単語帳を公開してから問題を公開する順序を前提とする。
-    """
-
-    def __init__(self, local_deck_id: int) -> None:
-        self.local_deck_id = local_deck_id
-        super().__init__(f"Vocab deck (local_deck_id={local_deck_id}) is not published")
-
-
-class QuestionNotFromVocabCardError(DomainError):
-    """問題のアップロード時、`local_card_id`が同じ単語帳デッキのカード一覧に存在しない場合
-    （D-03・STRIDE分析5章「ローカル→公開API」I:情報漏洩対策「D-03のフィルタをクライアント
-    だけでなくサーバ側でも二重検証（`vocab_card_id`必須チェック）」）。
-
-    ローカル側のフィルタ（`vocab_card_id IS NOT NULL`）はアップロード元の責務だが、テーマ
-    （`theme_id`）由来等の対象外データが誤って（あるいはクライアント側の不具合で）混入した
-    場合に、サーバ側でも拒否する。
-    """
-
-    def __init__(self, local_card_id: int) -> None:
-        self.local_card_id = local_card_id
-        super().__init__(
-            f"Quiz question references local_card_id={local_card_id}, which is not part of "
-            "the published vocab deck"
-        )
-
-
 class SnapshotNotFoundError(DomainError):
     """指定された公開物IDが、ログイン中のアカウントに属さない・存在しない場合（D-21、IDOR対策）。"""
 
@@ -138,12 +108,14 @@ class DuplicateClientAnswerUuidError(DomainError):
         super().__init__("client_answer_uuid is already used")
 
 
-class QuestionNotFoundError(DomainError):
-    """指定された問題IDが、ログイン中のアカウントに属さない・存在しない場合（D-21、IDOR対策）。
+class VocabCardNotFoundError(DomainError):
+    """問題集の回答記録時、指定された`local_card_id`が、対象デッキの公開済みカード一覧
+    （`published_vocab_deck.cards_json`）に存在しない場合（開発Todo_Web版問題集・
+    ガント充実_v1.0、D-21・IDOR対策の延長）。
 
-    差し替え（単位2テスト観点）で古い版の問題IDが無効化された場合もこの例外になる。
+    再公開でカードの構成が変わった後に古いカードへ回答しようとした場合もこの例外になる。
     """
 
-    def __init__(self, question_id: int | None) -> None:
-        self.question_id = question_id
-        super().__init__(f"Published quiz question (id={question_id}) not found")
+    def __init__(self, local_card_id: int) -> None:
+        self.local_card_id = local_card_id
+        super().__init__(f"Vocab card (local_card_id={local_card_id}) not found")

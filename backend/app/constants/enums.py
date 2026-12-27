@@ -299,6 +299,10 @@ class VocabQuizMode(enum.StrEnum):
     #: FLASH_SITUATIONへ差し替わる（`_effective_mode`）。
     FLASH_RANDOM = "FLASH_RANDOM"
     CHOICE_RANDOM = "CHOICE_RANDOM"
+    #: Web版問題集（公開ビューア）で解いた回答の出所（開発Todo_Web版問題集・ガント充実_v1.0
+    #: D-8）。ローカルの出題フォームでは選べない（`VocabQuizSetupForm`の`MODES`に含めない）。
+    #: Webの問題集は選択式のみのため「用語→意味」「意味→用語」の方向は区別しない（D-9）。
+    CHOICE_WEB_PUBLISH = "CHOICE_WEB_PUBLISH"
 
 
 class VocabCardType(enum.StrEnum):

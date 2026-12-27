@@ -187,8 +187,14 @@ def test_ask_sends_nothing_when_no_help_section_matches_in_selection_mode(
 
 
 def test_ask_uses_selected_sections_when_full_help_exceeds_budget(seeded_session, monkeypatch):
+    """予算を、analyticsセクション単独だけが収まる値にする（開発Todo_Web版問題集・
+    ガント充実_v1.0でpublishセクション本文が増量され「目標」の一致数・本文サイズとも
+    analyticsを上回るようになったため、2500だとpublishだけが選ばれてしまっていた。
+    実データ依存を避けるため、わずかな本文サイズ変動でも崩れない余裕を持たせた値にする）。
+    """
     fake = FakeAi(monkeypatch)
-    _set_setting(seeded_session, AI_MAX_PROMPT_CHARS, "2500")
+    max_chars = 1420
+    _set_setting(seeded_session, AI_MAX_PROMPT_CHARS, str(max_chars))
 
     answer = service.ask(seeded_session, raw_question="目標は何種類ありますか")
 
@@ -197,7 +203,7 @@ def test_ask_uses_selected_sections_when_full_help_exceeds_budget(seeded_session
     # 一致の強いセクション（analytics）が選ばれ、一致しないもの（dataManagement）は入らない
     assert "[セクションID: analytics]" in prompt
     assert "[セクションID: dataManagement]" not in prompt
-    assert len(prompt) <= 2500
+    assert len(prompt) <= max_chars
 
 
 # --- 禁止語 ---
