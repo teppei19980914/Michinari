@@ -107,6 +107,7 @@ export function AiConnectionSection({ settings }: { settings: AppSettingsRead })
       <AiAssistantFields
         values={form}
         assistants={assistantsQuery.data}
+        unavailableFields={statusQuery.data?.unavailable_assistant_fields}
         onChange={(field, uid) => setForm({ ...form, [field]: uid })}
       />
 

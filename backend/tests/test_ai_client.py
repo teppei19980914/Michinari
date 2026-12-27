@@ -13,7 +13,13 @@ from newtonx_adk.exceptions import (
 )
 
 from app.ai import client as ai_client
-from app.ai.exceptions import AiAuthRequiredError, AiConfigError, AiError, AiTimeoutError
+from app.ai.exceptions import (
+    AiAssistantUnavailableError,
+    AiAuthRequiredError,
+    AiConfigError,
+    AiError,
+    AiTimeoutError,
+)
 
 
 class FakeConfigManager:
@@ -157,6 +163,27 @@ def test_translate_error_does_not_misclassify_unrelated_status_codes():
     )
     assert isinstance(result, AiError)
     assert not isinstance(result, AiAuthRequiredError)
+
+
+def test_translate_error_maps_api_error_with_403_to_assistant_unavailable():
+    """2026-12-27の実機確認：NewtonX側がアシスタント（モデル）の提供を終了すると、
+    そのアシスタントへの送信は403を返し続ける（401と違い自動再認証の対象にならない、
+    newtonx_adk/client.pyの`_make_request`で確認済み）。401と同じ仕組みで検出し、
+    専用のAiAssistantUnavailableError（AI_ASSISTANT_UNAVAILABLE）へ分類すること。"""
+    result = ai_client._translate_error(
+        APIError("メッセージ送信に失敗: 403"), elapsed_seconds=1.0, timeout_seconds=60
+    )
+    assert isinstance(result, AiAssistantUnavailableError)
+
+
+def test_translate_error_prefers_assistant_unavailable_over_timeout_when_both_match():
+    """403はタイムアウト判定より優先する（401と同じ理由：経過時間が偶然タイムアウト設定を
+    超えても、実体がアシスタント廃止ならAiTimeoutErrorではなくAiAssistantUnavailableErrorに
+    分類し、再試行ではなくアシスタントの選び直しを案内すべきであるため）。"""
+    result = ai_client._translate_error(
+        APIError("メッセージ送信に失敗: 403"), elapsed_seconds=61.0, timeout_seconds=60
+    )
+    assert isinstance(result, AiAssistantUnavailableError)
 
 
 def test_translate_error_maps_chat_error_to_ai_error_with_retry_hint():

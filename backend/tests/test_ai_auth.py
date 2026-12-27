@@ -4,6 +4,15 @@ import time
 
 from app.ai import auth as ai_auth
 from app.ai import client as ai_client
+from app.constants.app_setting_keys import (
+    AI_ASSISTANT_UID_DAILY_MESSAGE,
+    AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY,
+)
+from app.models.setting import AppSetting
+
+
+def _set_setting(session, key: str, value: str) -> None:
+    session.query(AppSetting).filter_by(key=key).update({"value": value})
 
 
 def test_get_status_when_unauthenticated_skips_connectivity_check(seeded_session, monkeypatch):
@@ -31,6 +40,41 @@ def test_get_status_when_authenticated_includes_model_status(seeded_session, mon
 
     assert snapshot.authenticated is True
     assert snapshot.model_status == {"gpt-5": True}
+
+
+def test_get_status_reports_unavailable_assistant_fields(seeded_session, monkeypatch):
+    """設定中のアシスタントUIDのうち、現在のアシスタント一覧に存在しないものを検知する
+    （2026-12-27、NewtonX側のアシスタント廃止を実機確認。設定画面への早期警告の材料）。
+    """
+    _set_setting(seeded_session, AI_ASSISTANT_UID_DAILY_MESSAGE, "available-uid")
+    _set_setting(seeded_session, AI_ASSISTANT_UID_GOAL_RETROSPECTIVE_WORK_MONTHLY, "removed-uid")
+    monkeypatch.setattr(ai_client, "is_authenticated", lambda session: True)
+    monkeypatch.setattr(
+        ai_client, "get_assistants", lambda session: [{"uid": "available-uid", "name": "A"}]
+    )
+    monkeypatch.setattr(ai_client, "get_model_status", lambda session: {})
+
+    snapshot = ai_auth.get_status(seeded_session)
+
+    assert snapshot.authenticated is True
+    assert snapshot.unavailable_assistant_fields == [
+        "assistant_uid_goal_retrospective_work_monthly"
+    ]
+
+
+def test_get_status_reports_no_unavailable_fields_when_all_assistants_exist(
+    seeded_session, monkeypatch
+):
+    _set_setting(seeded_session, AI_ASSISTANT_UID_DAILY_MESSAGE, "available-uid")
+    monkeypatch.setattr(ai_client, "is_authenticated", lambda session: True)
+    monkeypatch.setattr(
+        ai_client, "get_assistants", lambda session: [{"uid": "available-uid", "name": "A"}]
+    )
+    monkeypatch.setattr(ai_client, "get_model_status", lambda session: {})
+
+    snapshot = ai_auth.get_status(seeded_session)
+
+    assert snapshot.unavailable_assistant_fields == []
 
 
 def test_get_status_swallows_model_status_error(seeded_session, monkeypatch):

@@ -13,6 +13,9 @@ class AiStatusRead(BaseModel):
     authenticated: bool
     model_status: dict[str, bool]
     login_in_progress: bool
+    #: NewtonX側で既に提供終了・廃止され現在使えないアシスタントを指す設定項目名
+    #: （`assistant_uid_<用途>`。フロントエンドの`ASSISTANT_FIELDS`のfield値と対応）。
+    unavailable_assistant_fields: list[str] = Field(default_factory=list)
 
 
 class AiLoginRequest(BaseModel):

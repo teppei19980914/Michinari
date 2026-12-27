@@ -78,6 +78,7 @@ def test_ensure_conversation_reuses_existing_without_calling_ai(seeded_session, 
         scope=ConversationScope.DAILY_FEEDBACK,
         scope_key="2026-08-24",
         conversation_uid="existing-chat-uid",
+        assistant_uid="asst-1",
         last_parent_order=0,
     )
     seeded_session.add(existing)
@@ -99,6 +100,82 @@ def test_ensure_conversation_reuses_existing_without_calling_ai(seeded_session, 
 
     assert conversation.id == existing.id
     assert seeded_session.query(AiConversation).count() == 1
+
+
+def test_ensure_conversation_recreates_when_assistant_uid_differs(seeded_session, monkeypatch):
+    """NewtonX側でアシスタントが廃止され、app_settingが別のアシスタントへ切り替わった後は、
+    既存の会話を使い回さず作り直す（2026-12-27、実機確認した403連発の恒久対策）。
+    """
+    goal = _make_goal(seeded_session)
+    existing = AiConversation(
+        goal_id=goal.id,
+        scope=ConversationScope.GOAL_RETROSPECTIVE_WORK_MONTHLY,
+        scope_key="2026-11",
+        conversation_uid="old-chat-uid",
+        assistant_uid="old-assistant",
+        last_parent_order=3,
+    )
+    seeded_session.add(existing)
+    seeded_session.flush()
+    calls = []
+    monkeypatch.setattr(
+        ai_client,
+        "create_chat_in_folder_by_name",
+        lambda session, *, assistant_uid, folder_name, title: (
+            calls.append((assistant_uid, folder_name, title)) or "new-chat-uid"
+        ),
+    )
+
+    conversation = ai_conversation.ensure_conversation(
+        seeded_session,
+        goal=goal,
+        scope=ConversationScope.GOAL_RETROSPECTIVE_WORK_MONTHLY,
+        scope_key="2026-11",
+        assistant_uid="new-assistant",
+        title="2026年11月 月次報告",
+    )
+
+    assert conversation.id == existing.id
+    assert conversation.conversation_uid == "new-chat-uid"
+    assert conversation.assistant_uid == "new-assistant"
+    assert conversation.last_parent_order == 0
+    assert calls == [("new-assistant", f"ミチナリ_{goal.name}", "2026年11月 月次報告")]
+    assert seeded_session.query(AiConversation).count() == 1
+
+
+def test_ensure_conversation_recreates_when_existing_assistant_uid_is_null(
+    seeded_session, monkeypatch
+):
+    """マイグレーション前に作られた既存行（assistant_uid未記録＝NULL）も、現在の設定との
+    不一致として扱い作り直す（9317d4ac69d3、既存の壊れた会話を次回利用時に自動解消する）。
+    """
+    goal = _make_goal(seeded_session)
+    existing = AiConversation(
+        goal_id=goal.id,
+        scope=ConversationScope.DAILY_FEEDBACK,
+        scope_key="2026-08-24",
+        conversation_uid="old-chat-uid",
+        last_parent_order=0,
+    )
+    seeded_session.add(existing)
+    seeded_session.flush()
+    monkeypatch.setattr(
+        ai_client,
+        "create_chat_in_folder_by_name",
+        lambda session, *, assistant_uid, folder_name, title: "new-chat-uid",
+    )
+
+    conversation = ai_conversation.ensure_conversation(
+        seeded_session,
+        goal=goal,
+        scope=ConversationScope.DAILY_FEEDBACK,
+        scope_key="2026-08-24",
+        assistant_uid="asst-1",
+        title="2026-08-24 日次報告",
+    )
+
+    assert conversation.conversation_uid == "new-chat-uid"
+    assert conversation.assistant_uid == "asst-1"
 
 
 def test_ensure_conversation_raises_ai_error_when_chat_uid_is_empty(seeded_session, monkeypatch):

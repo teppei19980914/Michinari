@@ -36,3 +36,18 @@ class AiError(DomainError):
 
     def __init__(self, message: str = "Failed to communicate with the AI platform") -> None:
         super().__init__(message)
+
+
+class AiAssistantUnavailableError(DomainError):
+    """メッセージ送信が403で拒否された（AiError一般ではなくこちらへ分離）→
+    AI_ASSISTANT_UNAVAILABLE。NewtonX側は401（セッション切れ）だけを自動再認証の対象とし、
+    403はそれとは別に区別して返す設計（newtonx_adk/client.py `_make_request`で確認済み、
+    CLAUDE.md 情報源の信頼性ルール）。実機では、NewtonX側がアシスタント（モデル）の提供を
+    終了すると、そのアシスタントへの送信だけがこの403を返し続けることを確認した
+    （2026-12-27。`app/ai/conversation.py`のensure_conversationが会話を自動的に
+    作り直す対策を入れたが、設定自体が既に廃止済みアシスタントを指している場合は
+    作り直しても再び403になるため、ここで専用の案内に変える）。
+    """
+
+    def __init__(self, message: str = "AI platform rejected the request (403)") -> None:
+        super().__init__(message)

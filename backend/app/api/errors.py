@@ -12,7 +12,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
-from app.ai.exceptions import AiAuthRequiredError, AiConfigError, AiError, AiTimeoutError
+from app.ai.exceptions import (
+    AiAssistantUnavailableError,
+    AiAuthRequiredError,
+    AiConfigError,
+    AiError,
+    AiTimeoutError,
+)
 from app.services.exceptions import (
     AppSettingNotFoundError,
     AttachmentExtractionFailedError,
@@ -112,6 +118,7 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     AiAuthRequiredError: (status.HTTP_401_UNAUTHORIZED, "AI_AUTH_REQUIRED"),
     AiConfigError: (status.HTTP_400_BAD_REQUEST, "AI_CONFIG_ERROR"),
     AiTimeoutError: (status.HTTP_504_GATEWAY_TIMEOUT, "AI_TIMEOUT"),
+    AiAssistantUnavailableError: (status.HTTP_502_BAD_GATEWAY, "AI_ASSISTANT_UNAVAILABLE"),
     AiError: (status.HTTP_502_BAD_GATEWAY, "AI_ERROR"),
     # Web公開機能（開発Todo_Web公開_v1.0 単位4）。
     PublishServerUnreachableError: (
