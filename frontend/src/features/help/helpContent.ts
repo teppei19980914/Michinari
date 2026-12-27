@@ -25,6 +25,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.dashboard.p2',
       'help.sections.dashboard.p3',
       'help.sections.dashboard.p4',
+      'help.sections.dashboard.p5',
+      'help.sections.dashboard.p6',
     ],
   },
   {

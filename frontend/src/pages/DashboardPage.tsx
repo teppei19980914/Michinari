@@ -6,7 +6,6 @@ import { listGoals, type GoalRead } from '../api/goals'
 import { apiErrorMessage } from '../api/client'
 import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
-import { Button } from '../components/Button'
 import { TodayMessage } from '../features/dashboard/TodayMessage'
 import { ScheduleRevisionBanner } from '../features/dashboard/ScheduleRevisionBanner'
 import { TodayStatusSection } from '../features/dashboard/TodayStatusSection'
@@ -25,6 +24,7 @@ import { useGoalReportTabs } from '../features/record/useGoalReportTabs'
 import { resolveTargetGoalId } from '../features/record/resolveTargetGoalId'
 import { resolveDashboardGuard } from '../features/dashboard/resolveDashboardGuard'
 import { DashboardCardSlot } from '../features/dashboard/DashboardCardSlot'
+import { DashboardLayoutToolbar } from '../features/dashboard/DashboardLayoutToolbar'
 import { reconcileDashboardLayout, type DashboardCardId } from '../features/dashboard/dashboardCardRegistry'
 import { useDashboardLayoutEditor } from '../features/dashboard/useDashboardLayoutEditor'
 import { QUERY_KEYS } from '../constants/queryKeys'
@@ -183,21 +183,12 @@ export function DashboardPage() {
     <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text-primary">{t('dashboard.title')}</h1>
-        <div className="flex items-center gap-2">
-          {layoutEditor.isEditing && (
-            <Button variant="secondary" onClick={layoutEditor.resetToDefault}>
-              {t('dashboard.layoutEditor.resetButton')}
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            onClick={layoutEditor.isEditing ? layoutEditor.finishEditing : layoutEditor.startEditing}
-          >
-            {layoutEditor.isEditing
-              ? t('dashboard.layoutEditor.doneButton')
-              : t('dashboard.layoutEditor.editButton')}
-          </Button>
-        </div>
+        <DashboardLayoutToolbar
+          isEditing={layoutEditor.isEditing}
+          onStartEditing={layoutEditor.startEditing}
+          onFinishEditing={layoutEditor.finishEditing}
+          onReset={layoutEditor.resetToDefault}
+        />
       </div>
 
       <ReminderOnboardingPrompt open={dashboard.show_reminder_onboarding_prompt} />
