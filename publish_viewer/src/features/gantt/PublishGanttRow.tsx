@@ -2,6 +2,7 @@ import {
   computeActualBandRange,
   computeBandRem,
   computeDelayInfo,
+  computeDelayMarkLeftRem,
   type ScheduleGanttItemInput,
 } from 'schedule-gantt-shared'
 import { t } from '../../locales/t'
@@ -48,7 +49,7 @@ export function PublishGanttRow({
     ? computeBandRem(rangeStartIso, actualRange.startIso, actualRange.endIso, dayWidthRem)
     : null
   const delayInfo = computeDelayInfo(item, today)
-  const delayMarkLeftRem = (actualBand ?? plannedBand).leftRem + (actualBand ?? plannedBand).widthRem
+  const delayMarkLeftRem = computeDelayMarkLeftRem(plannedBand, actualBand)
 
   return (
     <div className="relative h-8 w-full">

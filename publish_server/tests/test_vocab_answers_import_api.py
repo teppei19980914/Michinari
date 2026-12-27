@@ -44,6 +44,7 @@ def test_get_answers_returns_web_originated_answer(client):
     assert response.status_code == 200
     entries = response.json()["entries"]
     assert len(entries) == 1
+    assert entries[0]["local_deck_id"] == 1
     assert entries[0]["local_card_id"] == 1
     assert entries[0]["is_correct"] is True
     assert entries[0]["client_answer_uuid"] == "web-answer-1"

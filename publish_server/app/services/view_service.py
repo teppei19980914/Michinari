@@ -93,7 +93,7 @@ def list_filtered_vocab_cards(
     grouped = vocab_card_filter_service.fetch_answer_logs_by_card(db, deck.id)
     card_ids = [card["local_card_id"] for card in cards]
     stats_by_card = vocab_card_filter_service.stats_from_logs(card_ids, grouped)
-    mastered = vocab_card_filter_service.mastered_card_ids(grouped, deck.mastery_streak)
+    mastered = vocab_card_filter_service.compute_mastered_card_ids(grouped, deck.mastery_streak)
     filtered = vocab_card_filter_service.filter_cards(
         cards,
         stats_by_card,

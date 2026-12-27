@@ -18,7 +18,8 @@
     "vocabHeading": "単語帳",
     "emptyGantt": "公開されているガントチャートはありません",
     "emptyVocab": "公開されている単語帳はありません",
-    "updatedAtLabel": "更新日: {{date}}"
+    "updatedAtLabel": "更新日: {{date}}",
+    "separator": " ・ "
   },
   "gantt": {
     "backLink": "一覧に戻る",

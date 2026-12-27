@@ -95,7 +95,7 @@ def stats_from_logs(
     return stats
 
 
-def mastered_card_ids(
+def compute_mastered_card_ids(
     grouped: dict[int, list[tuple[bool, datetime]]], mastery_streak: int
 ) -> set[int]:
     if mastery_streak <= 0:

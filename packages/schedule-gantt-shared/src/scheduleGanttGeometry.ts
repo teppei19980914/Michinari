@@ -78,6 +78,15 @@ export function computeBandRem(
 }
 
 /**
+ * 遅れの印の横位置（D-17・D-18。frontend/publish_viewer双方のガント行が同じ式を
+ * 使うため共通化、dry-reviewer指摘）。実績帯があればその右端、無ければ予定帯の右端。
+ */
+export function computeDelayMarkLeftRem(plannedBand: BandRem, actualBand: BandRem | null): number {
+  const band = actualBand ?? plannedBand
+  return band.leftRem + band.widthRem
+}
+
+/**
  * 実績帯の区間（D-17）。進行中で実績終了日がない行は本日まで伸ばす。未着手・実績日の無い
  * 中止の行は実績帯を持たない（null）。
  */

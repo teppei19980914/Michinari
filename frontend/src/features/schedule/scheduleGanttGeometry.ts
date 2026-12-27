@@ -7,6 +7,7 @@ export {
   computeBandRem,
   computeDayTypeRuns,
   computeDayWidthRem,
+  computeDelayMarkLeftRem,
   computeDisplayRange,
   computeInitialScrollLeftRem,
   computeTodayLineLeftRem,

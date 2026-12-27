@@ -524,8 +524,13 @@ export interface components {
         /**
          * VocabAnswerOut
          * @description Web回答履歴のローカル取込（D-7）の1件分。
+         *
+         *     `local_deck_id`は、`local_card_id`がカードID再利用等で別デッキのカードと取り違えられ
+         *     ないよう、ローカル側が取込前に照合するために含める（auth-reviewer指摘、2026-12-27）。
          */
         VocabAnswerOut: {
+            /** Local Deck Id */
+            local_deck_id: number;
             /** Local Card Id */
             local_card_id: number;
             /** Is Correct */

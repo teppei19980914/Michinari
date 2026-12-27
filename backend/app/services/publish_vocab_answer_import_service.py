@@ -14,6 +14,13 @@ publish_serverの`published_vocab_answer_record`はアカウント単位で全�
 スキップし残りの取込は続ける（`publish_answer_import_service`の旧実装と同じ「個別スキップ・
 全体は失敗させない」慣用句）。
 
+`local_card_id`が公開時点と異なるデッキのカードを指していないかも、`local_deck_id`
+（publish_server側が`published_vocab_deck.local_deck_id`をJOINして返す）と`vocab_card.
+deck_id`の一致で検証してからスキップする（auth-reviewer指摘、2026-12-27）。`vocab_card.id`
+はSQLiteの自動採番のみで`sqlite_autoincrement`を使っておらず、カード削除後にIDが再利用
+されうるため、`local_card_id`だけでは別デッキ（＝別目標）のカードへ誤って成績が
+取り込まれる経路があった。
+
 Web→ローカルの片方向のみ（D-7）。ローカル→Web方向のアップロードは実装しない。
 """
 
@@ -60,7 +67,7 @@ def import_remote_answers(
     for record in records:
         uuid = record["client_answer_uuid"]
         card = cards_by_id.get(record["local_card_id"])
-        if uuid in existing_uuids or card is None:
+        if uuid in existing_uuids or card is None or card.deck_id != record["local_deck_id"]:
             skipped_count += 1
             continue
         vocab_service.record_imported_answer(

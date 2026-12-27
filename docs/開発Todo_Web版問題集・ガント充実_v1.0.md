@@ -183,3 +183,9 @@ D-11・D-12はデータ追加が不要で実装規模も小さいため、着手
 **単位F（横断確認・ドキュメント更新）**：`frontend`の設定画面ヘルプ本文（`help.sections.publish` p1・p4〜p6）を、取込先がワードノートの成績であることが分かるように更新し、`backend/scripts/export_help_content.py`で`help_content.json`を再生成。`仕様書_ミチナリ_v1.1.md`に改85を追加し、6.22（SC-24）の6.22.3・6.22.5を更新。frontend全体2213テスト・schedule-gantt-shared全体43テストいずれも100%カバレッジで合格（`scheduleDelay.ts`移動に伴う回帰なしを確認済み）。
 
 **未実施・要対応**：7章に記載した「実際にデプロイ済みのRender環境で`published_quiz_question`・`quiz_answer_record`の行数が0件であることを確認してから着手する」という前提条件は、本セッションでは**未確認のまま**マイグレーションを作成・ローカル検証した。本番（Render）への反映前に、利用者自身でテーブルの行数を確認すること（0件でなければ扱いを要相談）。
+
+**コミット前チェック（レビューSubagent、2026-12-27）**：`dry-reviewer`・`style-reviewer`・`label-checker`・`auth-reviewer`・`injection-reviewer`・`xss-reviewer`・`secret-reviewer`を並列実行（依存パッケージの変更が無いため`dependency-reviewer`は対象外）。injection・XSS・secretの3件は指摘なし。残り4件はいずれもMedium/Low止まりで、全て本セッション内で対応済み：
+- `label-checker`：`PublishListPage.tsx`の区切り文字`' ・ '`が未外部化 → `list.separator`ロケールキーへ外部化
+- `style-reviewer`：`vocab_card_filter_service.py`のモジュール関数`mastered_card_ids`が同名引数とシャドウし、backend側の`compute_`接頭辞規約から逸脱 → `compute_mastered_card_ids`へ改名
+- `dry-reviewer`：`PublishGanttRow.tsx`と`ScheduleGanttRow.tsx`で遅れの印の位置計算式が逐語的に重複 → `schedule-gantt-shared`へ`computeDelayMarkLeftRem`として切り出し、両ファイルから再利用
+- `auth-reviewer`：Web回答取込（単位C）が`local_card_id`のみでローカルの`vocab_card`を特定しており、カードID再利用や複数ローカルインストール運用で別デッキ（別目標）のカードへ誤って成績が取り込まれうる（アカウント境界は越えない、同一アカウント内のデータ誤帰属） → `GET /publish/vocab-answers`のレスポンス（`VocabAnswerOut`）に`published_vocab_deck`をJOINした`local_deck_id`を追加し、ローカル側`import_remote_answers`が`vocab_card.deck_id`との一致を確認してから取り込むよう変更（不一致はスキップ）

@@ -139,13 +139,13 @@ def test_stats_from_logs_streak_equals_total_when_every_answer_is_incorrect():
 def test_mastered_card_ids_returns_empty_set_when_mastery_streak_is_zero():
     grouped = {1: [(True, datetime(2026, 1, 1))]}
 
-    assert svc.mastered_card_ids(grouped, 0) == set()
+    assert svc.compute_mastered_card_ids(grouped, 0) == set()
 
 
 def test_mastered_card_ids_requires_at_least_mastery_streak_answers():
     grouped = {1: [(True, datetime(2026, 1, 1))]}
 
-    assert svc.mastered_card_ids(grouped, 2) == set()
+    assert svc.compute_mastered_card_ids(grouped, 2) == set()
 
 
 def test_mastered_card_ids_detects_recent_streak_of_correct_answers():
@@ -157,7 +157,7 @@ def test_mastered_card_ids_detects_recent_streak_of_correct_answers():
         ]
     }
 
-    assert svc.mastered_card_ids(grouped, 2) == {1}
+    assert svc.compute_mastered_card_ids(grouped, 2) == {1}
 
 
 # ---- filter_cards_by_type -------------------------------------------------------

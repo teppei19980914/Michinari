@@ -5,6 +5,7 @@ import type { ScheduleItemStatus } from '../../api/schedule'
 import {
   computeActualBandRange,
   computeBandRem,
+  computeDelayMarkLeftRem,
   type ScheduleGanttItemInput,
 } from './scheduleGanttGeometry'
 import { computeDelayInfo } from './scheduleDelay'
@@ -73,7 +74,7 @@ export function ScheduleGanttRow({
     ? computeBandRem(rangeStartIso, actualRange.startIso, actualRange.endIso, dayWidthRem)
     : null
   const delayInfo = computeDelayInfo(item, today)
-  const delayMarkLeftRem = (actualBand ?? plannedBand).leftRem + (actualBand ?? plannedBand).widthRem
+  const delayMarkLeftRem = computeDelayMarkLeftRem(plannedBand, actualBand)
 
   return (
     <Tooltip

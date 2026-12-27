@@ -64,7 +64,7 @@ export function PublishListPage() {
                 </Link>
                 <span className="text-xs text-text-muted">
                   {t('vocab.cardCount', { count: deck.card_count })}
-                  {' ・ '}
+                  {t('list.separator')}
                   {t('list.updatedAtLabel', { date: dateOnly(deck.updated_at) })}
                 </span>
               </li>

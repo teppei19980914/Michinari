@@ -22,12 +22,14 @@ _TIMEOUT_SECONDS = 5
 
 def _remote_record(
     local_card_id: int,
+    local_deck_id: int,
     *,
     is_correct: bool = True,
     answered_at: str = "2026-01-02T09:00:00+00:00",
     client_answer_uuid: str = "web-uuid-1",
 ) -> dict:
     return {
+        "local_deck_id": local_deck_id,
         "local_card_id": local_card_id,
         "is_correct": is_correct,
         "answered_at": answered_at,
@@ -46,7 +48,7 @@ def test_import_remote_answers_creates_log_for_new_record(seeded_session, fake_f
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     card = make_vocab_card(seeded_session, deck)
-    fake_fetch.append(_remote_record(card.id))
+    fake_fetch.append(_remote_record(card.id, deck.id))
 
     result = publish_vocab_answer_import_service.import_remote_answers(
         seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
@@ -68,12 +70,12 @@ def test_import_remote_answers_skips_uuid_already_present_locally(seeded_session
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     card = make_vocab_card(seeded_session, deck)
-    fake_fetch.append(_remote_record(card.id))
+    fake_fetch.append(_remote_record(card.id, deck.id))
     publish_vocab_answer_import_service.import_remote_answers(
         seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
     )
     fake_fetch.clear()
-    fake_fetch.append(_remote_record(card.id))
+    fake_fetch.append(_remote_record(card.id, deck.id))
 
     result = publish_vocab_answer_import_service.import_remote_answers(
         seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
@@ -89,7 +91,30 @@ def test_import_remote_answers_skips_record_for_deleted_card(seeded_session, fak
     """既にローカルで削除されたカードを指す回答は、その1件だけスキップし、取込自体は
     失敗させない。
     """
-    fake_fetch.append(_remote_record(999999))
+    fake_fetch.append(_remote_record(999999, 1))
+
+    result = publish_vocab_answer_import_service.import_remote_answers(
+        seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
+    )
+
+    assert result == publish_vocab_answer_import_service.ImportResult(
+        imported_count=0, skipped_count=1
+    )
+    assert seeded_session.scalars(select(VocabAnswerLog)).all() == []
+
+
+def test_import_remote_answers_skips_record_whose_local_deck_id_does_not_match_the_card(
+    seeded_session, fake_fetch
+):
+    """`local_card_id`が存在していても、publish_serverが返す`local_deck_id`がそのカードの
+    実際の所属デッキと一致しない場合は取り込まない（auth-reviewer指摘：カードID再利用や
+    複数ローカルインストール運用での誤帰属対策、2026-12-27）。
+    """
+    goal = make_goal(seeded_session)
+    deck = make_vocab_deck(seeded_session, goal)
+    card = make_vocab_card(seeded_session, deck)
+    other_deck = make_vocab_deck(seeded_session, goal, name="別の単語帳")
+    fake_fetch.append(_remote_record(card.id, other_deck.id))
 
     result = publish_vocab_answer_import_service.import_remote_answers(
         seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS
@@ -139,11 +164,13 @@ def test_import_remote_answers_applies_multiple_records_for_the_same_card_togeth
     deck = make_vocab_deck(seeded_session, goal)
     card = make_vocab_card(seeded_session, deck)
     fake_fetch.append(
-        _remote_record(card.id, answered_at="2026-01-02T18:00:00+00:00", client_answer_uuid="later")
+        _remote_record(
+            card.id, deck.id, answered_at="2026-01-02T18:00:00+00:00", client_answer_uuid="later"
+        )
     )
     fake_fetch.append(
         _remote_record(
-            card.id, answered_at="2026-01-02T09:00:00+00:00", client_answer_uuid="earlier"
+            card.id, deck.id, answered_at="2026-01-02T09:00:00+00:00", client_answer_uuid="earlier"
         )
     )
 
@@ -164,7 +191,7 @@ def test_import_remote_answers_never_includes_quiz_answer_log(seeded_session, fa
     goal = make_goal(seeded_session)
     deck = make_vocab_deck(seeded_session, goal)
     card = make_vocab_card(seeded_session, deck)
-    fake_fetch.append(_remote_record(card.id))
+    fake_fetch.append(_remote_record(card.id, deck.id))
 
     publish_vocab_answer_import_service.import_remote_answers(
         seeded_session, _SERVER_URL, _TOKEN, _TIMEOUT_SECONDS

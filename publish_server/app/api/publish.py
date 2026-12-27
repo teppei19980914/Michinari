@@ -72,11 +72,12 @@ def get_vocab_answers(
     return VocabAnswerListResult(
         entries=[
             VocabAnswerOut(
+                local_deck_id=local_deck_id,
                 local_card_id=record.local_card_id,
                 is_correct=record.is_correct,
                 answered_at=record.answered_at,
                 client_answer_uuid=record.client_answer_uuid,
             )
-            for record in records
+            for record, local_deck_id in records
         ]
     )

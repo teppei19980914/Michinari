@@ -18,7 +18,8 @@
     "vocabHeading": "Vocabulary decks",
     "emptyGantt": "No Gantt charts are published",
     "emptyVocab": "No vocabulary decks are published",
-    "updatedAtLabel": "Updated: {{date}}"
+    "updatedAtLabel": "Updated: {{date}}",
+    "separator": ", "
   },
   "gantt": {
     "backLink": "Back to list",

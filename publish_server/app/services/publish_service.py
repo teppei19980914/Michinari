@@ -136,14 +136,24 @@ def delete_vocab_deck(db: Session, account: PublishAccount, local_deck_id: int) 
 
 def list_account_vocab_answer_records(
     db: Session, account: PublishAccount
-) -> list[PublishedVocabAnswerRecord]:
+) -> list[tuple[PublishedVocabAnswerRecord, int]]:
     """Web回答履歴のローカル取込（開発Todo_Web版問題集・ガント充実_v1.0 D-7）用の一覧取得。
     アカウント単位で返す（`vocab_deck_snapshot_id`は再公開でも変わらないため、デッキ単位の
     絞り込みは不要。ローカル側は`client_answer_uuid`で未取込分を判定する）。
+
+    戻り値は`(回答記録, local_deck_id)`のタプル。`local_deck_id`は`published_vocab_deck`を
+    JOINして取得し、ローカル側が`local_card_id`を正しいデッキのカードとしてのみ取り込める
+    ようにする（auth-reviewer指摘：`local_card_id`だけだと、カードIDの再利用や複数ローカル
+    インストールの運用で別デッキのカードへ誤って成績が取り込まれうる）。
     """
-    return (
-        db.query(PublishedVocabAnswerRecord)
+    rows = (
+        db.query(PublishedVocabAnswerRecord, PublishedVocabDeck.local_deck_id)
+        .join(
+            PublishedVocabDeck,
+            PublishedVocabDeck.id == PublishedVocabAnswerRecord.vocab_deck_snapshot_id,
+        )
         .filter(PublishedVocabAnswerRecord.account_id == account.id)
         .order_by(PublishedVocabAnswerRecord.answered_at)
         .all()
     )
+    return [(record, local_deck_id) for record, local_deck_id in rows]
