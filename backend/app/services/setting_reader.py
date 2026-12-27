@@ -44,6 +44,15 @@ def get_int_list(session: Session, key: str) -> list[int]:
     return sorted(values)
 
 
+def get_items_with_prefix(session: Session, prefix: str) -> list[tuple[str, str]]:
+    """キーが指定プレフィックスで始まる設定の(key, value)一覧を返す（個々のキー定数を
+    列挙せずに横断して拾うため。AI_ASSISTANT_UID_PREFIXでの用途廃止検知に使う、
+    CLAUDE.md DRYの原則）。
+    """
+    rows = session.query(AppSetting).filter(AppSetting.key.like(f"{prefix}%")).all()
+    return [(row.key, row.value) for row in rows]
+
+
 def is_english_locale(session: Session) -> bool:
     """`display.locale`が英語かどうか（日英i18n対応、2026-10）。
 

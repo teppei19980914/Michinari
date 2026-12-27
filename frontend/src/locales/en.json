@@ -733,7 +733,8 @@
         "summaryCard": "Summary card sentence assistant",
         "scheduleRevision": "Schedule revision proposal assistant",
         "loading": "Fetching assistant list…",
-        "loadFailed": "Could not fetch the assistant list"
+        "loadFailed": "Could not fetch the assistant list",
+        "unavailable": "This assistant is no longer available. Please choose another one from the list"
       },
       "authStatus": {
         "title": "Authentication status",
@@ -1377,7 +1378,14 @@
   },
   "analytics": {
     "title": "Analytics",
-    "showArchivedToggle": "Show archived",
+    "statusFilter": {
+      "label": "Goal status to show",
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "CLOSED_WITH_RESULT": "Completed (with result)",
+      "CLOSED_WITHOUT_RESULT": "Closed (no result)",
+      "ARCHIVED": "Archived"
+    },
     "goalSelector": {
       "empty": "No goals registered"
     },
@@ -1926,6 +1934,7 @@
     "AI_AUTH_REQUIRED": "The AI connection has been lost. Please regenerate your Personal Access Token and reconnect on the Settings screen",
     "AI_CONFIG_ERROR": "The AI connection settings are incorrect. Please check the Settings screen",
     "AI_TIMEOUT": "The AI's response didn't arrive in time. Please try sending it again",
+    "AI_ASSISTANT_UNAVAILABLE": "The AI assistant (model) you're using may no longer be available. Please choose a different assistant on the Settings screen's AI connection section. This can also be a temporary error, so please try again if it doesn't clear up soon",
     "AI_ERROR": "An error occurred communicating with the AI. Please wait a moment and try again",
     "DATABASE_BUSY": "Could not save/generate because another process is using the data. Please wait 1–2 minutes and try again",
     "INTERNAL_ERROR": "An unexpected problem occurred, so the process could not be completed. Please wait a moment and try again (if this keeps happening, please note the number in \"Details\" and contact support)",

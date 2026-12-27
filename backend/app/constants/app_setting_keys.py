@@ -27,6 +27,11 @@ AI_HOST = "ai.host"
 AI_CLIENT_ID = "ai.client_id"
 AI_TENANT_ID = "ai.tenant_id"
 AI_API_BASE_URL = "ai.api_base_url"
+#: 用途ごとのアシスタントUID設定キーに共通する接頭辞。NewtonX側のアシスタント廃止検知
+#: （`app/ai/auth.py`の`get_status`）が、個々のAI_ASSISTANT_UID_*定数を列挙せずに
+#: app_settingを横断して拾うための接頭辞一致に使う（CLAUDE.md DRYの原則。新しい用途が
+#: 増えてもこの定数を更新する必要がない）。
+AI_ASSISTANT_UID_PREFIX = "ai.assistant_uid."
 AI_ASSISTANT_UID_DAILY_FEEDBACK = "ai.assistant_uid.daily_feedback"
 AI_ASSISTANT_UID_WEEKLY_SUMMARY = "ai.assistant_uid.weekly_summary"
 AI_ASSISTANT_UID_DAILY_MESSAGE = "ai.assistant_uid.daily_message"

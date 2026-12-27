@@ -35,6 +35,11 @@ class AiConversation(CreatedAtMixin, Base):
     folder_uid: Mapped[str | None] = mapped_column(Text, nullable=True)
     # v0.10.5では文脈維持に使用できない（ソースコード確認済み）。将来改修時の記録として保持。
     last_parent_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # 会話作成時点のアシスタントUID。NewtonX側がアシスタントを廃止するとこの会話は
+    # 以後ずっと403で送信に失敗し続けるため（2026-12-27実機確認）、ensure_conversationが
+    # 現在のapp_setting設定と比較し、変わっていれば会話を作り直す判定に使う。既存行は
+    # 不明なためNULL（NULLは「現在の設定と一致しない」扱いにする、9317d4ac69d3参照）。
+    assistant_uid: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     goal: Mapped["Goal | None"] = relationship(back_populates="ai_conversations")
 

@@ -42,6 +42,13 @@
 #     原因）、そこに居座り続けると新しい方の作業に気づけないまま古いコードへ延々と作業して
 #     しまう（2026-12-24）。起動時のブランチが最新でなければ、最新の未マージブランチへ
 #     切り替える。
+#   - 「マージ済みだが今チェックアウト中」の印（mark_mergeable）を付けたブランチで、印を
+#     付けた後も同じブランチ名で作業が継続される運用（同一ブランチで複数PRを順に重ねる等）
+#     だと、印がコミットの更新を検知できず、次回起動時にそのブランチが候補から無条件に
+#     除外されてしまう。その結果、本来継続すべき最新の作業ブランチが外れ、残った中で最も
+#     古い（別件で放置されていた）ブランチへ切り替わってしまった（2026-12-27）。印には
+#     判定時点のコミットハッシュも記録し、現在のHEADと食い違えば印を無効として候補へ
+#     戻す。
 
 set -u
 
@@ -95,18 +102,31 @@ CHECKOUT_WAIT_SECONDS="${CHECKOUT_WAIT_SECONDS:-15}"
 # 常に「今チェックアウト中」になってしまうため）。次回の前景は、ここに印のある
 # ブランチだけが残っている場合、そこに留まらず当日ブランチの作成へ進み、
 # チェックアウトが外れた状態で片付けにもう一度処理させる（詳細は Step 3 を参照）。
+#
+# 印には判定時点のHEADのコミットハッシュも書き込む。印を付けた後に同じブランチ名で
+# 作業が続いて新しいコミットが積まれると、ブランチの中身はもう「マージ済みと確認した
+# もの」ではなくなる。ハッシュを記録せずファイルの有無だけで判定すると、この場合でも
+# 無条件に「マージ済み」とみなして候補から除外してしまい、本来継続すべき最新の作業
+# ブランチが外れて別の（古い）ブランチへ切り替わる事故につながる（2026-12-27）。
 MERGEABLE_DIR="$GIT_DIR/git-automation-mergeable"
 mergeable_marker_path() {
   printf '%s/%s' "$MERGEABLE_DIR" "${1//\//_}"
 }
 mark_mergeable() {
-  mkdir -p "$MERGEABLE_DIR" 2>/dev/null && : > "$(mergeable_marker_path "$1")" 2>/dev/null || true
+  local branch="$1" head
+  head="$(git rev-parse --verify --quiet "$branch" 2>/dev/null || echo '')"
+  mkdir -p "$MERGEABLE_DIR" 2>/dev/null && printf '%s\n' "$head" > "$(mergeable_marker_path "$branch")" 2>/dev/null || true
 }
 clear_mergeable() {
   rm -f "$(mergeable_marker_path "$1")" 2>/dev/null || true
 }
 is_marked_mergeable() {
-  [ -f "$(mergeable_marker_path "$1")" ]
+  local branch="$1" marker recorded_head current_head
+  marker="$(mergeable_marker_path "$branch")"
+  [ -f "$marker" ] || return 1
+  read -r recorded_head < "$marker" 2>/dev/null || recorded_head=''
+  current_head="$(git rev-parse --verify --quiet "$branch" 2>/dev/null || echo '')"
+  [ -n "$recorded_head" ] && [ "$recorded_head" = "$current_head" ]
 }
 
 net() {

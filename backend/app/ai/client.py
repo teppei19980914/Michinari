@@ -27,7 +27,13 @@ from newtonx_adk.exceptions import (
 )
 from sqlalchemy.orm import Session
 
-from app.ai.exceptions import AiAuthRequiredError, AiConfigError, AiError, AiTimeoutError
+from app.ai.exceptions import (
+    AiAssistantUnavailableError,
+    AiAuthRequiredError,
+    AiConfigError,
+    AiError,
+    AiTimeoutError,
+)
 from app.constants.app_setting_keys import (
     AI_API_BASE_URL,
     AI_CLIENT_ID,
@@ -49,6 +55,13 @@ _TIMEOUT_MESSAGE_MARKERS = ("timeout", "timed out")
 #: 一方メッセージは`get_folders`等のAPI系メソッドで一貫して「...に失敗: {ステータスコード}」
 #: という形式のため、ここから401を検出する。
 _HTTP_401_MARKER = re.compile(r"失敗:\s*401\b")
+
+#: 401と同じ仕組みで403を検出する（16.6と同趣旨）。開発キットは401のみを自動再認証の
+#: 対象とし、403は区別して返す（`newtonx_adk/client.py`の`_make_request`で確認済み、
+#: CLAUDE.md 情報源の信頼性ルール）。実機では、NewtonX側がアシスタント（モデル）の提供を
+#: 終了すると、そのアシスタントへの送信だけがこの403を返し続けることを確認した
+#: （2026-12-27）。
+_HTTP_403_MARKER = re.compile(r"失敗:\s*403\b")
 
 #: send_messageが常に失敗することを実機確認済みのアシスタントUID（設計書 データ構造編6.2、
 #: 仕様書8.9.1、実装フェーズ分割計画書Phase5前提）。UIDで判定するのは、名称（nameフィールド）
@@ -127,6 +140,8 @@ def _translate_error(exc: Exception, *, elapsed_seconds: float, timeout_seconds:
         message = str(exc)
         if _HTTP_401_MARKER.search(message):
             return AiAuthRequiredError(message)
+        if _HTTP_403_MARKER.search(message):
+            return AiAssistantUnavailableError(message)
         lower_message = message.lower()
         if elapsed_seconds >= timeout_seconds or any(
             marker in lower_message for marker in _TIMEOUT_MESSAGE_MARKERS

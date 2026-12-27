@@ -7,6 +7,7 @@ import { listGoals } from '../api/goals'
 import { GoalTabBar } from '../features/record/GoalTabBar'
 import { resolveByGoalCategory } from '../features/goal/goalCategoryVariant'
 import { QualityTrendTab } from '../features/analytics/QualityTrendTab'
+import { AnalyticsStatusFilterFieldset } from '../features/analytics/AnalyticsStatusFilterFieldset'
 import { GrowthDescriptionTab } from '../features/analytics/GrowthDescriptionTab'
 import { ReadingLogHistoryTab } from '../features/analytics/ReadingLogHistoryTab'
 import { WorkLogHistoryTab } from '../features/analytics/WorkLogHistoryTab'
@@ -14,8 +15,9 @@ import { MilestoneListTab } from '../features/analytics/MilestoneListTab'
 import { QuizAccuracyTab } from '../features/analytics/QuizAccuracyTab'
 import { MoodTrendTab } from '../features/analytics/MoodTrendTab'
 import {
-  hasArchivedAnalyticsGoals,
+  DEFAULT_ANALYTICS_STATUS_FILTER,
   selectableAnalyticsGoals,
+  type AnalyticsStatusFilter,
 } from '../features/analytics/selectableAnalyticsGoals'
 import { QUERY_KEYS } from '../constants/queryKeys'
 
@@ -59,14 +61,18 @@ type AnalyticsTabs = typeof EXAM_TABS | typeof READING_TABS | typeof WORK_TABS
  * タブ構成でデータを表示する。日次報告（DailyReportPage）と同じGoalTabBarで対象目標を
  * 切り替える方式に統一した（Phase25、分析タブの目標ごと表示の是正）。ダッシュボードの
  * 統計カードからは対象目標を指定した状態（?goal=<id>）で遷移してくる。目標タブに並べる
- * 対象（下書きを除く。アーカイブ済みは既定で非表示とし、目標一覧（SC-02）と同じトグルで
- * 表示を切り替える）はselectableAnalyticsGoals.tsで判定する。
+ * 対象（下書きを除く。既定は着手中（ACTIVE）のみで、状態フィルタで他の状態・アーカイブ済み
+ * を任意に追加表示できる。2026-12改訂）はselectableAnalyticsGoals.tsで判定する。
  * （features/dashboard/StatsSummary.tsx参照）。「成長記述」タブも選択中の目標宛てに
- * 絞り込む（Phase26で目標単位に分離、features/analytics/GrowthDescriptionTab.tsx参照）。 */
+ * 絞り込む（Phase26で目標単位に分離、features/analytics/GrowthDescriptionTab.tsx参照）。
+ * 成長記述タブの未割り当てメッセージの割当候補（goals）も、本フィルタで絞り込んだ後の
+ * リストをそのまま渡すため、フィルタと連動する（2026-12の利用者方針）。 */
 export function AnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [tab, setTab] = useState<TabKey>('quality')
-  const [showArchived, setShowArchived] = useState(false)
+  const [selectedStatuses, setSelectedStatuses] = useState<ReadonlySet<AnalyticsStatusFilter>>(
+    DEFAULT_ANALYTICS_STATUS_FILTER,
+  )
 
   const goalsQuery = useQuery({ queryKey: QUERY_KEYS.goals(), queryFn: listGoals })
 
@@ -77,8 +83,18 @@ export function AnalyticsPage() {
     return <p className="p-6 text-sm text-danger-text">{apiErrorMessage(goalsQuery.error)}</p>
   }
 
-  const goals = selectableAnalyticsGoals(goalsQuery.data, { includeArchived: showArchived })
-  const showArchivedToggle = hasArchivedAnalyticsGoals(goalsQuery.data)
+  const goals = selectableAnalyticsGoals(goalsQuery.data, selectedStatuses)
+  const toggleStatus = (status: AnalyticsStatusFilter) => {
+    setSelectedStatuses((prev) => {
+      const next = new Set(prev)
+      if (next.has(status)) {
+        next.delete(status)
+      } else {
+        next.add(status)
+      }
+      return next
+    })
+  }
   const requestedGoalId = Number(searchParams.get('goal'))
   const selectedGoalId = goals.find((g) => g.id === requestedGoalId)?.id ?? goals[0]?.id
   const selectedGoal = goals.find((g) => g.id === selectedGoalId)
@@ -97,16 +113,7 @@ export function AnalyticsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
       <h1 className="text-xl font-semibold text-text-primary">{t('analytics.title')}</h1>
 
-      {showArchivedToggle && (
-        <label className="flex items-center gap-2 text-sm text-text-muted">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />
-          {t('analytics.showArchivedToggle')}
-        </label>
-      )}
+      <AnalyticsStatusFilterFieldset selectedStatuses={selectedStatuses} onToggle={toggleStatus} />
 
       {goals.length === 0 ? (
         <p className="text-sm text-text-faint">{t('analytics.goalSelector.empty')}</p>

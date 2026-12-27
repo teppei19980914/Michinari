@@ -239,6 +239,29 @@ describe('AiConnectionSection のアシスタント選択', () => {
     expect(screen.getAllByText(t('common.unset')).length).toBe(18)
   })
 
+  it('warns on the field whose assistant was removed by the vendor', async () => {
+    // NewtonX側のアシスタント廃止（2026-12-27実機確認）。原因調査なしで気づけるように、
+    // 該当欄にだけ警告を出す。
+    await renderSection(
+      {},
+      {
+        status: makeStatus({
+          unavailable_assistant_fields: ['assistant_uid_daily_feedback'],
+        }),
+      },
+    )
+    await screen.findByText(t('settings.aiConnection.authStatus.authenticated'))
+
+    expect(screen.getAllByText(t('settings.aiConnection.assistant.unavailable')).length).toBe(1)
+  })
+
+  it('shows no unavailable-assistant warning when every field matches a current assistant', async () => {
+    await renderSection()
+    await screen.findByText(t('settings.aiConnection.authStatus.authenticated'))
+
+    expect(screen.queryByText(t('settings.aiConnection.assistant.unavailable'))).toBe(null)
+  })
+
   it('saves the assistant against the purpose it was chosen for', async () => {
     // 用途と選択欄の対応が崩れると、日次フィードバックに別用途のアシスタントが使われる。
     const user = userEvent.setup()

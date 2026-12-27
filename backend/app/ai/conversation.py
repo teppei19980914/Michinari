@@ -54,7 +54,14 @@ def ensure_conversation(
     """会話を取得または新規作成する（16.3手順1〜3）。
 
     既存の場合はAI基盤への問い合わせを行わない（会話識別子の取得はローカル保存値を用いる、
-    16.1「一覧取得APIを毎回呼ばない」）。
+    16.1「一覧取得APIを毎回呼ばない」）。ただし、既存行の`assistant_uid`が今回指定された
+    ものと異なる（NULLの既存行＝旧仕様で作られた行を含む）場合は、その会話を使い回さず
+    作り直す。NewtonX側がアシスタントを廃止すると、期間・テーマ単位で使い回す会話
+    （月次報告・振り返り・単語帳クイズ等）だけが廃止済みアシスタントに紐づいたまま残り、
+    以後ずっと403で送信に失敗し続けるため（2026-12-27実機確認）。NewtonXは同一チャットでも
+    会話の文脈を引き継がない仕様のため（実機検証、newtonx_api_verified_behavior参照）、
+    作り直しによる実質的な不利益はない。元のチャットはNewtonX側に残るが実害は無く、
+    フォルダ単位の一括削除運用（このモジュール冒頭のdocstring）で片付く。
 
     新規作成時は、AI応答を待つ前に会話行をコミットする。AI基盤との通信中に書き込み
     トランザクションを保持すると、SQLiteの書き込みロックを他の生成処理（月次報告・起動時
@@ -62,7 +69,7 @@ def ensure_conversation(
     トランザクション」）。呼び出し元は、この時点で未確定の業務書き込みを残さないこと。
     """
     existing = _find_existing(session, goal=goal, scope=scope, scope_key=scope_key)
-    if existing is not None:
+    if existing is not None and existing.assistant_uid == assistant_uid:
         return existing
 
     if folder_name is None:
@@ -75,15 +82,23 @@ def ensure_conversation(
     if not chat_uid:
         raise AiError("Failed to create conversation")
 
-    conversation = AiConversation(
-        goal_id=goal.id if goal else None,
-        scope=scope,
-        scope_key=scope_key,
-        conversation_uid=chat_uid,
-        folder_uid=None,
-        last_parent_order=0,
-    )
-    session.add(conversation)
+    if existing is not None:
+        existing.conversation_uid = chat_uid
+        existing.assistant_uid = assistant_uid
+        existing.folder_uid = None
+        existing.last_parent_order = 0
+        conversation = existing
+    else:
+        conversation = AiConversation(
+            goal_id=goal.id if goal else None,
+            scope=scope,
+            scope_key=scope_key,
+            conversation_uid=chat_uid,
+            assistant_uid=assistant_uid,
+            folder_uid=None,
+            last_parent_order=0,
+        )
+        session.add(conversation)
     with serialize_writes():
         session.commit()
     return conversation

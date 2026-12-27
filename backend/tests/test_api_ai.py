@@ -27,11 +27,11 @@ def test_get_ai_status_returns_authenticated_state(client, monkeypatch):
 
     assert response.status_code == 200
     body = response.json()
-    assert body == {
-        "authenticated": True,
-        "model_status": {"gpt-5": True},
-        "login_in_progress": False,
-    }
+    # unavailable_assistant_fields は初期データの用途別アシスタントUID個々の値に依存するため
+    # ここでは検証しない（ai/auth のテストで網羅済み）。
+    assert body["authenticated"] is True
+    assert body["model_status"] == {"gpt-5": True}
+    assert body["login_in_progress"] is False
 
 
 def test_get_ai_status_when_unauthenticated(client, monkeypatch):

@@ -9,7 +9,7 @@ type GoalTabBarProps = {
 
 /** 目標単位のタブ切り替えUI（DashboardPage・CalendarPage・AnalyticsPage・DailyReportPage・
  * DailyReportViewPage共通、CLAUDE.md DRYの原則）。カテゴリ名＋目標名をタブラベルとする。
- * アーカイブ済みの目標を並べうるのは分析（SC-09、アーカイブ表示トグルON時）のみのため、
+ * アーカイブ済みの目標を並べうるのは分析（SC-09、状態フィルタでARCHIVEDを選択時）のみのため、
  * 通常表示と区別できるよう目標名の後にアーカイブ済みである旨を添える（仕様書6.8）。
  *
  * `GlobalNav`の開閉に連動してstickyのtop位置を詰める（UIリッチ化、`--subheader-offset`は

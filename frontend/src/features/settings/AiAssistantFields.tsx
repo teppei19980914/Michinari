@@ -15,10 +15,15 @@ type AiConnection = AppSettingsRead['ai_connection']
 export function AiAssistantFields({
   values,
   assistants,
+  unavailableFields,
   onChange,
 }: {
   values: AiConnection
   assistants: AiAssistantRead[] | undefined
+  /** NewtonX側で既に提供終了・廃止され、現在のアシスタント一覧に存在しない設定項目名
+   * （`GET /ai/status`の`unavailable_assistant_fields`、2026-12-27）。該当欄に警告を出し、
+   * 選び直しを促す。 */
+  unavailableFields?: string[]
   /** どの用途の選択が変わったかを添えて返す。用途を取り違えないよう呼び出し側で書き込む。 */
   onChange: (field: AssistantUidField, uid: string) => void
 }) {
@@ -39,6 +44,11 @@ export function AiAssistantFields({
               </option>
             ))}
           </select>
+          {unavailableFields?.includes(field) && (
+            <span className="text-xs text-danger-text">
+              {t('settings.aiConnection.assistant.unavailable')}
+            </span>
+          )}
         </label>
       ))}
     </div>

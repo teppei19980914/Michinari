@@ -27,6 +27,7 @@ def get_ai_status(session: Session = Depends(get_db)) -> AiStatusRead:
         authenticated=snapshot.authenticated,
         model_status=snapshot.model_status,
         login_in_progress=snapshot.login_in_progress,
+        unavailable_assistant_fields=snapshot.unavailable_assistant_fields,
     )
 
 
