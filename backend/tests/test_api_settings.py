@@ -52,6 +52,17 @@ def test_patch_settings_rejects_dashboard_layout_card_with_empty_id(client):
     assert response.status_code == 400
 
 
+def test_patch_settings_with_explicit_null_cards_keeps_existing_layout(client):
+    """`cards`を明示的にnullで送った場合は何も変更しないこと（`dashboard_layout`は
+    truthyだが`cards`が無い経路、`_update_dashboard_layout`内の分岐の確認）。"""
+    before = client.get("/api/v1/settings").json()["dashboard_layout"]["cards"]
+
+    response = client.patch("/api/v1/settings", json={"dashboard_layout": {"cards": None}})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["dashboard_layout"]["cards"] == before
+
+
 def test_get_settings_returns_grouped_defaults(client):
     response = client.get("/api/v1/settings")
     assert response.status_code == 200
