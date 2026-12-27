@@ -81,7 +81,7 @@
 
 独立した`GET /goals/{id}/plan`は設けない。教材の派生値（総作業量・現在周回・残量・進捗率）が`MaterialRead`に埋め込まれているのと同じ方針で、書籍の派生値は`GET /goals/{id}`および`PATCH /books/{id}`の応答（`BookRead`）に埋め込む（都度算出、保存しない。ロジック・プロンプト編21.2）。データ構造編1.1（改4）時点では別エンドポイントを想定していたが、実装時（Phase15）に教材と同じ「Readスキーマへの埋め込み」方式へ揃えた。
 
-**総括レポート・読了レポートの生成条件（1.1改33）**：`POST /goals/{id}/retrospective` は、資格試験（EXAM）・読書（READING）の目標について、完了（`CLOSED_WITH_RESULT`）の状態でのみ生成する。それ以外（実行中・一時停止・中断）は `INVALID_STATE_TRANSITION`（409）で拒否する。完了操作による自動生成は行わず、利用者が生成ボタンを押したときのみ生成する。匿名化エクスポートでは、完了した目標に限って匿名化版を再生成する（実行中・中断の目標ではAIを呼ばない）。仕事目標は対象外（月次報告・半期評価）。
+**総括レポート・読了レポートの生成条件（1.1改33）**：`POST /goals/{id}/retrospective` は、資格試験（EXAM）・読書（READING）の目標について、完了（`CLOSED_WITH_RESULT`）の状態でのみ生成する。それ以外（実行中・一時停止・中断）は `INVALID_STATE_TRANSITION`（409）で拒否する。完了操作による自動生成は行わず、利用者が生成ボタンを押したときのみ生成する。匿名化エクスポートでは、完了した目標に限って匿名化版を再生成する（実行中・中断の目標ではAIを呼ばない）。仕事目標は対象外（月次報告）。
 
 **案件（category=WORKの場合のみ）**
 
@@ -103,18 +103,17 @@
 
 一覧取得専用のエンドポイントは設けない。`GET /goals/{id}`が返す`WorkAssignmentRead.members`に無効化済みも含めて全件embedし、目標詳細画面・日次報告画面の双方がこれを参照することで、追加の同期処理なしに双方の画面が常に同じ内容を表示する（要件定義書R-93「同期」）。メンバーの新規作成のみ目標配下のネストパス（`work_assignment`と同じ理由）、更新・削除・無効化は独立リソースパス（`materials.py`と同型）とする。
 
-**月次報告・半期評価（category=WORKの場合のみ）**
+**月次報告（category=WORKの場合のみ）**
 
 | メソッド | パス | 概要 |
 | --- | --- | --- |
 | POST | /goals/{id}/monthly-report | 月次報告ドラフトの生成（再生成を含む。既存行があれば上書き、ロジック・プロンプト編22.6参照）。クエリパラメータ`period=YYYY-MM`で対象月を指定。省略時は「提出対象年月」の既定値＝前月（今日が2026-09なら"2026-08"）。応答には報告月（`reporting_period_key`、対象月の翌月。DBには保存しない派生値）を含む |
 | GET | /goals/{id}/monthly-report | 月次報告の取得。クエリパラメータ`period=YYYY-MM`で対象月を指定。省略時はPOSTと同じ既定値（前月）。応答には報告月（`reporting_period_key`、対象月の翌月。DBには保存しない派生値）を含む |
 | PATCH | /goals/{id}/monthly-report | 月次報告レビュー画面での編集（`target_goal_text`・`business_summary`・`achievement_score`・`achievement_reflection`・`next_goal_text`・`report_notes`を利用者が個別に修正。`body`は直接編集させず、保存のたびにテンプレートから再組み立てする。ロジック・プロンプト編22.6）。クエリパラメータ`period=YYYY-MM`必須。対象行が存在しない場合は新規作成する（初回の手動シード。後述の「行が存在しない場合の扱い」を参照）。保存時に`edited_at`を現在時刻に更新する |
-| POST | /goals/{id}/semiannual-review | 半期評価レポートの生成（再生成を含む。既存行があれば上書き）。クエリパラメータ`period=YYYY-H1\|YYYY-H2`で対象半期を指定 |
-| GET | /goals/{id}/semiannual-review | 半期評価レポートの取得。クエリパラメータ`period=YYYY-H1\|YYYY-H2`で対象半期を指定 |
-| PATCH | /goals/{id}/semiannual-review | 半期評価レビュー画面での編集。クエリパラメータ`period=YYYY-H1\|YYYY-H2`必須。項目・挙動は月次報告のPATCHと同様（`report_notes`は半期評価では対象外のため受け付けない） |
 
-いずれも`goal_retrospective`（`period_type`／`period_key`で期間を区別、WORKでは1期間1行）を読み書きする。既存の`POST /goals/{id}/retrospective`（EXAM/READING専用の総括レポート・読了レポート生成エンドポイント）はWORK目標に対してはVALIDATION_ERRORで拒否する。読書がPhase15時点で暫定的に経由した拒否ガード（後にGOAL_RETROSPECTIVE_READINGの実装で解消）と似た挙動だが、仕事目標では月次・半期という別エンドポイントを新設するため、この拒否は恒久的な仕様である点が読書と異なる（`/retrospective`はクローズ時1回のレポートを前提とした設計であり、周期的に生成し続けるWORKの月次・半期報告とは呼び出しの意味が異なるため統合しない）。
+（2026-12-27、半期評価タブ完全廃止により`POST/GET/PATCH /goals/{id}/semiannual-review`を削除した）
+
+いずれも`goal_retrospective`（`period_type`／`period_key`で期間を区別、WORKでは1期間1行）を読み書きする。既存の`POST /goals/{id}/retrospective`（EXAM/READING専用の総括レポート・読了レポート生成エンドポイント）はWORK目標に対してはVALIDATION_ERRORで拒否する。読書がPhase15時点で暫定的に経由した拒否ガード（後にGOAL_RETROSPECTIVE_READINGの実装で解消）と似た挙動だが、仕事目標では月次報告という別エンドポイントを新設するため、この拒否は恒久的な仕様である点が読書と異なる（`/retrospective`はクローズ時1回のレポートを前提とした設計であり、周期的に生成し続けるWORKの月次報告とは呼び出しの意味が異なるため統合しない）。
 
 **行が存在しない場合の扱い（初回利用者への配慮）**：`target_goal_text`は前期の`next_goal_text`を複製して埋めるため、前期の行が存在しない状態（案件開始直後の初回）でPOSTすると、AIが達成度を判定する対象を持たない（`achievement_score`はNULLのまま、生成される本文にも「比較対象となる前期の目標が無いため今回は評価対象外」と明記する。ロジック・プロンプト編22.6参照）。この状態で運用を続けたくない場合、利用者は`PATCH /goals/{id}/monthly-report?period={前期のperiod_key}`を**POSTで生成する前に**呼び出し、存在しない前期の行を新規作成した上で`next_goal_text`のみ手動入力できる（PATCHは対象行が無い場合、`body`等の生成専用列を空のまま行を新規作成する。この行はAI生成を経ていないため`generated_at`は作成時刻、`edited_at`も同時刻を設定し、いずれもNULLにはしない）。
 
@@ -126,7 +125,7 @@
 | GET | /goals/{id}/work-assignment/evaluation-reports | 生成履歴の取得（`generated_at`降順）。クエリパラメータ`member_id`で絞込可 |
 | PATCH | /goals/{id}/work-assignment/evaluation-reports/{report_id} | レビュー画面での編集（`body`のみ）。保存時に`edited_at`を現在時刻に更新する |
 
-`work_evaluation_report`（5.3）を読み書きする。月次報告・半期評価とは異なり、生成のたびに新規行を追加する（1期間1行upsertではない）ため、PATCHは既存行の更新のみを行い、行が存在しない場合の新規作成（月次報告の「初回利用者への配慮」に相当する仕組み）は設けない（生成は必ずPOST経由で行われ、PATCH単独で新規のレポートを作る運用は想定していないため）。
+`work_evaluation_report`（5.3）を読み書きする。月次報告とは異なり、生成のたびに新規行を追加する（1期間1行upsertではない）ため、PATCHは既存行の更新のみを行い、行が存在しない場合の新規作成（月次報告の「初回利用者への配慮」に相当する仕組み）は設けない（生成は必ずPOST経由で行われ、PATCH単独で新規のレポートを作る運用は想定していないため）。
 
 **試験科目**
 
@@ -232,7 +231,7 @@
 | --- | --- | --- |
 | POST | /subjects/{id}/result | 受験結果の登録 |
 | PATCH | /results/{id} | 受験結果の更新（クローズ前のみ） |
-| GET | /goals/{id}/retrospective | 総括レポート（categoryがREADINGの場合は読了レポート）の取得。categoryがWORKの場合は対象外（VALIDATION_ERROR、下記「案件（category=WORKの場合のみ）」の月次報告・半期評価エンドポイントを使用する） |
+| GET | /goals/{id}/retrospective | 総括レポート（categoryがREADINGの場合は読了レポート）の取得。categoryがWORKの場合は対象外（VALIDATION_ERROR、下記「案件（category=WORKの場合のみ）」の月次報告エンドポイントを使用する） |
 | POST | /goals/{id}/retrospective | 総括レポート（読了レポート）の生成・再生成。categoryがWORKの場合は対象外（VALIDATION_ERROR） |
 | GET | /goals/{id}/knowledge-export/preview | エクスポート内容のプレビュー |
 | POST | /goals/{id}/knowledge-export | ナレッジエクスポートの実行 |
@@ -240,7 +239,7 @@
 | GET | /goals/{id}/summary-card | ふりかえりまとめ・共有カードの集計取得（`date_from`・`date_to`で期間指定。記録日数・最長連続記録日数・テーマ頻度〈EXAM/READINGのみ〉・達成した節目・道のりマップ用進捗比率。AI呼び出しなし） |
 | POST | /goals/{id}/summary-card/sentence | ふりかえりまとめの一文をAIに生成させる（`date_from`・`date_to`で期間指定。利用者の明示操作時のみ呼ぶ。結果は永続化しない） |
 
-`POST /goals/{id}/knowledge-export` のリクエストには、含める項目のリストと匿名化の有無、出力形式を指定する。匿名化時は複数回のAI呼び出し（週次要約1件ずつ＋総括レポート）を伴いブロッキングするため、`GET /goals/{id}/knowledge-export/progress` をポーリングして進捗（完了件数／合計件数）を表示する（実装フェーズ分割計画書Phase10注意点）。進捗はプロセス内メモリで保持し、DBには保存しない。読書目標（category=READING）では週次要約が存在しないため、匿名化時のAI呼び出しは読了レポートの再生成のみとなる。仕事目標（category=WORK）も週次要約を持たないため、匿名化時のAI呼び出しは対象goalに紐づく全`goal_retrospective`（period_type問わず、すなわち生成済みの月次報告・半期評価の全件）の再生成となる。
+`POST /goals/{id}/knowledge-export` のリクエストには、含める項目のリストと匿名化の有無、出力形式を指定する。匿名化時は複数回のAI呼び出し（週次要約1件ずつ＋総括レポート）を伴いブロッキングするため、`GET /goals/{id}/knowledge-export/progress` をポーリングして進捗（完了件数／合計件数）を表示する（実装フェーズ分割計画書Phase10注意点）。進捗はプロセス内メモリで保持し、DBには保存しない。読書目標（category=READING）では週次要約が存在しないため、匿名化時のAI呼び出しは読了レポートの再生成のみとなる。仕事目標（category=WORK）も週次要約を持たないため、匿名化時のAI呼び出しは対象goalに紐づく全`goal_retrospective`（すなわち生成済みの月次報告の全件）の再生成となる。
 
 **設定・データ管理**
 
