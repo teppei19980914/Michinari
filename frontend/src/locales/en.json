@@ -429,6 +429,7 @@
     },
     "workReport": {
       "periodLabelMonthly": "Target month (YYYY-MM, blank = last month)",
+      "periodPlaceholderMonthly": "YYYY-MM",
       "generateButton": "Generate draft",
       "regenerateButton": "Regenerate",
       "empty": "Not generated yet",

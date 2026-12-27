@@ -1,6 +1,6 @@
 """AI評価レポートAPIのテスト（要件定義書6.11）。
 
-月次報告・半期評価APIのテスト（test_api_work_report.py）と同じ方針で、
+月次報告APIのテスト（test_api_work_report.py）と同じ方針で、
 app.ai.client.send_message をモックする。
 """
 

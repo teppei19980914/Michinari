@@ -172,13 +172,12 @@ def generate_retrospective(
     （データ構造編5.4「読書目標での流用」）。
 
     仕事目標（category=WORK）は対象外とする（恒久的な仕様。読書がPhase15〜16で経由した
-    暫定ガードとは異なり、月次報告・半期評価という別エンドポイント（work_report_service.py）
+    暫定ガードとは異なり、月次報告という別エンドポイント（work_report_service.py）
     を新設するため、本関数はWORKに対して常にVALIDATION_ERRORで拒否する。データ構造編6.2）。
     """
     if goal.category == GoalCategory.WORK:
         raise ValidationError(
-            "Cannot generate a completion report for a WORK goal "
-            "(use monthly/semiannual reports instead)"
+            "Cannot generate a completion report for a WORK goal (use monthly reports instead)"
         )
     # 総括レポート・読了レポートは完了（読了）の状態でのみ生成する（開発Todo 不具合B・1-8、
     # 利用者方針2026-10-04：資格試験も読書と同じ扱い）。中断・実行中の目標には作らない。

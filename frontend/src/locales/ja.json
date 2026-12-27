@@ -390,6 +390,7 @@
     },
     "workReport": {
       "periodLabelMonthly": "対象月（YYYY-MM、空欄で前月）",
+      "periodPlaceholderMonthly": "YYYY-MM",
       "generateButton": "ドラフトを生成",
       "regenerateButton": "再生成",
       "empty": "まだ生成されていません",
