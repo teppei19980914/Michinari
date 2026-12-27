@@ -1305,7 +1305,14 @@
   },
   "analytics": {
     "title": "分析",
-    "showArchivedToggle": "アーカイブ済みを表示",
+    "statusFilter": {
+      "label": "表示する目標の状態",
+      "ACTIVE": "進行中",
+      "PAUSED": "一時停止",
+      "CLOSED_WITH_RESULT": "完了（結果あり）",
+      "CLOSED_WITHOUT_RESULT": "中断（結果なし）",
+      "ARCHIVED": "アーカイブ済み"
+    },
     "goalSelector": {
       "empty": "登録済みの目標がありません"
     },

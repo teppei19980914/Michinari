@@ -1377,7 +1377,14 @@
   },
   "analytics": {
     "title": "Analytics",
-    "showArchivedToggle": "Show archived",
+    "statusFilter": {
+      "label": "Goal status to show",
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "CLOSED_WITH_RESULT": "Completed (with result)",
+      "CLOSED_WITHOUT_RESULT": "Closed (no result)",
+      "ARCHIVED": "Archived"
+    },
     "goalSelector": {
       "empty": "No goals registered"
     },
