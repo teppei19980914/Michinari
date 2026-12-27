@@ -1,7 +1,12 @@
-"""単語帳公開API・閲覧APIのリクエスト・レスポンススキーマ（単位2）。
+"""単語帳公開API・閲覧APIのリクエスト・レスポンススキーマ（単位2、開発Todo_Web版問題集・
+ガント充実_v1.0 D-5・D-6で拡張）。
 
 文字数上限はpydantic層で検証する（D-20）。`card_type`はローカルの`VocabCardType`を
 検証せずそのまま文字列として受け取る（`app/schemas/gantt.py`と同じ方針、D-06・D-23）。
+
+`is_checked`はD-6で追加（ワードノートの`CHECKED`絞り込みを再現するために必須）。
+`weak_accuracy_percent`・`mastery_streak`はD-5で追加（`WEAK`・`UNMASTERED`絞り込みの閾値、
+公開時点の値をスナップショットへ同梱する）。
 """
 
 from datetime import datetime
@@ -24,11 +29,14 @@ class VocabCardIn(BaseModel):
     situation_text: str | None = Field(default=None, max_length=_MAX_FIELD_CHARS)
     question_text: str | None = Field(default=None, max_length=_MAX_FIELD_CHARS)
     display_order: int
+    is_checked: bool = False
 
 
 class VocabDeckUploadRequest(BaseModel):
     deck_name: str = Field(max_length=_MAX_FIELD_CHARS)
     cards: list[VocabCardIn]
+    weak_accuracy_percent: int = Field(ge=0, le=100)
+    mastery_streak: int = Field(ge=0)
 
 
 class VocabDeckListItem(BaseModel):

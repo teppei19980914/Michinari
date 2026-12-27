@@ -15,7 +15,6 @@ from app.models.record import ExamResult
 from app.services import publish_client_service, publish_token_storage
 from tests.publish_local_helpers import (
     make_goal,
-    make_quiz_question,
     make_schedule,
     make_vocab_card,
     make_vocab_deck,
@@ -33,9 +32,6 @@ def fake_client(monkeypatch):
         "delete_gantt",
         "upload_vocab",
         "delete_vocab",
-        "upload_quiz",
-        "delete_quiz",
-        "upload_quiz_answers",
     ):
 
         def _make(name):
@@ -45,7 +41,7 @@ def fake_client(monkeypatch):
             return _fn
 
         monkeypatch.setattr(publish_client_service, name, _make(name))
-    monkeypatch.setattr(publish_client_service, "fetch_quiz_answers", lambda *a: [])
+    monkeypatch.setattr(publish_client_service, "fetch_vocab_answers", lambda *a: [])
     return calls
 
 
@@ -269,13 +265,12 @@ def test_import_answers_endpoint_returns_counts(
 ):
     deck = make_vocab_deck(seeded_session, make_goal(seeded_session))
     card = make_vocab_card(seeded_session, deck)
-    question = make_quiz_question(seeded_session, card)
     monkeypatch.setattr(
         publish_client_service,
-        "fetch_quiz_answers",
+        "fetch_vocab_answers",
         lambda *a: [
             {
-                "local_question_id": question.id,
+                "local_card_id": card.id,
                 "is_correct": True,
                 "answered_at": "2026-01-02T09:00:00+00:00",
                 "client_answer_uuid": "web-uuid-1",
