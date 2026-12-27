@@ -97,7 +97,7 @@ export function WorkReportTab({ goalId }: { goalId: number }) {
           <Input
             value={period}
             onChange={(e) => setPeriod(e.target.value)}
-            placeholder="YYYY-MM"
+            placeholder={t('goals.workReport.periodPlaceholderMonthly')}
           />
         </label>
         {aiConfigured ? (

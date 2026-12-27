@@ -1,8 +1,8 @@
 """AI評価レポートの生成・編集・履歴取得（要件定義書6.11）。
 
-goal_retrospective（月次報告・半期評価）とはgrainが異なる（メンバー軸）ため、新規テーブル
+goal_retrospective（月次報告）とはgrainが異なる（メンバー軸）ため、新規テーブル
 work_evaluation_reportを使う（models/work.pyのWorkEvaluationReportのdocstring参照）。
-生成のたびに新規行を追加する履歴保持型で、月次/半期報告と同様に生成後は人がレビュー・
+生成のたびに新規行を追加する履歴保持型で、月次報告と同様に生成後は人がレビュー・
 修正してから保存する運用のため、bodyの構造化パース（work_report_service._parse_sections
 のような固定見出し分割）は行わない（次期目標への引き継ぎやスコア選択欄が無いため不要、
 CLAUDE.md DRYの原則＝使わない機構は作らない）。
@@ -54,8 +54,8 @@ def generate_evaluation_report(
     _ensure_member_belongs(work_assignment, member)
 
     # S07 G7: 評価レポートの対象期間はwork_assignment.start_date〜生成時点の全期間で上限が
-    # 無く、案件が長期化するほど業務記録が際限なく増える（月次報告の最大1ヶ月・半期評価の
-    # 最大6ヶ月と異なる）。月次報告・半期評価と同じ方式（resolve_weekly_compressed_period・
+    # 無く、案件が長期化するほど業務記録が際限なく増える（月次報告の最大1ヶ月と異なる）。
+    # 月次報告と同じ方式（resolve_weekly_compressed_period・
     # exclude_covered_dates）で業務記録を圧縮する（17.13改訂、CLAUDE.md DRYの原則）。
     # 履歴（feedback_history）は週次要約の材料に含まれないため圧縮せず、利用者確認済みの
     # 優先順位（2026-10-19）により「履歴→週次要約→生ログ」の順に縮退する。
