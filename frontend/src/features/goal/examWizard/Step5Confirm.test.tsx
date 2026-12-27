@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { t } from '../../../locales/t'
+import { PERCENT_60 } from './examWizardTestFixtures'
 import { Step5Confirm } from './Step5Confirm'
-
-const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
 
 describe('Step5Confirm', () => {
   it('shows the range dates for a RANGE subject', () => {

@@ -7,12 +7,13 @@ import {
   materialDraftFromTemplate,
   subjectDraftFromTemplate,
 } from './examWizardDrafts'
+import { PERCENT_60 } from './examWizardTestFixtures'
 
 describe('subjectDraftFromTemplate', () => {
   it('carries over the name and passing score as a RANGE draft with empty dates', () => {
     expect(subjectDraftFromTemplate({ name: '科目A', passing_score_type: 'PERCENTAGE', passing_score: 60 })).toEqual({
       name: '科目A',
-      passingScore: { type: 'PERCENTAGE', percentValue: '60', rawScoreValue: '', rawMaxValue: '' },
+      passingScore: PERCENT_60,
       examDateType: 'RANGE',
       examDateFrom: '',
       examDateTo: '',
@@ -25,7 +26,7 @@ describe('emptySubjectDraft', () => {
   it('defaults to a 60% RANGE draft', () => {
     expect(emptySubjectDraft()).toMatchObject({
       name: '',
-      passingScore: { type: 'PERCENTAGE', percentValue: '60', rawScoreValue: '', rawMaxValue: '' },
+      passingScore: PERCENT_60,
       examDateType: 'RANGE',
     })
   })
@@ -48,8 +49,6 @@ describe('materialDraftFromTemplate / emptyMaterialDraft', () => {
     expect(emptyMaterialDraft()).toMatchObject({ subjectNames: [] })
   })
 })
-
-const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
 
 describe('buildSubjectCreatePayload', () => {
   it('sends only the range dates when examDateType is RANGE', () => {

@@ -4,9 +4,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../../locales/t'
 import { emptyMaterialDraft, type ExamMaterialDraft, type ExamSubjectDraft } from './examWizardDrafts'
+import { PERCENT_60 } from './examWizardTestFixtures'
 import { Step3Materials } from './Step3Materials'
-
-const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
 
 const SUBJECTS: ExamSubjectDraft[] = [
   { name: '科目A', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '', examDateTo: '', examDateFixed: '' },

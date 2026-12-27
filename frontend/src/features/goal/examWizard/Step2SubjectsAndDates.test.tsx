@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { t } from '../../../locales/t'
 import { emptySubjectDraft, type ExamSubjectDraft } from './examWizardDrafts'
+import { PERCENT_60 } from './examWizardTestFixtures'
 import { Step2SubjectsAndDates } from './Step2SubjectsAndDates'
 
 /** 合格基準セレクト・受験日タイプセレクトの順でレンダリングされる（Step2SubjectsAndDates.tsx）。
@@ -13,7 +14,7 @@ const selects = () => screen.getAllByRole('combobox')
 
 const SUBJECT_A: ExamSubjectDraft = {
   name: '科目A',
-  passingScore: { type: 'PERCENTAGE', percentValue: '60', rawScoreValue: '', rawMaxValue: '' },
+  passingScore: PERCENT_60,
   examDateType: 'RANGE',
   examDateFrom: '',
   examDateTo: '',

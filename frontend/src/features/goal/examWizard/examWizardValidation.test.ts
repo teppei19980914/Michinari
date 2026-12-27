@@ -6,8 +6,7 @@ import {
   isPassingScoreDraftValid,
   isSubjectDraftValid,
 } from './examWizardValidation'
-
-const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
+import { PERCENT_60 } from './examWizardTestFixtures'
 
 const rangeSubject = {
   name: '科目A',

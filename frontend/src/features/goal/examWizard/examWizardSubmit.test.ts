@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { PERCENT_60 } from './examWizardTestFixtures'
 import { replaceMaterials, replaceSubjects } from './examWizardSubmit'
 
 const createSubject = vi.hoisted(() => vi.fn())
@@ -13,8 +14,6 @@ vi.mock('../../../api/goals', () => ({
 }))
 
 const GOAL_ID = 5
-
-const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
 
 beforeEach(() => {
   vi.clearAllMocks()
