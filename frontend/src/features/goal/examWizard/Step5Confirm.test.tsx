@@ -3,13 +3,15 @@ import { render, screen } from '@testing-library/react'
 import { t } from '../../../locales/t'
 import { Step5Confirm } from './Step5Confirm'
 
+const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
+
 describe('Step5Confirm', () => {
   it('shows the range dates for a RANGE subject', () => {
     render(
       <Step5Confirm
         examName="基本情報技術者試験"
         subjects={[
-          { name: '科目A', passingScore: '60', examDateType: 'RANGE', examDateFrom: '2026-11-01', examDateTo: '2026-11-30', examDateFixed: '' },
+          { name: '科目A', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '2026-11-01', examDateTo: '2026-11-30', examDateFixed: '' },
         ]}
         materials={[]}
       />,
@@ -24,7 +26,7 @@ describe('Step5Confirm', () => {
       <Step5Confirm
         examName="基本情報技術者試験"
         subjects={[
-          { name: '科目A', passingScore: '60', examDateType: 'FIXED', examDateFrom: '', examDateTo: '', examDateFixed: '2026-11-15' },
+          { name: '科目A', passingScore: PERCENT_60, examDateType: 'FIXED', examDateFrom: '', examDateTo: '', examDateFixed: '2026-11-15' },
         ]}
         materials={[]}
       />,

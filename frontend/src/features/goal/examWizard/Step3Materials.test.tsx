@@ -6,9 +6,11 @@ import { t } from '../../../locales/t'
 import { emptyMaterialDraft, type ExamMaterialDraft, type ExamSubjectDraft } from './examWizardDrafts'
 import { Step3Materials } from './Step3Materials'
 
+const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
+
 const SUBJECTS: ExamSubjectDraft[] = [
-  { name: '科目A', passingScore: '60', examDateType: 'RANGE', examDateFrom: '', examDateTo: '', examDateFixed: '' },
-  { name: '', passingScore: '60', examDateType: 'RANGE', examDateFrom: '', examDateTo: '', examDateFixed: '' },
+  { name: '科目A', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '', examDateTo: '', examDateFixed: '' },
+  { name: '', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '', examDateTo: '', examDateFixed: '' },
 ]
 
 const MATERIAL: ExamMaterialDraft = {

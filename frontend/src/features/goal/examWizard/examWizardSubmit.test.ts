@@ -14,6 +14,8 @@ vi.mock('../../../api/goals', () => ({
 
 const GOAL_ID = 5
 
+const PERCENT_60 = { type: 'PERCENTAGE' as const, percentValue: '60', rawScoreValue: '', rawMaxValue: '' }
+
 beforeEach(() => {
   vi.clearAllMocks()
 })
@@ -26,8 +28,8 @@ describe('replaceSubjects', () => {
     const result = await replaceSubjects(
       GOAL_ID,
       [
-        { name: '科目A', passingScore: '60', examDateType: 'RANGE', examDateFrom: '2026-10-01', examDateTo: '2026-10-31', examDateFixed: '' },
-        { name: '科目B', passingScore: '60', examDateType: 'RANGE', examDateFrom: '2026-10-01', examDateTo: '2026-10-31', examDateFixed: '' },
+        { name: '科目A', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '2026-10-01', examDateTo: '2026-10-31', examDateFixed: '' },
+        { name: '科目B', passingScore: PERCENT_60, examDateType: 'RANGE', examDateFrom: '2026-10-01', examDateTo: '2026-10-31', examDateFixed: '' },
       ],
       [1, 2],
     )
@@ -42,9 +44,37 @@ describe('replaceSubjects', () => {
   it('skips deletion when there is nothing to delete', async () => {
     createSubject.mockResolvedValue({ id: 201, name: '科目A' })
 
-    await replaceSubjects(GOAL_ID, [{ name: '科目A', passingScore: '60', examDateType: 'FIXED', examDateFrom: '', examDateTo: '', examDateFixed: '2026-11-01' }], [])
+    await replaceSubjects(GOAL_ID, [{ name: '科目A', passingScore: PERCENT_60, examDateType: 'FIXED', examDateFrom: '', examDateTo: '', examDateFixed: '2026-11-01' }], [])
 
     expect(deleteSubject).not.toHaveBeenCalled()
+  })
+
+  it('creates a subject with a raw score out of a non-100 total (e.g. 700/1000)', async () => {
+    createSubject.mockResolvedValueOnce({ id: 301, name: '科目A' })
+
+    await replaceSubjects(
+      GOAL_ID,
+      [
+        {
+          name: '科目A',
+          passingScore: { type: 'RAW_SCORE', percentValue: '', rawScoreValue: '700', rawMaxValue: '1000' },
+          examDateType: 'FIXED',
+          examDateFrom: '',
+          examDateTo: '',
+          examDateFixed: '2026-11-01',
+        },
+      ],
+      [],
+    )
+
+    expect(createSubject).toHaveBeenCalledWith(
+      GOAL_ID,
+      expect.objectContaining({
+        passing_score_type: 'RAW_SCORE',
+        passing_score: 700,
+        passing_score_max: 1000,
+      }),
+    )
   })
 })
 

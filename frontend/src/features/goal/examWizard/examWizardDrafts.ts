@@ -5,15 +5,17 @@
  * ペイロード組み立て時に名前→IDのマップで解決する。科目名を後から変更すると対応が
  * 外れる制約があるが、1試験内で科目名が重複することは通常無いため許容している。
  *
- * ウィザードでは合格基準を百分率（PERCENTAGE）のみ扱う（テンプレートは全て百分率で
- * 統一済み）。素点方式が必要な場合は目標詳細画面（試験科目タブ）から後で変更できる。 */
+ * 合格基準の入力方式（百分率／素点）は目標詳細画面（試験科目タブ）と同じ
+ * `PassingScoreFormState`をそのまま使う。テンプレート科目の初期値は百分率だが、
+ * 素点方式（何点中何点）への切替もウィザード内で行える。 */
 import type { ExamTemplateMaterial, ExamTemplateSubject } from '../../../api/examTemplates'
 import type { MaterialCreate, SubjectCreate } from '../../../api/goals'
+import { buildPassingScorePayload, type PassingScoreFormState } from '../passingScore'
 import type { ExamDateType } from '../subjectOptions'
 
 export type ExamSubjectDraft = {
   name: string
-  passingScore: string
+  passingScore: PassingScoreFormState
   examDateType: ExamDateType
   examDateFrom: string
   examDateTo: string
@@ -28,7 +30,12 @@ export type ExamMaterialDraft = {
 export function subjectDraftFromTemplate(subject: ExamTemplateSubject): ExamSubjectDraft {
   return {
     name: subject.name,
-    passingScore: String(subject.passing_score),
+    passingScore: {
+      type: 'PERCENTAGE',
+      percentValue: String(subject.passing_score),
+      rawScoreValue: '',
+      rawMaxValue: '',
+    },
     examDateType: 'RANGE',
     examDateFrom: '',
     examDateTo: '',
@@ -39,7 +46,7 @@ export function subjectDraftFromTemplate(subject: ExamTemplateSubject): ExamSubj
 export function emptySubjectDraft(): ExamSubjectDraft {
   return {
     name: '',
-    passingScore: '60',
+    passingScore: { type: 'PERCENTAGE', percentValue: '60', rawScoreValue: '', rawMaxValue: '' },
     examDateType: 'RANGE',
     examDateFrom: '',
     examDateTo: '',
@@ -65,8 +72,7 @@ export function buildSubjectCreatePayload(draft: ExamSubjectDraft): SubjectCreat
     exam_date_from: draft.examDateType === 'RANGE' ? draft.examDateFrom || null : null,
     exam_date_to: draft.examDateType === 'RANGE' ? draft.examDateTo || null : null,
     exam_date_fixed: draft.examDateType === 'FIXED' ? draft.examDateFixed || null : null,
-    passing_score_type: 'PERCENTAGE',
-    passing_score: draft.passingScore === '' ? null : Number(draft.passingScore),
+    ...buildPassingScorePayload(draft.passingScore),
   }
 }
 
