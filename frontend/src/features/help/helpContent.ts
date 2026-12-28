@@ -27,6 +27,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.dashboard.p4',
       'help.sections.dashboard.p5',
       'help.sections.dashboard.p6',
+      'help.sections.dashboard.p7',
     ],
   },
   {
@@ -39,6 +40,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.goals.p4',
       'help.sections.goals.p5',
       'help.sections.goals.p6',
+      'help.sections.goals.p7',
     ],
   },
   {
@@ -50,12 +52,34 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.vocab.p3',
       'help.sections.vocab.p4',
       'help.sections.vocab.p5',
+      'help.sections.vocab.p6',
+      'help.sections.vocab.p7',
+      'help.sections.vocab.p8',
+      'help.sections.vocab.p9',
+      'help.sections.vocab.p10',
     ],
   },
   {
     id: 'roadmap',
     titleKey: 'help.sections.roadmap.title',
-    bodyKeys: ['help.sections.roadmap.p1', 'help.sections.roadmap.p2', 'help.sections.roadmap.p3'],
+    bodyKeys: [
+      'help.sections.roadmap.p1',
+      'help.sections.roadmap.p2',
+      'help.sections.roadmap.p3',
+      'help.sections.roadmap.p4',
+    ],
+  },
+  {
+    id: 'schedule',
+    titleKey: 'help.sections.schedule.title',
+    bodyKeys: [
+      'help.sections.schedule.p1',
+      'help.sections.schedule.p2',
+      'help.sections.schedule.p3',
+      'help.sections.schedule.p4',
+      'help.sections.schedule.p5',
+      'help.sections.schedule.p6',
+    ],
   },
   {
     id: 'goalConsultation',
@@ -64,6 +88,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.goalConsultation.p1',
       'help.sections.goalConsultation.p2',
       'help.sections.goalConsultation.p3',
+      'help.sections.goalConsultation.p4',
+      'help.sections.goalConsultation.p5',
     ],
   },
   {
@@ -73,6 +99,15 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.attachment.p1',
       'help.sections.attachment.p2',
       'help.sections.attachment.p3',
+    ],
+  },
+  {
+    id: 'summaryCard',
+    titleKey: 'help.sections.summaryCard.title',
+    bodyKeys: [
+      'help.sections.summaryCard.p1',
+      'help.sections.summaryCard.p2',
+      'help.sections.summaryCard.p3',
     ],
   },
   {
@@ -103,6 +138,10 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.dailyReport.p3',
       'help.sections.dailyReport.p4',
       'help.sections.dailyReport.p5',
+      'help.sections.dailyReport.p6',
+      'help.sections.dailyReport.p7',
+      'help.sections.dailyReport.p8',
+      'help.sections.dailyReport.p9',
     ],
   },
   {
@@ -142,6 +181,8 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.settingsOther.p4',
       'help.sections.settingsOther.p5',
       'help.sections.settingsOther.p6',
+      'help.sections.settingsOther.p7',
+      'help.sections.settingsOther.p8',
     ],
   },
   {
