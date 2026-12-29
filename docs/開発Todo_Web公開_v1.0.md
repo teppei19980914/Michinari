@@ -1013,9 +1013,10 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 - `publish_viewer`：変更なし（`deckId`を不透明な識別子として扱うのみで、値の意味変化に依存するコードが存在しないことを確認済み）
 
 **テスト**：
-- `publish_server`：分割保存（チャンク数・余剰チャンク削除）、統合表示、正答率集計のチャンク跨ぎ正確性、チャンク解決時のIDOR検証（他アカウント・存在しないカードIDへの回答拒否）を新規追加。211 passed、カバレッジ100%、`ruff check .`合格
+- `publish_server`：分割保存（チャンク数・余剰チャンク削除）、統合表示、正答率集計のチャンク跨ぎ正確性、チャンク解決時のIDOR検証（他アカウント・存在しないカードIDへの回答拒否）を新規追加。215 passed、カバレッジ100%、`ruff check .`合格
 - `backend`：`PublishTooManyItemsError`関連テストを削除し、汎用フォールバック動作の維持確認テストを追加。3069 passed、カバレッジ100%、`ruff check .`合格
 - `frontend`：ロケールキー整理に追従。`reasonDetailVars`の余剰detailフィールド無視分岐を直接検証するテストを追加。2320 passed、カバレッジ100%
+- 実装直後のdry-reviewer／auth-reviewer（IDOR）／test-coverage-reviewerの並列レビューで追加指摘を受け反映：(1) `chunk_index`列追加マイグレーション自体の既存データ安全性テストが未着手だった（`tests/test_migration_vocab_deck_chunk_index.py`新規、既存行がある状態でのupgrade・新制約下での追加行挿入を検証）、(2) 分割保存のロールバック安全性（D-44）が正常系の分割動作でしか検証されていなかった（`tests/test_publish_service.py`新規、`db.commit()`失敗を注入し何もコミットされないことをサービス層で直接検証）、(3) チャンクサイズの整数倍ちょうどの件数でしか分割境界をテストしていなかった（`test_upload_vocab_splits_into_uneven_chunks`追加、2+1の端数分割を検証）、(4) 単語帳のサイズ上限（D-20）テストがgantt経由のみでvocab側の複合ケース（件数は上限以下だが1チャンクのJSONサイズが超過）が未検証だった（`test_upload_vocab_chunk_exceeding_snapshot_size_limit_is_rejected`追加）。auth-reviewerのIDOR検証は問題なし（全チャンク横断クエリでaccount_idフィルタ維持を確認済み）
 
 **デグレ確認項目**：898件規模の単語帳アップロードが「上限超過」エラーにならず分割保存されること、分割後も公開ビューアで1つの単語帳として一覧・閲覧・出題・回答できること、再公開でチャンク数が変わっても既存カードの正答率が壊れないこと。
 

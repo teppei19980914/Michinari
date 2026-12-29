@@ -5,6 +5,8 @@
 test_vocab_answer_api.pyで検証する（閲覧・回答側の確認観点のため）。
 """
 
+import json
+
 from app.constants.security import CSRF_HEADER_NAME
 from tests.publish_helpers import (
     bearer_header,
@@ -193,6 +195,58 @@ def test_republish_with_fewer_cards_deletes_leftover_chunks(client, monkeypatch)
 
     decks = client.get("/api/v1/view/vocab-decks").json()
     assert decks[0]["card_count"] == 1
+
+
+def test_upload_vocab_splits_into_uneven_chunks(client, monkeypatch):
+    """D-42：チャンクサイズの整数倍ちょうどではない件数（端数）でも、最後のチャンクに
+    端数分だけが入り、カードを欠落・重複させずに分割できることを確認する
+    （test-coverage-reviewer指摘：既存テストは常に1件ずつのチャンクのみ検証していた）。
+    """
+    csrf = create_and_login(client, "judy")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    payload = vocab_payload(
+        cards=[dict(vocab_payload()["cards"][0], local_card_id=i) for i in (1, 2, 3)]
+    )
+
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "2")
+    response = client.put("/api/v1/publish/vocab/1", json=payload, headers=headers)
+
+    assert response.status_code == 204
+
+    from app.database import session_scope
+    from app.models.snapshot_vocab import PublishedVocabDeck
+
+    with session_scope() as session:
+        chunks = (
+            session.query(PublishedVocabDeck)
+            .filter_by(local_deck_id=1)
+            .order_by(PublishedVocabDeck.chunk_index)
+            .all()
+        )
+        assert [len(json.loads(chunk.cards_json)) for chunk in chunks] == [2, 1]
+
+    detail = client.get("/api/v1/view/vocab/1").json()
+    assert sorted(card["local_card_id"] for card in detail["cards"]) == [1, 2, 3]
+
+
+def test_upload_vocab_chunk_exceeding_snapshot_size_limit_is_rejected(client, monkeypatch):
+    """D-20・D-42：カード件数は上限以下でも、1チャンク分のJSONサイズが`max_snapshot_bytes`
+    を超える場合はエラーにする（分割導入前から維持されるサイズ上限との複合ケース。
+    test-coverage-reviewer指摘：既存のサイズ上限テストはgantt経由のみだった）。
+    """
+    csrf = create_and_login(client, "kent")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    payload = vocab_payload(
+        cards=[dict(vocab_payload()["cards"][0], local_card_id=1, note="a" * 1999)]
+    )
+
+    monkeypatch.setenv("PUBLISH_MAX_SNAPSHOT_BYTES", "2000")
+    response = client.put("/api/v1/publish/vocab/1", json=payload, headers=headers)
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "SNAPSHOT_TOO_LARGE"
 
 
 def test_upload_field_exceeding_char_limit_is_rejected(client):
