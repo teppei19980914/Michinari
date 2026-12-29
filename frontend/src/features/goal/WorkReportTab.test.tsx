@@ -233,7 +233,7 @@ describe('WorkReportTab の生成と保存', () => {
     expect(updateMonthlyReport.mock.calls[0][2]).toMatchObject({ achievement_score: null })
   })
 
-  it('downloads the generated body as markdown named after the period', async () => {
+  it('downloads the generated body as plain text named after the period', async () => {
     const user = userEvent.setup()
     renderWithProviders(<WorkReportTab goalId={GOAL_ID} />)
 
@@ -241,7 +241,7 @@ describe('WorkReportTab の生成と保存', () => {
     await user.click(downloadButton())
 
     expect(downloadBlob).toHaveBeenCalledOnce()
-    expect(downloadBlob.mock.calls[0][1]).toBe(`monthly-${MONTHLY_PERIOD_KEY}.md`)
+    expect(downloadBlob.mock.calls[0][1]).toBe(`monthly-${MONTHLY_PERIOD_KEY}.txt`)
   })
 })
 

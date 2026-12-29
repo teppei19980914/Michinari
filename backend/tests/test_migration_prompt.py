@@ -948,6 +948,181 @@ def test_work_report_scale_prompt_migration_preserves_customized_template(
     assert row[0] == "ユーザーがカスタマイズした文面"
 
 
+def test_monthly_report_tone_prompt_migration_updates_non_customized_template(
+    tmp_path, monkeypatch
+):
+    """fd3d00afaa54: 月次報告（GOAL_RETROSPECTIVE_WORK_MONTHLY）へ、ですます調への統一・
+    見出し以外でのMarkdown記法不使用の指示を追加するマイグレーションを、既存データが
+    ある状態への適用として検証する。is_customized=False（利用者が未編集）のテンプレートは、
+    新しい指示文を含む新文面へ更新されること。
+    """
+    db_path = tmp_path / "monthly_report_tone_prompt_migration_non_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("68928cb0614a")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('GOAL_RETROSPECTIVE_WORK_MONTHLY', "
+            "'旧文面（ですます調・Markdown不使用の指示を含まない）', 0, '2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'GOAL_RETROSPECTIVE_WORK_MONTHLY'"
+        ).fetchone()
+
+    assert "ですます調" in row[0]
+    assert "Markdown記法" in row[0]
+
+
+def test_monthly_report_tone_prompt_migration_preserves_customized_template(tmp_path, monkeypatch):
+    """is_customized=True（利用者が手動編集済み）のテンプレートは、本マイグレーション
+    （fd3d00afaa54）でも上書きしないこと。"""
+    db_path = tmp_path / "monthly_report_tone_prompt_migration_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("68928cb0614a")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('GOAL_RETROSPECTIVE_WORK_MONTHLY', 'ユーザーがカスタマイズした文面', 1, "
+            "'2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'GOAL_RETROSPECTIVE_WORK_MONTHLY'"
+        ).fetchone()
+
+    assert row[0] == "ユーザーがカスタマイズした文面"
+
+
+def test_monthly_report_tone_prompt_migration_downgrade_removes_instructions(tmp_path, monkeypatch):
+    """downgradeはですます調・Markdown不使用の指示を含まない旧文面へ戻すこと
+    （is_customized=Falseのみ）。"""
+    db_path = tmp_path / "monthly_report_tone_prompt_migration_downgrade.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("68928cb0614a")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('GOAL_RETROSPECTIVE_WORK_MONTHLY', "
+            "'旧文面（ですます調・Markdown不使用の指示を含まない）', 0, '2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+    migration_helpers.downgrade_to("68928cb0614a")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'GOAL_RETROSPECTIVE_WORK_MONTHLY'"
+        ).fetchone()
+
+    assert "ですます調" not in row[0]
+    assert "Markdown記法" not in row[0]
+
+
+def test_evaluation_report_tone_prompt_migration_updates_non_customized_template(
+    tmp_path, monkeypatch
+):
+    """6067aa2a155c: 評価レポート（EVALUATION_REPORT_WORK）へ、見出しの`【】`形式統一・
+    ですます調への統一・見出し以外でのMarkdown記法不使用の指示を追加するマイグレーションを
+    （月次報告・fd3d00afaa54と同じ横展開）、既存データがある状態への適用として検証する。
+    is_customized=False（利用者が未編集）のテンプレートは、新しい指示文を含む新文面へ
+    更新されること。
+    """
+    db_path = tmp_path / "evaluation_report_tone_prompt_migration_non_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("fd3d00afaa54")  # 本マイグレーション（head）の1つ前
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('EVALUATION_REPORT_WORK', "
+            "'旧文面（【】見出し・ですます調・Markdown不使用の指示を含まない）', 0, "
+            "'2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'EVALUATION_REPORT_WORK'"
+        ).fetchone()
+
+    assert "`【】`で囲んだ形式" in row[0]
+    assert "ですます調" in row[0]
+    assert "Markdown記法" in row[0]
+
+
+def test_evaluation_report_tone_prompt_migration_preserves_customized_template(
+    tmp_path, monkeypatch
+):
+    """is_customized=True（利用者が手動編集済み）のテンプレートは、本マイグレーション
+    （6067aa2a155c）でも上書きしないこと。"""
+    db_path = tmp_path / "evaluation_report_tone_prompt_migration_customized.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("fd3d00afaa54")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('EVALUATION_REPORT_WORK', 'ユーザーがカスタマイズした文面', 1, "
+            "'2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'EVALUATION_REPORT_WORK'"
+        ).fetchone()
+
+    assert row[0] == "ユーザーがカスタマイズした文面"
+
+
+def test_evaluation_report_tone_prompt_migration_downgrade_removes_instructions(
+    tmp_path, monkeypatch
+):
+    """downgradeは`【】`見出し・ですます調・Markdown不使用の指示を含まない旧文面へ戻すこと
+    （is_customized=Falseのみ）。"""
+    db_path = tmp_path / "evaluation_report_tone_prompt_migration_downgrade.db"
+    monkeypatch.setenv("MICHINARI_DATABASE_URL", f"sqlite:///{db_path}")
+
+    migration_helpers.upgrade_to("fd3d00afaa54")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        connection.execute(
+            "INSERT INTO prompt_template (purpose, body, is_customized, updated_at) "
+            "VALUES ('EVALUATION_REPORT_WORK', "
+            "'旧文面（【】見出し・ですます調・Markdown不使用の指示を含まない）', 0, "
+            "'2026-01-01T00:00:00')"
+        )
+
+    migration_helpers.upgrade_to("head")
+    migration_helpers.downgrade_to("fd3d00afaa54")
+
+    with migration_helpers.sqlite_connection(db_path) as connection:
+        row = connection.execute(
+            "SELECT body FROM prompt_template WHERE purpose = 'EVALUATION_REPORT_WORK'"
+        ).fetchone()
+
+    assert "`【】`で囲んだ形式" not in row[0]
+    assert "ですます調" not in row[0]
+    assert "Markdown記法" not in row[0]
+
+
 def test_quiz_generate_prompt_migration_updates_non_customized_template(tmp_path, monkeypatch):
     """a0c24f1a0f15: 復習クイズ生成（QUIZ_GENERATE）へ単語帳の参考用語
     （{{glossary_reference}}）を追加するマイグレーションを、既存データがある状態への適用

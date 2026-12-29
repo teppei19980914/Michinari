@@ -404,9 +404,11 @@ def test_generate_evaluation_report_degrades_history_then_weekly_then_logs(
 
     setting = seeded_session.get(AppSetting, AI_MAX_PROMPT_CHARS)
 
-    # 段階1（1500字）: 全件そのままでは上限超過（3448字）。履歴だけを外せば収まる
-    # （1443字）ため、履歴のみが外れ、週次要約・生ログは残る。
-    setting.value = "1500"
+    # 段階1（1700字）: 全件そのままでは上限超過（3577字）。履歴だけを外せば収まる
+    # （1572字）ため、履歴のみが外れ、週次要約・生ログは残る（2026-12-29、プロンプト
+    # 固定文面へですます調・Markdown不使用の指示を追加した分だけ各段階の字数が
+    # 129字増えたため、閾値を1500→1700へ調整。917字段階の閾値1200は変更不要）。
+    setting.value = "1700"
     seeded_session.flush()
     work_evaluation_service.generate_evaluation_report(
         seeded_session,

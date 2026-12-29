@@ -157,7 +157,7 @@ def _ensure_work_assignment(goal: Goal) -> None:
         )
 
 
-# --- 本文の組み立て（22.6のMarkdownテンプレート） ---
+# --- 本文の組み立て（22.6のテキスト形式テンプレート。Markdownではない） ---
 
 
 def _render_monthly_body(

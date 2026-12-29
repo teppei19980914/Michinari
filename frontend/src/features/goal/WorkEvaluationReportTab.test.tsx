@@ -19,6 +19,10 @@ vi.mock('../../api/closure', () => ({
 const getAiStatus = vi.hoisted(() => vi.fn())
 vi.mock('../../api/ai', () => ({ getAiStatus }))
 
+// ブラウザAPI（URL.createObjectURL）に直接触るため差し替える。
+const downloadBlob = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/downloadBlob', () => ({ downloadBlob }))
+
 const REPORT = {
   id: 1,
   work_assignment_id: 10,
@@ -127,6 +131,9 @@ describe('WorkEvaluationReportTab', () => {
     expect(await screen.findByDisplayValue('生成されたレポート本文')).toBeDefined()
 
     await user.click(screen.getByRole('button', { name: t('goals.workEvaluationReport.downloadButton') }))
+
+    expect(downloadBlob).toHaveBeenCalledOnce()
+    expect(downloadBlob.mock.calls[0][1]).toBe(`evaluation-report-${member.id}-${REPORT.id}.txt`)
   })
 
   it('saves edits to the review body', async () => {
