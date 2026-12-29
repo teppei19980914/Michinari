@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CUSTOM_COLUMN_WIDTH_REM,
   DEFAULT_COLUMN_WIDTH_REM,
+  GANTT_LABEL_WIDTH_MAX_REM,
   GANTT_LABEL_WIDTH_REM,
   ROW_ACTIONS_WIDTH_REM,
   buildColumnWidthsRem,
@@ -42,6 +43,12 @@ describe('buildColumnWidthsRem', () => {
 describe('GANTT_LABEL_WIDTH_REM', () => {
   it('表側の作業項目列と同じ幅にする（見た目の一貫性）', () => {
     expect(GANTT_LABEL_WIDTH_REM).toBe(DEFAULT_COLUMN_WIDTH_REM.title)
+  })
+})
+
+describe('GANTT_LABEL_WIDTH_MAX_REM', () => {
+  it('下限より大きい', () => {
+    expect(GANTT_LABEL_WIDTH_MAX_REM).toBeGreaterThan(GANTT_LABEL_WIDTH_REM)
   })
 })
 

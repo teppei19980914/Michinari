@@ -2248,7 +2248,10 @@
       "tooltip": {
         "planned": "Planned: {{start}} - {{end}}",
         "actual": "Actual: {{start}} - {{end}}",
-        "noActual": "Actual: none"
+        "noActual": "Actual: none",
+        "status": "Status: {{status}}",
+        "description": "Details: {{text}}",
+        "noDescriptionText": "(none)"
       }
     },
     "dailyReportSection": {

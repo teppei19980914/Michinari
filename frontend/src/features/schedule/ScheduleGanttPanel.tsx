@@ -1,8 +1,9 @@
 import { useMemo, useRef } from 'react'
+import { computeLabelColumnWidthRem } from 'schedule-gantt-shared'
 import { ScheduleGanttPanelHeaderRow } from './ScheduleGanttPanelHeaderRow'
 import { ScheduleGanttPanelRow } from './ScheduleGanttPanelRow'
 import { ScheduleOverlaidRows } from './ScheduleOverlaidRows'
-import { GANTT_LABEL_WIDTH_REM } from './scheduleColumnLayout'
+import { GANTT_LABEL_WIDTH_REM, GANTT_LABEL_WIDTH_MAX_REM } from './scheduleColumnLayout'
 import { ganttRelevantSignature, toGanttItems } from './scheduleGanttItemAdapter'
 import type { ScheduleDraftItem } from './scheduleDraftTypes'
 import { useScheduleGridGeometry } from './useScheduleGridGeometry'
@@ -34,7 +35,8 @@ function proposedBandFor(
  * 表示・非表示を切り替え）。行の高さは表側と同期しない（利用者確認済み、それぞれ独立した
  * 一覧でよい）ため、表側のスクロール位置や行の並びとは無関係に自前でスクロール・座標を
  * 持つ。座標の算出は表側と同じ`useScheduleGridGeometry`を使うが、固定エリアの幅は
- * ラベル列1列分（`GANTT_LABEL_WIDTH_REM`）のみ（行操作列・追加列は表側にしかない）。
+ * ラベル列1列分のみ（行操作列・追加列は表側にしかない）。幅自体は項目名の最大文字数に
+ * 応じて`computeLabelColumnWidthRem`で動的に決める（利用者指摘：長い項目名が見切れる）。
  */
 export function ScheduleGanttPanel({
   items,
@@ -54,6 +56,18 @@ export function ScheduleGanttPanel({
   const ganttRelevantKey = ganttRelevantSignature(items)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- ganttRelevantKeyが実質的な依存値
   const ganttItems = useMemo(() => toGanttItems(items), [ganttRelevantKey])
+
+  const titlesKey = items.map((item) => item.title).join('\n')
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- titlesKeyが実質的な依存値（項目名のみ）
+  const labelColumnWidthRem = useMemo(
+    () =>
+      computeLabelColumnWidthRem(
+        items.map((item) => item.title),
+        { minRem: GANTT_LABEL_WIDTH_REM, maxRem: GANTT_LABEL_WIDTH_MAX_REM },
+      ),
+    [titlesKey],
+  )
+
   const { range, dayWidthRem, ganttWidthRem, dayTypeRuns, todayLineLeftRem } =
     useScheduleGridGeometry(
       ganttItems,
@@ -62,13 +76,13 @@ export function ScheduleGanttPanel({
       ganttDayWidthMaxRem,
       holidayIsoDates,
       viewportWidthRem,
-      GANTT_LABEL_WIDTH_REM,
+      labelColumnWidthRem,
     )
   useScrollToToday(
     scrollRef,
     goToTodaySignal,
     viewportWidthRem,
-    GANTT_LABEL_WIDTH_REM,
+    labelColumnWidthRem,
     ganttWidthRem,
     todayLineLeftRem,
   )
@@ -85,6 +99,7 @@ export function ScheduleGanttPanel({
       ganttWidthRem={ganttWidthRem}
       today={today}
       proposedBand={proposedBandFor(item, proposedBandByItemId)}
+      labelColumnWidthRem={labelColumnWidthRem}
     />
   )
 
@@ -97,9 +112,10 @@ export function ScheduleGanttPanel({
           holidayIsoDates={holidayIsoDates}
           holidayYearFrom={holidayYearFrom}
           holidayYearTo={holidayYearTo}
+          labelColumnWidthRem={labelColumnWidthRem}
         />
         <ScheduleOverlaidRows
-          fixedAreaWidthRem={GANTT_LABEL_WIDTH_REM}
+          fixedAreaWidthRem={labelColumnWidthRem}
           dayTypeRuns={dayTypeRuns}
           todayLineLeftRem={todayLineLeftRem}
         >
@@ -108,7 +124,7 @@ export function ScheduleGanttPanel({
       </div>
 
       <ScheduleOverlaidRows
-        fixedAreaWidthRem={GANTT_LABEL_WIDTH_REM}
+        fixedAreaWidthRem={labelColumnWidthRem}
         dayTypeRuns={dayTypeRuns}
         todayLineLeftRem={todayLineLeftRem}
       >
