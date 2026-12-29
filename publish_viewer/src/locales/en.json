@@ -47,6 +47,12 @@
       "IN_PROGRESS": "In progress",
       "DONE": "Done",
       "CANCELLED": "Cancelled"
+    },
+    "tooltip": {
+      "status": "Status: {{status}}",
+      "plannedPeriod": "Planned: {{start}} - {{end}}",
+      "description": "Details: {{text}}",
+      "noDescriptionText": "(none)"
     }
   },
   "vocab": {

@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
-import { useScheduleGridGeometry, useViewportWidthRem } from 'schedule-gantt-shared'
+import { computeLabelColumnWidthRem, useScheduleGridGeometry, useViewportWidthRem } from 'schedule-gantt-shared'
 import { getGanttSnapshot } from '../../api/view'
 import { getToday } from '../../api/today'
 import { LoadingState } from '../../components/LoadingState'
@@ -13,7 +13,11 @@ import { PublishGanttTable } from './PublishGanttTable'
 import { GanttZoomControl, GANTT_ZOOM_DEFAULT } from './GanttZoomControl'
 import { toScheduleGanttItems } from './ganttItemMapping'
 
-const LABEL_COLUMN_WIDTH_REM = 8
+//: ラベル列幅の下限。短い項目名のうちはローカル版の既定値と揃え、見た目の密度を保つ
+//: （元はこの値のまま固定だったが、長い項目名が見切れる利用者指摘を受けて下限に変更し、
+//: `computeLabelColumnWidthRem`で実際の項目名に応じて動的に広げるようにした）。
+const LABEL_COLUMN_WIDTH_MIN_REM = 8
+const LABEL_COLUMN_WIDTH_MAX_REM = 20
 // ローカル版の既定値（backend/app/init/seed_data.py の app_setting
 // schedule.gantt_day_width_min_rem/max_rem）と同じ値にして、見た目の密度を揃える。
 // 公開ビューアには設定画面が無く、利用者ごとの変更はできない（D-06、閲覧専用）。
@@ -41,6 +45,11 @@ export function PublishGanttPage() {
   const today = todayQuery.data?.logical_date ?? FALLBACK_TODAY_ISO
   const holidayIsoDates = new Set(snapshot?.holidays ?? [])
   const items = toScheduleGanttItems(snapshot?.items ?? [])
+  const itemTitles = snapshot?.items.map((item) => item.title) ?? []
+  const titlesKey = itemTitles.join('\n')
+  const labelColumnOptions = { minRem: LABEL_COLUMN_WIDTH_MIN_REM, maxRem: LABEL_COLUMN_WIDTH_MAX_REM }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- titlesKeyが実質的な依存値（項目名のみ）
+  const labelColumnWidthRem = useMemo(() => computeLabelColumnWidthRem(itemTitles, labelColumnOptions), [titlesKey])
   // フックはReactのルール上、早期returnより前で常に同じ順序で呼ぶ必要がある（oxlint
   // react/rules-of-hooks）。データ未取得時はitems=[]のため計算結果は使われない。
   // ズーム（D-12）は1日あたりの幅の下限・上限に倍率を掛けるだけで実現する（データの
@@ -52,7 +61,7 @@ export function PublishGanttPage() {
     DAY_WIDTH_MAX_REM * zoomLevel,
     holidayIsoDates,
     viewportWidthRem,
-    LABEL_COLUMN_WIDTH_REM,
+    labelColumnWidthRem,
   )
 
   const backLink = (
@@ -114,7 +123,8 @@ export function PublishGanttPage() {
             dayTypeRuns={geometry.dayTypeRuns}
             todayLineLeftRem={geometry.todayLineLeftRem}
             today={today}
-            labelColumnWidthRem={LABEL_COLUMN_WIDTH_REM}
+            labelColumnWidthRem={labelColumnWidthRem}
+            holidayIsoDates={holidayIsoDates}
           />
           {showTable && <PublishGanttTable items={snapshot.items} />}
         </>

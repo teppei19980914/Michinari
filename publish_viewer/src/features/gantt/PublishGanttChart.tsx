@@ -1,6 +1,13 @@
-import { ScheduleGanttOverlay, type DateRangeIso, type DayTypeRun, type ScheduleGanttItemInput } from 'schedule-gantt-shared'
-import { t } from '../../locales/t'
+import {
+  ScheduleGanttDateHeader,
+  ScheduleGanttOverlay,
+  type DateRangeIso,
+  type DayTypeRun,
+  type ScheduleGanttItemInput,
+} from 'schedule-gantt-shared'
+import { getLocale, t } from '../../locales/t'
 import { PublishGanttRow } from './PublishGanttRow'
+import { buildGanttLabelTitle } from './ganttItemMapping'
 import type { GanttItem } from './ganttItemMapping'
 
 function LegendSwatch({ className, label }: { className: string; label: string }) {
@@ -13,7 +20,10 @@ function LegendSwatch({ className, label }: { className: string; label: string }
 }
 
 /** 凡例＋項目名カラム（固定）＋ガント帯（横スクロール）の2カラムレイアウト（単位3）。
- * `PublishGanttPage`から複雑度対策（CODING_RULES.md「保守性」）で分離した。 */
+ * `PublishGanttPage`から複雑度対策（CODING_RULES.md「保守性」）で分離した。ガント帯側の
+ * 日付見出し（`ScheduleGanttDateHeader`）の高さ（2段、h-5×2=h-10）と項目名列側の見出し
+ * スペーサーの高さを揃える必要がある（利用者指摘：公開ビューアには日付が見えず期間が
+ * 分かりづらい）。 */
 export function PublishGanttChart({
   snapshotItems,
   items,
@@ -24,6 +34,7 @@ export function PublishGanttChart({
   todayLineLeftRem,
   today,
   labelColumnWidthRem,
+  holidayIsoDates,
 }: {
   snapshotItems: GanttItem[]
   items: ScheduleGanttItemInput[]
@@ -34,6 +45,7 @@ export function PublishGanttChart({
   todayLineLeftRem: number
   today: string
   labelColumnWidthRem: number
+  holidayIsoDates: ReadonlySet<string>
 }) {
   return (
     <>
@@ -47,10 +59,13 @@ export function PublishGanttChart({
       </div>
       <div className="flex">
         <div style={{ width: `${labelColumnWidthRem}rem` }} className="flex shrink-0 flex-col">
+          <div className="flex h-10 items-center text-xs font-medium text-text-primary">
+            {t('gantt.table.title')}
+          </div>
           {snapshotItems.map((item) => (
             <div
               key={item.local_item_id}
-              title={item.title}
+              title={buildGanttLabelTitle(item)}
               className="flex h-8 items-center truncate text-sm text-text-primary"
             >
               {item.title}
@@ -58,18 +73,27 @@ export function PublishGanttChart({
           ))}
         </div>
         <div className="flex-1 overflow-x-auto">
-          <div className="relative" style={{ width: `${ganttWidthRem}rem` }}>
-            <ScheduleGanttOverlay dayTypeRuns={dayTypeRuns} todayLineLeftRem={todayLineLeftRem} />
-            <div className="flex flex-col">
-              {items.map((item, index) => (
-                <PublishGanttRow
-                  key={snapshotItems[index].local_item_id}
-                  item={item}
-                  rangeStartIso={range.startIso}
-                  dayWidthRem={dayWidthRem}
-                  today={today}
-                />
-              ))}
+          <div style={{ width: `${ganttWidthRem}rem` }}>
+            <ScheduleGanttDateHeader
+              rangeStartIso={range.startIso}
+              rangeEndIso={range.endIso}
+              dayWidthRem={dayWidthRem}
+              holidayIsoDates={holidayIsoDates}
+              locale={getLocale()}
+            />
+            <div className="relative" style={{ width: `${ganttWidthRem}rem` }}>
+              <ScheduleGanttOverlay dayTypeRuns={dayTypeRuns} todayLineLeftRem={todayLineLeftRem} />
+              <div className="flex flex-col">
+                {items.map((item, index) => (
+                  <PublishGanttRow
+                    key={snapshotItems[index].local_item_id}
+                    item={item}
+                    rangeStartIso={range.startIso}
+                    dayWidthRem={dayWidthRem}
+                    today={today}
+                  />
+                ))}
+              </div>
             </div>
           </div>
         </div>

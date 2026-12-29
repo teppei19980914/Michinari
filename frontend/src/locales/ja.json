@@ -2149,7 +2149,10 @@
       "tooltip": {
         "planned": "予定: {{start}}〜{{end}}",
         "actual": "実績: {{start}}〜{{end}}",
-        "noActual": "実績: なし"
+        "noActual": "実績: なし",
+        "status": "状況: {{status}}",
+        "description": "作業内容: {{text}}",
+        "noDescriptionText": "（未入力）"
       }
     },
     "dailyReportSection": {

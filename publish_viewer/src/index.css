@@ -16,6 +16,7 @@
   --text-primary: #111827; /* gray-900 */
   --text-secondary: #374151; /* gray-700 */
   --text-muted: #4b5563; /* gray-600 */
+  --text-faint: #6b7280; /* gray-500（frontend/src/index.cssの同名トークンと同じ値） */
   --text-disabled: #9ca3af; /* gray-400 */
 
   --accent: #2563eb; /* blue-600 */
@@ -46,6 +47,7 @@
     --text-primary: #f9fafb; /* gray-50 */
     --text-secondary: #d1d5db; /* gray-300 */
     --text-muted: #9ca3af; /* gray-400 */
+    --text-faint: #9ca3af; /* gray-400 */
     --text-disabled: #4b5563; /* gray-600 */
 
     --accent-muted-bg: color-mix(in oklab, var(--accent) 24%, var(--surface));
@@ -69,6 +71,7 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
   --color-text-disabled: var(--text-disabled);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { t } from '../../locales/t'
 import { ScheduleGanttPanelRow } from './ScheduleGanttPanelRow'
 import type { ScheduleDraftItem } from './scheduleDraftTypes'
 
@@ -26,6 +27,7 @@ function renderRow(overrides: Partial<Parameters<typeof ScheduleGanttPanelRow>[0
       ganttWidthRem={40}
       today="2026-11-23"
       proposedBand={null}
+      labelColumnWidthRem={10}
       {...overrides}
     />,
   )
@@ -50,5 +52,20 @@ describe('ScheduleGanttPanelRow', () => {
   it('修正案が無い行には点線の帯を表示しない', () => {
     renderRow({ proposedBand: null })
     expect(screen.queryByTestId('proposed-band')).toBe(null)
+  })
+
+  it('ラベル列の幅は呼び出し元が渡した値になる（利用者指摘：長い項目名が見切れる対策）', () => {
+    renderRow({ labelColumnWidthRem: 16 })
+    expect(screen.getByText('作業A').style.width).toBe('16rem')
+  })
+
+  it('ラベルにマウスオーバーすると作業内容・状況・予定期間のツールチップが見える', () => {
+    // ガント帯側（ScheduleGanttRow）も別途role="tooltip"を持つため、ラベル列側の
+    // ツールチップ（作業項目名を含む方）をテキスト内容で特定する。
+    renderRow()
+    const labelTooltip = screen
+      .getAllByRole('tooltip')
+      .find((el) => el.textContent?.includes(t('schedule.status.NOT_STARTED')))
+    expect(labelTooltip?.textContent).toContain('11/1')
   })
 })

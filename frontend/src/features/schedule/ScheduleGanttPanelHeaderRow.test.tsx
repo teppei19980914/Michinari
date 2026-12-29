@@ -16,6 +16,7 @@ describe('ScheduleGanttPanelHeaderRow', () => {
         holidayIsoDates={new Set()}
         holidayYearFrom={1955}
         holidayYearTo={2027}
+        labelColumnWidthRem={10}
       />,
     )
     expect(screen.getByText(t('schedule.columns.title'))).not.toBe(null)
@@ -30,8 +31,23 @@ describe('ScheduleGanttPanelHeaderRow', () => {
         holidayIsoDates={new Set()}
         holidayYearFrom={null}
         holidayYearTo={null}
+        labelColumnWidthRem={10}
       />,
     )
     expect(screen.getByText(t('schedule.gantt.uncoveredYearNotice', { year: 2026 }))).not.toBe(null)
+  })
+
+  it('ラベル見出しの幅は呼び出し元が渡した値になる', () => {
+    render(
+      <ScheduleGanttPanelHeaderRow
+        range={{ startIso: '2026-11-01', endIso: '2026-11-05' }}
+        dayWidthRem={2}
+        holidayIsoDates={new Set()}
+        holidayYearFrom={1955}
+        holidayYearTo={2027}
+        labelColumnWidthRem={16}
+      />,
+    )
+    expect(screen.getByText(t('schedule.columns.title')).style.width).toBe('16rem')
   })
 })

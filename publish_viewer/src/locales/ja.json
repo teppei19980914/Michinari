@@ -47,6 +47,12 @@
       "IN_PROGRESS": "進行中",
       "DONE": "完了",
       "CANCELLED": "中止"
+    },
+    "tooltip": {
+      "status": "状況: {{status}}",
+      "plannedPeriod": "予定: {{start}}〜{{end}}",
+      "description": "作業内容: {{text}}",
+      "noDescriptionText": "（未入力）"
     }
   },
   "vocab": {

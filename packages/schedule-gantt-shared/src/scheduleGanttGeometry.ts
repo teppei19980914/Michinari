@@ -116,6 +116,24 @@ export function computeTodayLineLeftRem(
 }
 
 /**
+ * 1日の種別判定（土曜/日曜祝日/平日）。`computeDayTypeRuns`（帯の区間化）と
+ * `ScheduleGanttDateHeader`（日の見出し1セルごとの背景色）の両方が同じ判定を使うため
+ * 共通化する（CODING_RULES.md「①DRYの原則」）。
+ */
+export function classifyDayType(
+  iso: string,
+  holidayIsoDates: ReadonlySet<string>,
+): 'saturday' | 'holiday' | null {
+  if (holidayIsoDates.has(iso) || getDay(parseISO(iso)) === 0) {
+    return 'holiday'
+  }
+  if (getDay(parseISO(iso)) === 6) {
+    return 'saturday'
+  }
+  return null
+}
+
+/**
  * 土日祝の網掛け（3.4「グリッド全体に1回だけ重ねて描く」）。日ごとのDOM要素ではなく、
  * 連続する同種の日をまとめた矩形（rem）のリストを返す（100行×数百日でも要素数は区間数のみ）。
  */
@@ -136,13 +154,7 @@ export function computeDayTypeRuns(
 
   const dayTypeAt = (dayOffset: number): 'saturday' | 'holiday' | null => {
     const iso = formatISO(addDays(parseISO(rangeStartIso), dayOffset), { representation: 'date' })
-    if (holidayIsoDates.has(iso) || getDay(parseISO(iso)) === 0) {
-      return 'holiday'
-    }
-    if (getDay(parseISO(iso)) === 6) {
-      return 'saturday'
-    }
-    return null
+    return classifyDayType(iso, holidayIsoDates)
   }
 
   const flush = (endOffsetExclusive: number) => {
