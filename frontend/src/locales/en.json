@@ -422,7 +422,7 @@
       "generateButton": "Generate evaluation report",
       "bodyLabel": "Evaluation report (review and edit the content)",
       "saveButton": "Save",
-      "downloadButton": "Download as Markdown",
+      "downloadButton": "Download as text",
       "historyTitle": "Generation history",
       "historyEmpty": "No generation history yet",
       "editedBadge": "Edited"

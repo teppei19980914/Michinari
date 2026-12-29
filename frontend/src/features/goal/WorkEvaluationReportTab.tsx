@@ -77,8 +77,8 @@ export function WorkEvaluationReportTab({ goal }: { goal: GoalDetailRead }) {
   const handleDownload = () => {
     /* v8 ignore next -- ダウンロードボタンはcurrentReportがあるときしか描画しないため到達しない。 */
     if (!currentReport) return
-    const blob = new Blob([bodyDraft], { type: 'text/markdown;charset=utf-8' })
-    downloadBlob(blob, `evaluation-report-${currentReport.member_id}-${currentReport.id}.md`)
+    const blob = new Blob([bodyDraft], { type: 'text/plain;charset=utf-8' })
+    downloadBlob(blob, `evaluation-report-${currentReport.member_id}-${currentReport.id}.txt`)
   }
 
   if (workAssignment?.role !== 'EVALUATOR') {

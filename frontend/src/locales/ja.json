@@ -383,7 +383,7 @@
       "generateButton": "評価レポートを生成",
       "bodyLabel": "評価レポート（内容を確認・修正してください）",
       "saveButton": "保存",
-      "downloadButton": "Markdownをダウンロード",
+      "downloadButton": "テキストをダウンロード",
       "historyTitle": "生成履歴",
       "historyEmpty": "まだ生成履歴はありません",
       "editedBadge": "編集済み"

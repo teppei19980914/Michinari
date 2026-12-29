@@ -59,14 +59,15 @@ def test_initial_prompt_templates_content_is_unchanged_by_the_file_split():
 
     ハッシュ値は意図した文面変更のたびに更新する（転記ミスではなく正規の改修であることを
     確認したうえで、本テスト実行時の実際の値へ置き換える）。直近の更新：2026-12-29で
-    `GOAL_RETROSPECTIVE_WORK_MONTHLY`（月次報告）の「記述上の注意」へ、ですます調への
-    統一・見出し以外でのMarkdown記法不使用の指示を追加したことに伴う（利用者依頼）。
+    `GOAL_RETROSPECTIVE_WORK_MONTHLY`（月次報告）・`EVALUATION_REPORT_WORK`（評価レポート）
+    の出力指示へ、ですます調への統一・見出し以外でのMarkdown記法不使用（評価レポートは
+    加えて見出しの`【】`形式統一）を追加したことに伴う（利用者依頼）。
     """
     concatenated = "".join(
         INITIAL_PROMPT_TEMPLATES[purpose] for purpose in sorted(INITIAL_PROMPT_TEMPLATES, key=str)
     )
     digest = hashlib.sha256(concatenated.encode("utf-8")).hexdigest()
-    assert digest == "eff31e8d92fc60d47eb299343158764eb8c5786a63ca115158ead4b91eae096d"
+    assert digest == "0b86fd8e41a80f0d1986a677a9753cfdc6ae22fea9760d580a0b88a19674167c"
 
 
 def test_run_all_is_idempotent_and_does_not_overwrite_customization(db_session):
