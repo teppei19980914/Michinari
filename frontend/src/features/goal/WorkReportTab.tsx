@@ -85,8 +85,8 @@ export function WorkReportTab({ goalId }: { goalId: number }) {
     /* v8 ignore next -- ダウンロードボタンは report があるときしか描画しないため到達しない。
        body / period_key を取り出すための型の絞り込みである（上の saveMutation と同じ）。 */
     if (!report) return
-    const blob = new Blob([report.body], { type: 'text/markdown;charset=utf-8' })
-    downloadBlob(blob, `monthly-${report.period_key}.md`)
+    const blob = new Blob([report.body], { type: 'text/plain;charset=utf-8' })
+    downloadBlob(blob, `monthly-${report.period_key}.txt`)
   }
 
   return (
