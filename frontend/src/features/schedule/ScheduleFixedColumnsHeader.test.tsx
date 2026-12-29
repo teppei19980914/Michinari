@@ -52,6 +52,11 @@ describe('ScheduleFixedColumnsHeader', () => {
     expect(renameInputs.map((input) => input.value)).toEqual(['メモ', '優先度'])
   })
 
+  it('固定列の見出しは横スクロールしても隠れないよう背景を不透明にする（利用者指摘、ガントパネルと同じ横展開）', () => {
+    renderHeader()
+    expect(screen.getByText(t('schedule.columns.title')).className).toContain('bg-surface-muted')
+  })
+
   it('最初の追加列は左へ移動できない、最後の追加列は右へ移動できない', () => {
     renderHeader()
     const leftButtons = screen.getAllByRole('button', {
