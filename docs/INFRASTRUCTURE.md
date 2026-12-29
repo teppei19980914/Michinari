@@ -10,6 +10,7 @@
 | v2.0 | 2026-12-03 | 単位7。**公開ビューアの配信方式を全面的に書き直し**：publish_server自身が同一オリジンで配信する構成（独自ドメイン不要、D-30）を既定とし、単位3の別オリジン構成（独自ドメイン必須）は選択肢として残した（1章・7章・9章・10章）。実際のデプロイ作業で判明した問題（Supabase接続のIPv6/Session pooler切替、RenderのBuild/Start Commandの取り違えやすさ）を反映 |
 | v2.1 | 2026-12-06 | 単位8（常時起動化とDB移行）。**DBをSupabaseからNeon（Freeプラン）へ移行**（D-34）。Render無料Web Serviceは、同じワークスペースの別サービスと750時間/月の枠を共有すること・15分アクセスが無いとスピンダウンすることを明記し、GitHub Actions＋外部cronによる起動維持を追加（1.3節新設、D-35）。既存`GET /health`（DBへSELECT 1）とは別に、DBに一切アクセスしない`GET /healthz`を新設し、Renderのヘルスチェック・起動維持cronの宛先をそちらに変更（D-31）。DB接続をプーリング接続・直接接続の2環境変数に分離（D-33）、Neonのscale to zeroと相性の良い接続プール設定を追加（D-32）。バックアップ方針を具体化（6章、週次pg_dump、D-37）。1・2・3・6・7章を更新。実装後のsecret-reviewerレビュー（CRITICAL）を受け、6章のバックアップ設計にGPG対称暗号化（`PUBLISH_BACKUP_PASSPHRASE`）を追加し、11章（開発Todo側）の利用者作業手順書にGitHub Actions Secrets登録手順を追加・再採番 |
 | v2.2 | 2026-12-27 | 開発Todo_Web版問題集・ガント充実_v1.0 単位B。問題集機能を作り直し、`published_quiz_question`・`quiz_answer_record`を廃止して`published_vocab_answer_record`へ置き換えたことに伴い、6章・11.1節のテーブル名を更新。本番（Render）環境でのテーブル行数確認（移行前提条件）は本書の対象外、同Todoの7章・9章を参照 |
+| v2.3 | 2026-12-29 | `PUBLISH_MAX_VOCAB_CARDS`の記載値が500件のまま実コード（`publish_server/app/config.py`の`max_vocab_cards`、既定600）と乖離していたドキュメント不整合を修正。あわせて開発Todo_Web公開_v1.0.md D-42〜D-44（単語帳の上限超過時のチャンク分割自動保存）の設計を6章に反映 |
 
 本ドキュメントは`publish_server/`（Web公開サービス、開発Todo_Web公開_v1.0 D-12）のサーバー構築者向け
 情報を記載する。既存のデスクトップアプリ（`backend/`）はローカル完結のため対象外（配布は
@@ -71,17 +72,19 @@ Render・Neonの無料/低コスト枠の条件は変わりやすいため、実
 | `PUBLISH_LOGIN_LOCKOUT_MINUTES` | ロック時間（分） | `15` |
 | `PUBLISH_SESSION_LIFETIME_HOURS` | セッションの有効期限（時間） | `24` |
 | `PUBLISH_MAX_SNAPSHOT_BYTES` | スナップショット1件あたりの最大サイズ（JSON化後、D-20） | `2097152`（2MB） |
-| `PUBLISH_MAX_VOCAB_CARDS` | 単語帳カード数上限（公開1件あたり、D-20） | `500` |
-| `PUBLISH_MAX_QUIZ_QUESTIONS` | 問題数上限（公開1件あたり、D-20） | `1000` |
+| `PUBLISH_MAX_VOCAB_CARDS` | 単語帳カードの分割保存チャンクサイズ（D-20・D-42）。超過分はエラーにせず、この件数ごとにサーバ側で複数チャンク行へ自動分割保存する（単位Web公開改訂、2026-12-29） | `600` |
 | `PUBLISH_MAX_FIELD_CHARS` | 1フィールドの文字数上限（D-20） | `2000` |
-| `PUBLISH_MAX_ANSWER_UPLOAD_BATCH_SIZE` | ローカル解答実績のWeb同期（単位4拡張）で1回のアップロードに含めてよい件数の上限（DoS対策、D-20と同じ考え方） | `1000` |
 | `PUBLISH_TODAY_BOUNDARY_HOUR` | 「今日」の論理日の境界時刻（UTC・0〜23、D-09）。ローカル側`CALENDAR_DAY_BOUNDARY_HOUR`とは異なり、複数利用者が同じプロセスを共有するためサーバ全体で1つの値とする | `0` |
 | `PUBLISH_LOG_LEVEL` | ログレベル | `INFO` |
 
 単位1計画時点の付録Aでは上記上限値を`MAX_SNAPSHOT_BYTES`／`MAX_SNAPSHOT_ITEMS`／`MAX_FIELD_CHARS`
 の3変数として想定していたが、単位2実装では既存の`PUBLISH_`プレフィックス（他の環境変数と同じ
-命名規則）に揃え、かつ単語帳カード数と問題数を別上限値として分離した（`MAX_SNAPSHOT_ITEMS`→
-`PUBLISH_MAX_VOCAB_CARDS`・`PUBLISH_MAX_QUIZ_QUESTIONS`の2変数）。
+命名規則）に揃えた（`MAX_SNAPSHOT_ITEMS`→`PUBLISH_MAX_VOCAB_CARDS`）。計画時点では単語帳カード数と
+問題数を別上限値（`PUBLISH_MAX_QUIZ_QUESTIONS`）に分離する想定だったが、単位B（開発Todo_Web版
+問題集・ガント充実_v1.0、2026-12-27）で問題集機能がInstantQuiz方式（事前生成せずカードから都度
+出題）に作り直され専用スナップショットが廃止されたことに伴い、`PUBLISH_MAX_QUIZ_QUESTIONS`・
+`PUBLISH_MAX_ANSWER_UPLOAD_BATCH_SIZE`（いずれも実コードに対応する設定が存在しない）は本書の
+記載漏れと判明したため削除した（2026-12-29、ドキュメント不整合の修正）。
 
 開発Todo_Web公開_v1.0.md 付録Aの計画段階では`SESSION_SECRET`（セッション署名・CSRFトークン
 生成用の秘密鍵）も環境変数として想定していたが、単位1の実装ではセッション・CSRFトークンとも

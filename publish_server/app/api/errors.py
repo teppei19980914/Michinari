@@ -21,7 +21,6 @@ from app.services.exceptions import (
     SnapshotNotFoundError,
     SnapshotTooLargeError,
     TokenNotFoundError,
-    TooManyItemsError,
     UsernameAlreadyExistsError,
     ValidationError,
     VocabCardNotFoundError,
@@ -36,7 +35,6 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     TokenNotFoundError: (status.HTTP_404_NOT_FOUND, "NOT_FOUND"),
     InvalidApiTokenError: (status.HTTP_401_UNAUTHORIZED, "API_TOKEN_INVALID"),
     SnapshotTooLargeError: (status.HTTP_400_BAD_REQUEST, "SNAPSHOT_TOO_LARGE"),
-    TooManyItemsError: (status.HTTP_400_BAD_REQUEST, "TOO_MANY_ITEMS"),
     SnapshotNotFoundError: (status.HTTP_404_NOT_FOUND, "NOT_FOUND"),
     VocabCardNotFoundError: (status.HTTP_404_NOT_FOUND, "NOT_FOUND"),
     DuplicateClientAnswerUuidError: (status.HTTP_400_BAD_REQUEST, "DUPLICATE_CLIENT_ANSWER_UUID"),
@@ -46,11 +44,8 @@ _FALLBACK = (status.HTTP_500_INTERNAL_SERVER_ERROR, "INTERNAL_ERROR")
 _logger = logging.getLogger(__name__)
 
 
-def _error_body(code: str, message: str, details: dict | None = None) -> dict:
-    body: dict = {"error": {"code": code, "message": message}}
-    if details is not None:
-        body["error"]["details"] = details
-    return body
+def _error_body(code: str, message: str) -> dict:
+    return {"error": {"code": code, "message": message}}
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -60,13 +55,7 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
         status_code, code = _STATUS_AND_CODE.get(type(exc), _FALLBACK)
         _logger.warning("業務エラー: code=%s status=%s message=%s", code, status_code, str(exc))
-        # TooManyItemsErrorは件数超過の具体的な値を利用者へ案内するため、固定文言の
-        # messageとは別に数値のみ（自由文字列ではない）をdetailsへ載せる（ローカル側
-        # app/services/publish_client_service.pyが読む）。
-        details = None
-        if isinstance(exc, TooManyItemsError):
-            details = {"actual_count": exc.actual_count, "max_count": exc.max_count}
-        return JSONResponse(status_code=status_code, content=_error_body(code, str(exc), details))
+        return JSONResponse(status_code=status_code, content=_error_body(code, str(exc)))
 
     @app.exception_handler(RequestValidationError)
     async def handle_request_validation_error(

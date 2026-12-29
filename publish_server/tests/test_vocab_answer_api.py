@@ -8,7 +8,14 @@ docstring参照）。
 """
 
 from app.constants.security import CSRF_HEADER_NAME
-from tests.publish_helpers import bearer_header, create_and_login, issue_api_token, publish_full_set
+from tests.publish_helpers import (
+    bearer_header,
+    create_and_login,
+    issue_api_token,
+    publish_full_set,
+    vocab_card,
+    vocab_payload,
+)
 
 
 def _answer_path(client) -> str:
@@ -156,6 +163,59 @@ def test_answering_after_unpublish_vocab_is_rejected(client):
     )
 
     assert response.status_code == 404
+
+
+# ---- 分割保存されたデッキへの回答（D-42） ---------------------------------------
+
+
+def test_answering_cards_in_different_chunks_is_recorded_correctly(client, monkeypatch):
+    """D-42：`local_deck_id`＋`local_card_id`から実際のチャンク行を解決して記録する。
+    別々のチャンクに属するカードへの回答が、それぞれ正しく記録されることを確認する。
+    """
+    csrf = create_and_login(client, "nancy")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
+    cards = [vocab_card(1), vocab_card(2)]
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(cards=cards), headers=headers)
+    deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+
+    response_1 = client.post(
+        f"/api/v1/view/vocab/{deck_id}/cards/1/answer",
+        json={"chosen_index": 0, "is_correct": True, "client_answer_uuid": "uuid-chunk-card-1"},
+        headers={CSRF_HEADER_NAME: csrf},
+    )
+    response_2 = client.post(
+        f"/api/v1/view/vocab/{deck_id}/cards/2/answer",
+        json={"chosen_index": 0, "is_correct": False, "client_answer_uuid": "uuid-chunk-card-2"},
+        headers={CSRF_HEADER_NAME: csrf},
+    )
+
+    assert response_1.status_code == 200
+    assert response_1.json() == {"answered_count": 1, "correct_count": 1}
+    assert response_2.status_code == 200
+    assert response_2.json() == {"answered_count": 1, "correct_count": 0}
+
+
+def test_answering_card_not_in_any_chunk_is_rejected(client, monkeypatch):
+    """D-42：どのチャンクにも属さない`local_card_id`への回答は拒否する（既存の
+    `VocabCardNotFoundError`をチャンク横断でも維持する）。"""
+    csrf = create_and_login(client, "oliver")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
+    cards = [vocab_card(1), vocab_card(2)]
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(cards=cards), headers=headers)
+    deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+
+    response = client.post(
+        f"/api/v1/view/vocab/{deck_id}/cards/999999/answer",
+        json={"chosen_index": 0, "is_correct": True, "client_answer_uuid": "uuid-chunk-missing"},
+        headers={CSRF_HEADER_NAME: csrf},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "NOT_FOUND"
 
 
 # ---- 認可境界（D-21、IDOR） ---------------------------------------------------
