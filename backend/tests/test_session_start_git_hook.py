@@ -320,6 +320,37 @@ def test_keeps_merged_branch_that_has_commits_outside_base(ws: Workspace) -> Non
     assert "基準ブランチに無い変更が残っています" in result.stdout
 
 
+def test_deletes_branch_whose_whole_diff_was_squash_merged_under_a_different_commit(
+    ws: Workspace,
+) -> None:
+    """GitHubの「Squash and merge」で前日ブランチの複数コミットが基準ブランチ上の1コミットに
+    まとまった場合、コミット単位でしか比較しない通常の判定（`git cherry`）では、基準ブランチ側に
+    一致するコミットが1つも無いため「未取り込み」に見えてしまう（2026-12-29、PR#127で
+    squashマージ済みのdev/2026-10-29が、後から同名ブランチのPR#177として再度開かれコンフリクト
+    だらけになった事故の再現）。ブランチ全体の差分のパッチIDが基準ブランチ上の1コミットと
+    一致すれば、マージ済みとして削除できることを確認する。
+    """
+    make_branch(ws.work, PREV_BRANCH, push=True)
+    git(ws.work, "checkout", "-q", PREV_BRANCH)
+    commit_file(ws.work, "feature.txt")
+
+    # 基準ブランチ側に、ブランチの差分と同一パッチIDを持つ「squashマージ」コミットを用意する
+    # （`create_pr` のPRタイトル規約 "<branch>: 日次変更" を含むコミットメッセージにする）。
+    git(ws.work, "checkout", "-q", "main")
+    commit_file(ws.work, "feature.txt")
+    git(ws.work, "commit", "--amend", "-q", "-m", f"{PREV_BRANCH}: 日次変更 (#1)")
+    git(ws.work, "push", "-q", "origin", "main")
+
+    first = run_hook(ws, FAKE_PR_STATE="MERGED")
+    assert current_branch(ws.work) == PREV_BRANCH
+    assert "削除を見送ります" in first.stdout
+
+    second = run_hook(ws, FAKE_PR_STATE="MERGED")
+    assert current_branch(ws.work) == f"dev/{TODAY}"
+    assert PREV_BRANCH not in branches(ws.work)
+    assert "ブランチ削除" in second.stdout
+
+
 def test_does_not_delete_the_branch_currently_checked_out(ws: Workspace) -> None:
     """マージ済みと確認できても、今チェックアウトしているブランチは削除しない
     （`git branch -D` が失敗するうえ、作業中の可能性があるため）。"""

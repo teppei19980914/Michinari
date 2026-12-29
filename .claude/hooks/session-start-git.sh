@@ -49,6 +49,15 @@
 #     古い（別件で放置されていた）ブランチへ切り替わってしまった（2026-12-27）。印には
 #     判定時点のコミットハッシュも記録し、現在のHEADと食い違えば印を無効として候補へ
 #     戻す。
+#   - 「基準ブランチへの到達」でも「コミット単位のcherry判定」でも検知できない取り込み済み
+#     ブランチがある。GitHubの「Squash and merge」で複数コミットを1つにまとめると、基準
+#     ブランチ側には元のコミットと一致するパッチIDを持つコミットが1つも残らないため、
+#     cherry判定は全コミットを「未取り込み」と誤判定する。削除されずに残ったブランチへ
+#     後日さらにPRが作られると、見かけ上コンフリクトだらけのPRになる（2026-12-29、PR#127で
+#     squashマージ済みのdev/2026-10-29がPR#177として再度開かれた）。ブランチ全体の差分の
+#     パッチID（`git diff <マージベース> <ブランチ>` の結果を`git patch-id`で正規化したもの）
+#     と、基準ブランチ上でタイトルにブランチ名を含むコミット（`create_pr`のPRタイトル
+#     規約に合わせた検索）単体の差分のパッチIDを比較し、完全一致すれば取り込み済みとみなす。
 
 set -u
 
@@ -274,7 +283,10 @@ create_pr() {
 
 # 内容が基準ブランチに含まれるか（マージ済みの判定）。
 #   - HEAD が基準ブランチに到達済み（通常のマージ）、または
-#   - 基準ブランチにない変更（git cherry の '+'）が1つも無い（squash マージ等）
+#   - 基準ブランチにない変更（git cherry の '+'）が1つも無い（コミット単位のrebase統合等）、または
+#   - ブランチ全体の差分（マージベース以降の合算）が、基準ブランチ上の1コミットの差分と
+#     パッチIDで完全一致する（GitHubの「Squash and merge」で複数コミットが1つにまとまった場合。
+#     cherry はコミット単位でしか比較しないため、この場合は検知できない）
 # 基準ブランチの取得に失敗していれば判定できないため「含まれない」（削除しない）側に倒す。
 is_merged_into_base() {
   local branch="$1" head
@@ -283,10 +295,28 @@ is_merged_into_base() {
   if git merge-base --is-ancestor "$head" "origin/$BASE_BRANCH"; then
     return 0
   fi
-  if git cherry "origin/$BASE_BRANCH" "$branch" 2>/dev/null | grep -q '^+'; then
-    return 1
+  if ! git cherry "origin/$BASE_BRANCH" "$branch" 2>/dev/null | grep -q '^+'; then
+    return 0
   fi
-  return 0
+  is_squash_merged_into_base "$branch" "$head"
+}
+
+# ブランチ全体の差分（マージベース以降の合算）のパッチIDが、基準ブランチ上で
+# タイトルにブランチ名を含むコミット（`create_pr` のPRタイトル規約 "<branch>: 日次変更" に
+# 由来するsquashマージコミットを想定）単体の差分のパッチIDと一致するかを調べる。
+is_squash_merged_into_base() {
+  local branch="$1" head="$2" merge_base branch_patch_id candidate candidate_patch_id
+  merge_base="$(git merge-base "$head" "origin/$BASE_BRANCH" 2>/dev/null)" || return 1
+  branch_patch_id="$(git diff "$merge_base" "$head" | git patch-id --stable 2>/dev/null | awk '{print $1}')"
+  [ -z "$branch_patch_id" ] && return 0
+  while IFS= read -r candidate; do
+    [ -z "$candidate" ] && continue
+    candidate_patch_id="$(git diff "${candidate}^" "$candidate" 2>/dev/null | git patch-id --stable 2>/dev/null | awk '{print $1}')"
+    if [ -n "$candidate_patch_id" ] && [ "$candidate_patch_id" = "$branch_patch_id" ]; then
+      return 0
+    fi
+  done < <(git log "origin/$BASE_BRANCH" --fixed-strings --grep="$branch" --format=%H 2>/dev/null)
+  return 1
 }
 
 delete_branch() {
