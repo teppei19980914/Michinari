@@ -1,6 +1,7 @@
 import { getDay, parseISO } from 'date-fns'
 import { describe, expect, it } from 'vitest'
 import {
+  classifyDayType,
   computeActualBandRange,
   computeBandRem,
   computeDayTypeRuns,
@@ -149,6 +150,26 @@ describe('computeActualBandRange', () => {
 describe('computeTodayLineLeftRem', () => {
   it('表示期間の開始日からの位置に、セル幅の半分を加えた位置を返す', () => {
     expect(computeTodayLineLeftRem('2026-11-01', '2026-11-04', 2)).toBe(7)
+  })
+})
+
+describe('classifyDayType', () => {
+  it('祝日データに含まれる日はholidayを返す', () => {
+    expect(classifyDayType('2026-11-03', new Set(['2026-11-03']))).toBe('holiday')
+  })
+
+  it('祝日データに無い日曜もholidayを返す', () => {
+    expect(getDay(parseISO('2026-11-01'))).toBe(0)
+    expect(classifyDayType('2026-11-01', new Set())).toBe('holiday')
+  })
+
+  it('土曜はsaturdayを返す', () => {
+    expect(getDay(parseISO('2026-11-07'))).toBe(6)
+    expect(classifyDayType('2026-11-07', new Set())).toBe('saturday')
+  })
+
+  it('平日はnullを返す', () => {
+    expect(classifyDayType('2026-11-02', new Set())).toBeNull()
   })
 })
 
