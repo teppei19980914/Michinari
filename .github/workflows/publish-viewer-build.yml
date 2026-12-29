@@ -1,0 +1,82 @@
+# 公開ビューア（publish_viewer/）の自動ビルド（開発Todo_Web公開_v1.0 単位7、
+# docs/OPERATIONS/07_デプロイ/7.7_Web公開サービスのデプロイ.md参照）。
+#
+# publish_serverのホスティング先（Render Python Native Environment）にはNode.js/npmが
+# 無い前提のため（`publish_server/scripts/build_viewer.py`冒頭docstring参照）、Renderの
+# ビルドコマンド（`uv sync --no-dev && uv run alembic upgrade head`）はビューアをビルド
+# しない。このワークフローがNode.jsのあるGitHub Actionsランナー上でビルドを代行し、結果
+# （`publish_server/static_viewer/`・`publish_viewer/src/types/api.d.ts`）をmainへ直接
+# コミットする。このpushがRenderのAuto-Deploy（Settings→Deploy、On Commit・branch main、
+# 2026-12-29利用者確認）を起動し、最新の公開ビューアが配信される。
+#
+# mainは保護ブランチではない（`gh api repos/<owner>/<repo>/branches/main/protection`で
+# 404を確認、2026-12-29）ため、既定のGITHUB_TOKEN（contents: write）でのpushが通る。
+# GITHUB_TOKENによるpushは他のpushトリガーworkflowを連鎖起動しない
+# （一次ソース: https://docs.github.com/en/actions/using-workflows/triggering-a-workflow
+# 「events triggered by the GITHUB_TOKEN will not create a new workflow run」）ため無限
+# ループの心配は無いが、念のためコミットメッセージにも`[skip ci]`を入れ、かつトリガーの
+# pathsからも本ワークフローが生成するパス（static_viewer/・api.d.ts）自体は除外してある
+# （多重の安全策、CLAUDE.md「実行には慎重に」の方針）。
+#
+# このワークフローが停止・失敗している場合の手動フォールバック：
+# `cd publish_server && uv run python scripts/build_viewer.py` を実行しコミットする
+# （手順は上記OPERATIONS.mdを参照）。`build_viewer.py`自体は削除しない（DRYの原則：
+# このワークフローも同じスクリプトを呼び出すだけで、ビルド手順を複製しない）。
+
+name: publish-viewer build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "publish_viewer/**"
+      - "publish_server/scripts/build_viewer.py"
+      - "publish_server/scripts/export_openapi.py"
+      - "publish_server/app/constants/paths.py"
+      - "publish_server/app/main.py"
+  workflow_dispatch: {}
+
+concurrency:
+  group: publish-viewer-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-commit:
+    name: ビューアをビルドし static_viewer/ を更新
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.jsをセットアップ
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: uv（Python）をセットアップ
+        # 公式README（https://github.com/astral-sh/setup-uv ）推奨のSHA固定方式。
+        # `@v5`等の短縮メジャータグは提供されていない（2026-12-29確認、タグ一覧は
+        # フルバージョン`vX.Y.Z`のみ）。
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: ビューアをビルドして static_viewer/ へ配置
+        working-directory: publish_server
+        run: uv run python scripts/build_viewer.py
+
+      - name: 差分があればコミット・push
+        run: |
+          set -euo pipefail
+          git add publish_server/static_viewer publish_viewer/src/types/api.d.ts
+          if git diff --cached --quiet; then
+            echo "変更なし。コミットをスキップします"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(publish_viewer): ビューアの自動ビルドを反映 [skip ci]"
+          git push

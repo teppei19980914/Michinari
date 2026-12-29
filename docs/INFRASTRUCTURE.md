@@ -206,7 +206,7 @@ artifactへアップロードする（secret-reviewerレビュー2026-12-06指�
    cd publish_server
    uv run python scripts/build_viewer.py
    ```
-   （`publish_server/static_viewer/`が生成される。これをコミットしてpushする。`VITE_API_BASE_URL`は設定しない＝相対パスのまま同一オリジンで通信する。ビューアの画面を更新するたびに、このスクリプトを再実行してコミットし直す必要がある）
+   （`publish_server/static_viewer/`が生成される。これをコミットしてpushする。`VITE_API_BASE_URL`は設定しない＝相対パスのまま同一オリジンで通信する。これは初回構築のみの手順：以降`publish_viewer/`に変更がある`main`へのマージは`.github/workflows/publish-viewer-build.yml`（2026-12-29新設、`docs/OPERATIONS/07_デプロイ/7.7`参照）が自動でこのスクリプトを実行しコミットするため、手動での再実行は不要）
 4. Renderで新規Web Serviceを作成し、`publish_server/`をルートディレクトリ（Root Directory）に指定する（Python Native Environment、Dockerfile不要。D-15は「Dockerfileなしで進める」で確定済み、2026-12-01利用者確認）。**以下の2つの入力欄を取り違えないこと**（実際のデプロイ作業で取り違えによる失敗が発生したため強調する）：
 
    | 項目 | 値 |
