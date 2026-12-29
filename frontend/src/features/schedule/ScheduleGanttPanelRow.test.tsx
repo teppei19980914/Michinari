@@ -60,8 +60,12 @@ describe('ScheduleGanttPanelRow', () => {
   })
 
   it('ラベルにマウスオーバーすると作業内容・状況・予定期間のツールチップが見える', () => {
+    // ガント帯側（ScheduleGanttRow）も別途role="tooltip"を持つため、ラベル列側の
+    // ツールチップ（作業項目名を含む方）をテキスト内容で特定する。
     renderRow()
-    expect(screen.getByRole('tooltip').textContent).toContain(t('schedule.status.NOT_STARTED'))
-    expect(screen.getByRole('tooltip').textContent).toContain('11/1')
+    const labelTooltip = screen
+      .getAllByRole('tooltip')
+      .find((el) => el.textContent?.includes(t('schedule.status.NOT_STARTED')))
+    expect(labelTooltip?.textContent).toContain('11/1')
   })
 })
