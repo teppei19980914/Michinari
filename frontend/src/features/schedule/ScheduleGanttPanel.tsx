@@ -57,16 +57,11 @@ export function ScheduleGanttPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps -- ganttRelevantKeyが実質的な依存値
   const ganttItems = useMemo(() => toGanttItems(items), [ganttRelevantKey])
 
-  const titlesKey = items.map((item) => item.title).join('\n')
+  const itemTitles = items.map((item) => item.title)
+  const titlesKey = itemTitles.join('\n')
+  const labelColumnOptions = { minRem: GANTT_LABEL_WIDTH_REM, maxRem: GANTT_LABEL_WIDTH_MAX_REM }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- titlesKeyが実質的な依存値（項目名のみ）
-  const labelColumnWidthRem = useMemo(
-    () =>
-      computeLabelColumnWidthRem(
-        items.map((item) => item.title),
-        { minRem: GANTT_LABEL_WIDTH_REM, maxRem: GANTT_LABEL_WIDTH_MAX_REM },
-      ),
-    [titlesKey],
-  )
+  const labelColumnWidthRem = useMemo(() => computeLabelColumnWidthRem(itemTitles, labelColumnOptions), [titlesKey])
 
   const { range, dayWidthRem, ganttWidthRem, dayTypeRuns, todayLineLeftRem } =
     useScheduleGridGeometry(

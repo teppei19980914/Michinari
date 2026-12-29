@@ -46,15 +46,10 @@ export function PublishGanttPage() {
   const holidayIsoDates = new Set(snapshot?.holidays ?? [])
   const items = toScheduleGanttItems(snapshot?.items ?? [])
   const itemTitles = snapshot?.items.map((item) => item.title) ?? []
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- itemTitlesは依存配列と内容が一致する
-  const labelColumnWidthRem = useMemo(
-    () =>
-      computeLabelColumnWidthRem(itemTitles, {
-        minRem: LABEL_COLUMN_WIDTH_MIN_REM,
-        maxRem: LABEL_COLUMN_WIDTH_MAX_REM,
-      }),
-    [itemTitles.join('\n')],
-  )
+  const titlesKey = itemTitles.join('\n')
+  const labelColumnOptions = { minRem: LABEL_COLUMN_WIDTH_MIN_REM, maxRem: LABEL_COLUMN_WIDTH_MAX_REM }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- titlesKeyが実質的な依存値（項目名のみ）
+  const labelColumnWidthRem = useMemo(() => computeLabelColumnWidthRem(itemTitles, labelColumnOptions), [titlesKey])
   // フックはReactのルール上、早期returnより前で常に同じ順序で呼ぶ必要がある（oxlint
   // react/rules-of-hooks）。データ未取得時はitems=[]のため計算結果は使われない。
   // ズーム（D-12）は1日あたりの幅の下限・上限に倍率を掛けるだけで実現する（データの

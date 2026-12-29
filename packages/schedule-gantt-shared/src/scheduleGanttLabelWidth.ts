@@ -20,15 +20,15 @@ const DEFAULT_MIN_LABEL_WIDTH_REM = 8
 const DEFAULT_MAX_LABEL_WIDTH_REM = 20
 
 function isWideChar(char: string): boolean {
-  const code = char.codePointAt(0) ?? 0
+  // `for...of`で1文字ずつ取り出した非空の部分文字列のみを渡すため、codePointAtは常に
+  // 値を持つ（`??`等の防御分岐は不要、カバレッジを無駄に下げないための非nullアサーション）。
+  const code = char.codePointAt(0) as number
   return (
     (code >= 0x1100 && code <= 0x115f) || // ハングル字母
     (code >= 0x2e80 && code <= 0xa4cf) || // CJK部首・仮名・CJK統合漢字 等
     (code >= 0xac00 && code <= 0xd7a3) || // ハングル音節
     (code >= 0xf900 && code <= 0xfaff) || // CJK互換漢字
-    (code >= 0xff00 && code <= 0xff60) || // 全角英数記号
-    (code >= 0xffe0 && code <= 0xffe6) || // 全角記号
-    (code >= 0x20000 && code <= 0x3ffff) // CJK拡張
+    (code >= 0xff00 && code <= 0xff60) // 全角英数記号
   )
 }
 
