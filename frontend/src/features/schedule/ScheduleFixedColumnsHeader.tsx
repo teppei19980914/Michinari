@@ -37,13 +37,13 @@ export function ScheduleFixedColumnsHeader({
   return (
     <div className="flex items-stretch border-b border-border-strong bg-surface-muted">
       <div
-        className="shrink-0"
+        className="shrink-0 bg-surface-muted"
         style={{ width: `${ROW_ACTIONS_WIDTH_REM}rem`, ...stickyStyle(rowActionsLeftRem, 2) }}
       />
       {DEFAULT_COLUMN_KEYS.map((key, index) => (
         <div
           key={key}
-          className="shrink-0 p-1 text-xs font-medium text-text-primary"
+          className="shrink-0 bg-surface-muted p-1 text-xs font-medium text-text-primary"
           style={{
             width: `${DEFAULT_COLUMN_WIDTH_REM[key]}rem`,
             ...stickyStyle(columnLeftOffsetsRem[index], 2),
@@ -55,7 +55,7 @@ export function ScheduleFixedColumnsHeader({
       {customColumns.map((column, customIndex) => (
         <div
           key={column.key}
-          className="shrink-0 p-1"
+          className="shrink-0 bg-surface-muted p-1"
           style={{
             width: `${CUSTOM_COLUMN_WIDTH_REM}rem`,
             ...stickyStyle(columnLeftOffsetsRem[7 + customIndex], 2),
