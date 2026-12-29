@@ -130,6 +130,50 @@ describe('PublishGanttPage', () => {
     expect(screen.getByText('2026-01-10')).not.toBe(null)
   })
 
+  it('日付見出し（年月・日）を表示する（利用者指摘：期間が視覚的に分からない）', async () => {
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(ganttDetailFixture())
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+    expect(await screen.findByText('資格A')).not.toBe(null)
+    expect(screen.getByText('2026年1月')).not.toBe(null)
+    expect(screen.getByText('1')).not.toBe(null)
+    expect(screen.getByText('10')).not.toBe(null)
+  })
+
+  it('項目名が長い場合はラベル列の幅が項目名に合わせて広がる（利用者指摘：見切れる）', async () => {
+    const longTitle = 'フェーズ1：受験資格の獲得＆学習計画の確定（とても長い項目名）'
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(
+      ganttDetailFixture({ items: [{ ...ganttDetailFixture().items[0], title: longTitle }] }),
+    )
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+
+    const label = await screen.findByText(longTitle)
+    const columnWidth = label.parentElement?.style.width ?? ''
+    const widthRem = Number(columnWidth.replace('rem', ''))
+    expect(widthRem).toBeGreaterThan(8)
+  })
+
+  it('ラベル列にマウスオーバーすると作業内容・状況・予定期間を含むツールチップが見える', async () => {
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(
+      ganttDetailFixture({
+        items: [
+          {
+            ...ganttDetailFixture().items[0],
+            description: '過去問を解く',
+          },
+        ],
+      }),
+    )
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+
+    const label = await screen.findByText('第1章')
+    expect(label.title).toContain('過去問を解く')
+    expect(label.title).toContain('2026-01-01')
+    expect(label.title).toContain('進行中')
+  })
+
   it('ズームスライダーを操作すると1日あたりの幅が変わる（D-12）', async () => {
     vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(ganttDetailFixture())
     vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
