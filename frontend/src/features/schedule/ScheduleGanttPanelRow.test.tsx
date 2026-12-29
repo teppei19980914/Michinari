@@ -59,6 +59,14 @@ describe('ScheduleGanttPanelRow', () => {
     expect(screen.getByText('作業A').style.width).toBe('16rem')
   })
 
+  it('ラベル列は横スクロールしても隠れないようsticky固定かつ背景を不透明にする（利用者指摘）', () => {
+    renderRow()
+    const label = screen.getByText('作業A')
+    expect(label.style.position).toBe('sticky')
+    expect(label.style.left).toBe('0rem')
+    expect(label.className).toContain('bg-surface')
+  })
+
   it('ラベルにマウスオーバーすると作業内容・状況・予定期間のツールチップが見える', () => {
     // ガント帯側（ScheduleGanttRow）も別途role="tooltip"を持つため、ラベル列側の
     // ツールチップ（作業項目名を含む方）をテキスト内容で特定する。

@@ -37,6 +37,23 @@ describe('ScheduleGanttPanelHeaderRow', () => {
     expect(screen.getByText(t('schedule.gantt.uncoveredYearNotice', { year: 2026 }))).not.toBe(null)
   })
 
+  it('ラベル見出しは横スクロールしても隠れないようsticky固定かつ背景を不透明にする（利用者指摘）', () => {
+    render(
+      <ScheduleGanttPanelHeaderRow
+        range={{ startIso: '2026-11-01', endIso: '2026-11-05' }}
+        dayWidthRem={2}
+        holidayIsoDates={new Set()}
+        holidayYearFrom={1955}
+        holidayYearTo={2027}
+        labelColumnWidthRem={10}
+      />,
+    )
+    const label = screen.getByText(t('schedule.columns.title'))
+    expect(label.style.position).toBe('sticky')
+    expect(label.style.left).toBe('0rem')
+    expect(label.className).toContain('bg-surface-muted')
+  })
+
   it('ラベル見出しの幅は呼び出し元が渡した値になる', () => {
     render(
       <ScheduleGanttPanelHeaderRow

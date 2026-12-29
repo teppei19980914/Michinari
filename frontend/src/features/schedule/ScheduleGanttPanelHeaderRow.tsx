@@ -22,7 +22,7 @@ export function ScheduleGanttPanelHeaderRow({
   return (
     <div className="flex items-stretch border-b border-border-strong bg-surface-muted">
       <div
-        className="shrink-0 p-1 text-xs font-medium text-text-primary"
+        className="shrink-0 bg-surface-muted p-1 text-xs font-medium text-text-primary"
         style={{ width: `${labelColumnWidthRem}rem`, ...stickyStyle(0, 2) }}
       >
         {t('schedule.columns.title')}
