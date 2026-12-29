@@ -17,6 +17,8 @@
 | v1.12 | 2026-12-07 | 前回セッションで自動化ツールの権限判定（Sensitive Information Leakage／Undermining Oversight）により作成できなかった`.github/workflows/publish-server-backup.yml`を、利用者の明示的な指示を受けて新しいセッションで作成。内容はこれまでドキュメントへ提示していたGPG対称暗号化付きの設計のまま（`docker run -e`での接続文字列渡し・`--no-password`オプション・Docker/PostgreSQL公式ドキュメントの引用コメントも含む）。`docs/INFRASTRUCTURE.md` 6章・`docs/開発Todo_Web公開_v1.0.md`（本節・11章手順8）・`docs/OPERATIONS/07_デプロイ/7.7`の「未作成」状態表記をすべて「作成済み」へ更新。これにより単位8のソースコード・ワークフロー実装はすべて完了し、残る作業は利用者によるGitHub Secrets登録・デプロイ・動作確認（11章手順1〜13）のみとなった |
 | v1.14 | 2026-12-11 | D-04・D-27の追加改訂を実装。利用者から「PMP試験目標でガントチャートだけ公開されていない」との報告を受けて調査した結果、原因は不具合ではなくUIの不備（GANTT/VOCABが同じ目標名の行として並列表示され判別できない）と判明。これを機に利用者と設計を協議し、(1) D-04改訂：公開機能を**EXAM×ACTIVE限定**に変更（仕事目標・読書目標・非ACTIVEのEXAM目標は候補一覧にすら含めない。境界検証として`PUBLISH_TARGET_NOT_ELIGIBLE`をバックエンドにも新設）、(2) D-27改訂：自動公開停止のトリガーに**一時停止**を追加（ACTIVE限定〈D-04改訂〉と整合させるため）。公開停止は「個別のチェックを外した状態で公開する」操作では発生しないため、個別の「公開停止」ボタンは維持。一時停止・完了・中断いずれも、対象目標にWeb公開中のデータがある場合は確認ダイアログに公開停止＋Web上のデータの物理削除を警告する文言を重ねて表示する（新規共通ロケール`goals.publishCascadeWarning`、一時停止には新規`PauseConfirmModal`を追加）。フロントエンドは目標一覧→目標ごとの詳細設定（ガント・単語帳が既定で両方選択済み）→確認→公開の2階層UIへ再設計（`PublishTargetsSection`・`usePublishTargets`／`usePublishTargetMutations`・`PublishGoalRow`・`publishTargetKey.ts`の`groupTargetsByGoal`等）。本セッション中に発生したインシデント（作業ブランチ`dev/2026-11-11`が`origin/main`から213コミット遅れていたまま放置されていた）を受け、「作業着手前に`origin/main`の最新性を確認し、確認できなければ開発しない」旨をCLAUDE.md・OPERATIONS.mdへ標準ルールとして追記した上で、最新の`main`から本ブランチ（`dev/2026-12-11`）を作り直して本改訂を実装した。影響範囲（`is_work_goal`フィールド除去に伴うフロントエンド型・テストの追従、OpenAPI型再生成、ロケールキー整理）を確認し、backend・frontend双方の既存テストが全件合格することを確認済み（新規テスト追加分を含む）。詳細は6.21（SC-23）参照 |
 | v1.13 | 2026-12-07 | 11章手順9（動作確認）の実施中、利用者がログイン情報の登録でWeb接続に失敗する不具合が発生。`michinari.log`の調査により、`backend/app/services/publish_url_validation.py`のSSRF対策（`validate_server_url`）が原因と判明（D-40）。修正をPR #170で`main`へマージ済み。マージ後のコミット前チェックで、本修正とは無関係な既存バグ2件（`test_api_schedule_revision.py`6件・`test_publish_client_service.py`の`ruff F811`重複定義2件、D-41）を発見し、backend全体の`ruff check .`→`pytest`を合格させるため両方修正（固定日付リテラルを動的日付へ統一／重複テストの削除）。11章手順9の実施者（利用者）は本修正後に再度動作確認を行う |
+| v1.15 | 2026-12-29 | 利用者から「単語帳の公開が件数上限（600件、現在898件）で失敗する」との報告を受け、調査・設計協議を実施。上限（D-20）はDoS対策として維持しつつ、publish_server側が超過分を複数チャンク（`published_vocab_deck.chunk_index`）へ自動分割保存し、公開ビューアでは1つの統合された単語帳として見せる方針で合意（D-42〜D-44、`/threat-model`スキルによるSTRIDE分析を5章へ反映）。本版時点ではソースコード変更なし（設計のみ、実装は次版で反映）。あわせて`docs/INFRASTRUCTURE.md`の単語帳上限値記載（500件のまま）が実コード（`publish_server/app/config.py`の`max_vocab_cards`、既定600）と乖離していたドキュメント不整合を発見、本版で修正した |
+| v1.16 | 2026-12-29 | 単位10（D-42〜D-44）のソースコード実装を反映。publish_server・backend・frontendいずれも全件合格・カバレッジ100%、`ruff check .`合格を確認済み。詳細は7章単位10節参照 |
 
 本書はミチナリ v3.0.0「Web公開機能（MVP）」の実装前調査・設計・開発Todoである。本セッションでは
 ソースコード・依存パッケージ・移行ファイルの変更は一切行っていない（調査結果とドキュメント作成のみ）。
@@ -100,6 +102,9 @@
 | D-39 | 新環境（Neon・`/healthz`・起動維持cron）の安定稼働を利用者が確認した後に、元のSupabaseプロジェクトを削除する。~~削除のタイミング・判断基準は要確認~~ → **2026-12-06利用者確認済み：移行直後（11章手順9の動作確認が通った直後）に削除する**。D-38のロールバック手順は、この削除より前の時点でのみ有効（削除後は新規Supabaseプロジェクトの再作成が必要になる） | 利用者決定事項 |
 | D-40 | 11章手順9の実機動作確認中、IPv6専用ネットワーク（DNS64リゾルバがRender等IPv4専用ホストへの経路をRFC 6052 Well-Known Prefix〔`64:ff9b::/96`〕のIPv4埋め込みIPv6アドレスとして合成する環境）から接続すると、`validate_server_url`のSSRF対策が正規の公開IPv4ホストを内部アドレスと誤認し拒否していた。埋め込まれた末尾32bitのIPv4アドレスを取り出して同じ基準で再判定するよう`backend/app/services/publish_url_validation.py`を修正（PR #170） | [RFC 6052](https://www.rfc-editor.org/rfc/rfc6052) §3.1、[Python公式`ipaddress.IPv6Address.is_reserved`](https://docs.python.org/3/library/ipaddress.html#ipaddress.IPv6Address.is_reserved)。実機で`nslookup`により`64:ff9b::d818:3912`等がRenderの実アドレス`216.24.57.18`等を指すことを確認済み |
 | D-41 | デグレ確認で、本単位（単位8）・D-40とは無関係な既存の不具合2件を発見。Stop Hookのコミット前チェック（CLAUDE.md「デプロイチェック」：backend全体の`ruff check .`→`pytest`）が通らない状態だったため、**両方修正した**：(1) `tests/test_api_schedule_revision.py`の6件が失敗 — 原因は`2026-12-01`〜`2026-12-15`の固定日付リテラルが、`NOT_STARTED`行の「新しい予定開始日は本日以降」制約（`app/services/schedule_revision_service.py`の`_invalid_planned_date_reason`）に対し、実際のカレンダー日付（2026-12-07）が追いついたことで過去日と判定され失敗していた。同ファイル内に既に記録されていた過去の同種の不具合（PR #148）と同じ原因・同じ対策で、`dt.date.today()`基準の動的な日付（`_ITEM_START_ISO`等）へ統一し解消。(2) `tests/test_publish_client_service.py`の289〜298行目と301〜332行目に同一の2テストが丸ごと重複しており（`ruff check .`の`F811`で検出）、後者（`timeout_seconds`引数が欠落した古い実装）が前者を上書きして実行され失敗していた。後者（古い重複）を削除し解消。修正後：backend全体`ruff check .`合格、対象2ファイルのpytest全件合格、OSVスキャン問題なし（backend全体pytestの最終確認は実行中、結果判明後に追記） | 原因はいずれも`git worktree`で`origin/main`単体を検証し、本PR（#170）以前から存在する既存バグであることを確認済み |
+| D-42 | 単語帳デッキが`max_vocab_cards`件（既定600、D-20）を超える場合、ローカル側のデッキ構造・アップロードI/F（1回のPUTで全カード送信）は変更せず、publish_server側が受信したカードを上限件数ごとに複数チャンク行（`published_vocab_deck.chunk_index`列を新設）へ分割保存する。公開ビューアでは利用者から分割が見えないよう、一覧・閲覧・出題・回答のすべてでチャンクを`local_deck_id`単位に横断統合して1つの単語帳として扱う | 利用者決定事項（2026-12-29）。ローカル側のデッキ構造は2026-11-26マイグレーション（`f9acb1463cf0_consolidate_vocab_decks_per_goal.py`）で「1目標（EXAM）=1デッキ」に統一済みのため、分割を機に再分割可能な構造へ戻すことはしない方針とした |
+| D-43 | 正答率・弱点判定の集計キーを`vocab_deck_snapshot_id`（チャンク行ID単位）から`account_id + local_card_id`へ変更する | 利用者決定事項（2026-12-29）。既存は`PublishedVocabAnswerRecord.vocab_deck_snapshot_id`経由でチャンク行（FK）に一意に紐づく集計だったが、D-42によりカードが属するチャンク行は再公開のたびに変わりうるため、集計基準をカード単位（アカウント内で一意）に変更し、再公開でカードがチャンクを移動しても回答実績の集計が壊れないようにする |
+| D-44 | 分割保存（D-42）は1回のPUTリクエストにつき1つのDBトランザクションで完結させ、途中で失敗した場合は何もコミットしない。ローカル側（backend）が複数回に分けてPUTする設計は採らない | 利用者からの「公開処理中にエラーが発生した場合のロールバック設計」の確認を受けて決定（2026-12-29）。既存の`publish_targets`（対象ごとの逐次PUT、失敗時は即中断するがそれまでに成功した対象はサーバに残る既存の挙動）とは別次元の話で、単語帳1件のアップロード内部の原子性を担保するための決定 |
 
 ---
 
@@ -159,6 +164,12 @@
 | トークン失効 | R 否認 | 失効操作の記録が無い | `revoked_at`記録 | Mitigate | `token_service.py` |
 | 公開停止 | T 改ざん | 停止操作後もデータが残存し復元されるリスク | 停止時に該当データを即時削除（D-10）、トランザクション境界を明確化 | Mitigate | `publish_service.py` |
 | 公開停止 | D サービス停止 | 削除中の再公開によるレースコンディション | アカウント単位の直列化（既存ローカル`serialize_writes`パターンを参考に検討） | Mitigate | `publish_service.py` |
+| ローカル→公開API（単語帳分割保存、D-42） | T 改ざん | クライアントが`chunk_index`を指定できると、既存チャンクの意図しない上書き・欠番が起こる | `chunk_index`はAPIリクエストスキーマに含めず、サーバ側が受信したカード配列の順序から機械的に採番する | Mitigate | `publish_server/app/schemas/vocab.py`／`publish_service.py` |
+| ローカル→公開API（単語帳分割保存、D-42・D-44） | T／D 改ざん・サービス停止 | 分割保存の途中で例外が発生し、一部チャンクのみ更新された壊れた状態がコミットされる | 全チャンクのadd/update/delete操作をまとめてから1回の`db.commit()`で確定し、例外時は何もコミットしない設計を徹底、専用テストで固定 | Mitigate | `publish_service.py` |
+| ブラウザ→閲覧API（単語帳統合表示、D-42） | E 権限昇格 | 複数チャンクをlocal_deck_id単位に横断統合するクエリで`account_id`条件を書き漏らすと、他アカウントの同一`local_deck_id`／`local_card_id`を持つデータが混入する | 全クエリに`account_id ==`を必須条件として明記し、他アカウントの同一IDが混入しないことを専用テストで固定（D-21の踏襲） | Mitigate | `view_service.py` |
+| ブラウザ→回答API（単語帳統合表示、D-42） | E 権限昇格 | `local_deck_id`＋`local_card_id`から実際のチャンク行を解決する新ロジックで、`account_id`検証を欠いたまま検索すると他アカウントのカードに回答を記録できてしまう | チャンク解決は必ず`account_id`で絞り込んだ上で行い、該当なしは`VocabCardNotFoundError`（既存IDOR対策パターンの踏襲） | Mitigate | `answer_service.py` |
+| ブラウザ→閲覧API（正答率集計方式変更、D-43） | I 情報漏洩 | 集計キーを`account_id + local_card_id`へ変更した際に`account_id`条件を欠くと、他アカウントの回答ログ（`local_card_id`はアカウントをまたいで数値が衝突しうる）が自分の正答率計算に混入する | 集計クエリは必ず`PublishedVocabAnswerRecord.account_id == account.id`を含める。他アカウントの同一`local_card_id`の回答が混ざらないことを専用テストで固定 | Mitigate | `vocab_card_filter_service.py` |
+| ローカル→公開API（再公開によるチャンク削減、D-42） | I 情報漏洩（学習データの意図しない喪失） | 再公開でカード数が減りチャンク数も減ると、削除される旧チャンク行にON DELETE CASCADEで紐づく回答記録が物理削除される | 正答率集計（D-43）は`local_card_id`ベースのため残存カードの統計には影響しないが、削除されたチャンクに属していた回答行自体は消える旨をヘルプ本文に明記する | Accept（文書化） |
 | 全体 | E 権限昇格 | publish_server DBの管理者権限とアプリ用接続権限の分離不足 | 最小権限のDBユーザーを使う（サーバ構築者の責務） | Transfer | 付録A |
 
 ---
@@ -986,6 +997,27 @@ D-29・D-03の対象（単語帳由来の`quiz_question`の解答ログ`quiz_ans
 **テスト**：`backend/tests/test_publish_local_service.py`・`test_api_publish.py`に、EXAM×ACTIVE限定の絞り込み・境界検証・一時停止の自動公開停止を検証するテストを追加。既存の完了・中断・削除の自動公開停止テストはEXAM×ACTIVE前提に合わせて更新（READING/WORK固定データから作り直し）。フロントエンドは`PublishTargetsSection`・`PublishTargetRow`・`PublishConfirmList`・`GoalEndModal`・新規`PauseConfirmModal`・`GoalDetailPage`のテストを更新・追加。backend全体`pytest`・frontend全体`vitest`・`tsc --noEmit`・`oxlint`がいずれも既存の無関係な警告1件（`DayTypeDefaultsCard`の関数行数、本単位と無関係）を除き合格することを確認済み。
 
 **デグレ確認項目**：READING・WORK目標が候補一覧・公開APIのいずれからも一切選べないこと、既存の削除時カスケード削除（D-27・D-28）・同期（`sync_all_published`）・Web回答取込（`import_remote_answers`）の挙動が変わらないこと。
+
+---
+
+### 単位10：単語帳の分割保存・統合表示（D-42〜D-44）
+
+**状況（2026-12-29 実装完了）**：v1.15で設計協議のみ確定していたD-42〜D-44を実装した。
+
+**実装内容**：
+- `publish_server/app/models/snapshot_vocab.py`：`PublishedVocabDeck`に`chunk_index`列を追加（既定0）。ユニーク制約を`(account_id, local_deck_id)`→`(account_id, local_deck_id, chunk_index)`に変更。Alembicマイグレーション`098d784ceb85_d42_vocab_deck_chunk_index.py`を新規作成（upgrade/downgrade双方をSQLiteで動作確認済み）
+- `publish_service.py`：件数超過エラー（`TooManyItemsError`）を廃止し、`upsert_vocab_deck`が受信カードを`max_vocab_cards`件ごとに分割して複数チャンク行へupsertするよう変更。余剰チャンクは削除し、全操作後に1回の`db.commit()`で確定（D-44のロールバック安全性）
+- `view_service.py`：`list_vocab_decks`・`get_vocab_deck`（→`get_vocab_deck_group`）を`local_deck_id`単位でチャンクをグルーピングして統合表示するよう変更。`list_filtered_vocab_cards`の正答率・弱点判定集計を`account_id + local_card_id`ベース（D-43）に変更
+- `vocab_card_filter_service.py`・`answer_service.py`・`app/api/view.py`・`app/api/vocab_answer.py`：チャンク横断の集計・回答記録・パスパラメータ（`deck_id`→`local_deck_id`）に追従。IDOR対策（`account_id`必須フィルタ）は全クエリで維持（D-21の踏襲、脅威分析5章参照）
+- `backend`・`frontend`：`PublishTooManyItemsError`・対応するエラーコード（`PUBLISH_TOO_MANY_ITEMS`）・ロケールキーを削除（上限超過を理由にアップロードを拒否する経路自体が無くなったため）
+- `publish_viewer`：変更なし（`deckId`を不透明な識別子として扱うのみで、値の意味変化に依存するコードが存在しないことを確認済み）
+
+**テスト**：
+- `publish_server`：分割保存（チャンク数・余剰チャンク削除）、統合表示、正答率集計のチャンク跨ぎ正確性、チャンク解決時のIDOR検証（他アカウント・存在しないカードIDへの回答拒否）を新規追加。211 passed、カバレッジ100%、`ruff check .`合格
+- `backend`：`PublishTooManyItemsError`関連テストを削除し、汎用フォールバック動作の維持確認テストを追加。3069 passed、カバレッジ100%、`ruff check .`合格
+- `frontend`：ロケールキー整理に追従。`reasonDetailVars`の余剰detailフィールド無視分岐を直接検証するテストを追加。2320 passed、カバレッジ100%
+
+**デグレ確認項目**：898件規模の単語帳アップロードが「上限超過」エラーにならず分割保存されること、分割後も公開ビューアで1つの単語帳として一覧・閲覧・出題・回答できること、再公開でチャンク数が変わっても既存カードの正答率が壊れないこと。
 
 ---
 

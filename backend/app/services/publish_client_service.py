@@ -28,7 +28,6 @@ from app.services.publish_exceptions import (
     PublishServerError,
     PublishServerUnreachableError,
     PublishTokenInvalidError,
-    PublishTooManyItemsError,
     PublishUsernameAlreadyExistsError,
     PublishValidationError,
 )
@@ -75,12 +74,6 @@ def _raise_for_error(response: httpx.Response) -> None:
     except ValueError:
         pass
     code = error.get("code")
-    if code == "TOO_MANY_ITEMS":
-        details = error.get("details") or {}
-        actual_count = details.get("actual_count")
-        max_count = details.get("max_count")
-        if isinstance(actual_count, int) and isinstance(max_count, int):
-            raise PublishTooManyItemsError(actual_count, max_count)
     exc_cls = _CODE_TO_EXCEPTION.get(code)
     if exc_cls is not None:
         raise exc_cls()

@@ -4,6 +4,7 @@
 認可境界（IDOR）・公開停止後の挙動・絞り込み（D-4）を中心に検証する。
 """
 
+from app.constants.security import CSRF_HEADER_NAME
 from tests.publish_helpers import (
     bearer_header,
     create_and_login,
@@ -127,6 +128,72 @@ def test_cards_with_stats_card_type_filter_only_returns_matching_cards(client):
     cards_out = response.json()["cards"]
     assert len(cards_out) == 1
     assert cards_out[0]["local_card_id"] == 2
+
+
+# ---- 分割保存の統合表示（D-42） ------------------------------------------------
+
+
+def test_vocab_deck_split_into_chunks_is_shown_as_a_single_deck(client, monkeypatch):
+    """D-42：カード数が上限を超えてチャンク分割保存されても、閲覧APIでは1つの単語帳として
+    一覧・詳細・出題（cards-with-stats）に全カードが統合表示される。
+    """
+    csrf = create_and_login(client, "nina")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
+    cards = [
+        vocab_card(1, term="apple"),
+        vocab_card(2, term="banana"),
+        vocab_card(3, term="cherry"),
+    ]
+    client.put("/api/v1/publish/vocab/1", json=vocab_payload(cards=cards), headers=headers)
+
+    decks = client.get("/api/v1/view/vocab-decks").json()
+    assert len(decks) == 1
+    assert decks[0]["card_count"] == 3
+    deck_id = decks[0]["id"]
+
+    detail = client.get(f"/api/v1/view/vocab/{deck_id}").json()
+    assert sorted(card["term"] for card in detail["cards"]) == ["apple", "banana", "cherry"]
+
+    with_stats = client.get(f"/api/v1/view/vocab/{deck_id}/cards-with-stats").json()["cards"]
+    assert len(with_stats) == 3
+
+
+def test_answer_accuracy_is_aggregated_across_chunks_after_republish(client, monkeypatch):
+    """D-43：正答率集計は`account_id + local_card_id`ベース。再公開でチャンク構成が変わり
+    カードが別のチャンク行（`vocab_deck_snapshot_id`）へ移動しても、回答実績は保持される。
+    """
+    csrf = create_and_login(client, "oscar")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+
+    # 1枚だけ公開して正答率を記録する（1チャンクのみ）。
+    client.put(
+        "/api/v1/publish/vocab/1",
+        json=vocab_payload(cards=[vocab_card(1)]),
+        headers=headers,
+    )
+    deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+    client.post(
+        f"/api/v1/view/vocab/{deck_id}/cards/1/answer",
+        json={"chosen_index": 0, "is_correct": True, "client_answer_uuid": "uuid-before-split"},
+        headers={CSRF_HEADER_NAME: csrf},
+    )
+
+    # 上限を1件にしてカード2枚で再公開すると、カード1は従来と別のチャンク行に入りうる。
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
+    client.put(
+        "/api/v1/publish/vocab/1",
+        json=vocab_payload(cards=[vocab_card(1), vocab_card(2)]),
+        headers=headers,
+    )
+
+    new_deck_id = client.get("/api/v1/view/vocab-decks").json()[0]["id"]
+    with_stats = client.get(f"/api/v1/view/vocab/{new_deck_id}/cards-with-stats").json()["cards"]
+    card_1_stats = next(card for card in with_stats if card["local_card_id"] == 1)
+    assert card_1_stats["answered_count"] == 1
+    assert card_1_stats["correct_count"] == 1
 
 
 def test_cards_with_stats_unknown_filter_is_rejected(client):

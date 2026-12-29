@@ -47,16 +47,33 @@ _EMPTY_STATS = CardStats(
 
 
 def fetch_answer_logs_by_card(
-    db: Session, deck_snapshot_id: int
+    db: Session, account_id: int, local_card_ids: list[int]
 ) -> dict[int, list[tuple[bool, datetime]]]:
-    """そのデッキの全回答履歴を1回のクエリでカードIDごとにまとめて取得する（N+1禁止）。"""
+    """指定カードの全回答履歴を1回のクエリでカードIDごとにまとめて取得する（N+1禁止）。
+
+    集計キーは`account_id + local_card_id`（D-43）。`vocab_deck_snapshot_id`（チャンク行ID）
+    ではなくこちらを使う理由：単語帳はD-42で複数チャンク行へ分割保存されるため、再公開の
+    たびにカードが属するチャンク行が変わりうる。チャンク行ID基準で集計すると、カードが
+    別のチャンクへ移動した途端に過去の回答実績が切り離されてしまう。`local_card_id`は
+    ローカル側`VocabCard.id`（同一アカウント内の同一ローカルDBでは一意）のため、
+    `account_id`と組み合わせれば再公開後も安定した集計キーになる。
+
+    `account_id`で絞り込むのは、他アカウントの回答ログ（`local_card_id`はアカウントを
+    またいで数値が衝突しうる＝別のローカルインストールの別デッキで同じ値になりうる）が
+    混入しないようにするため（D-42脅威分析「I 情報漏洩」対策）。
+    """
+    if not local_card_ids:
+        return {}
     rows = (
         db.query(
             PublishedVocabAnswerRecord.local_card_id,
             PublishedVocabAnswerRecord.is_correct,
             PublishedVocabAnswerRecord.answered_at,
         )
-        .filter(PublishedVocabAnswerRecord.vocab_deck_snapshot_id == deck_snapshot_id)
+        .filter(
+            PublishedVocabAnswerRecord.account_id == account_id,
+            PublishedVocabAnswerRecord.local_card_id.in_(local_card_ids),
+        )
         .order_by(
             PublishedVocabAnswerRecord.local_card_id,
             PublishedVocabAnswerRecord.answered_at,

@@ -128,22 +128,71 @@ def test_upload_gantt_exceeding_snapshot_size_limit_is_rejected(client, monkeypa
     assert response.json()["error"]["code"] == "SNAPSHOT_TOO_LARGE"
 
 
-def test_upload_vocab_exceeding_card_count_limit_is_rejected(client, monkeypatch):
+def test_upload_vocab_exceeding_card_count_limit_splits_into_chunks(client, monkeypatch):
+    """D-42：件数超過はエラーにせず、`max_vocab_cards`件ごとに複数チャンク行へ自動分割保存
+    する。利用者（ビューア）からは1つの統合された単語帳として見える。
+    """
     csrf = create_and_login(client, "ivan")
     token = issue_api_token(client, csrf)
     headers = bearer_header(token)
-    payload = vocab_payload()
-    payload["cards"].append(dict(payload["cards"][0], local_card_id=2))
+    payload = vocab_payload(
+        cards=[
+            dict(vocab_payload()["cards"][0], local_card_id=1),
+            dict(vocab_payload()["cards"][0], local_card_id=2),
+            dict(vocab_payload()["cards"][0], local_card_id=3),
+        ]
+    )
 
     monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
     response = client.put("/api/v1/publish/vocab/1", json=payload, headers=headers)
 
-    assert response.status_code == 400
-    body = response.json()
-    assert body["error"]["code"] == "TOO_MANY_ITEMS"
-    # 件数超過の具体的な値（利用者への案内に使う、
-    # backend/app/services/publish_client_service.py参照）。
-    assert body["error"]["details"] == {"actual_count": 2, "max_count": 1}
+    assert response.status_code == 204
+
+    decks = client.get("/api/v1/view/vocab-decks").json()
+    assert len(decks) == 1
+    assert decks[0]["card_count"] == 3
+
+    detail = client.get(f"/api/v1/view/vocab/{decks[0]['id']}").json()
+    assert sorted(card["local_card_id"] for card in detail["cards"]) == [1, 2, 3]
+
+    from app.database import session_scope
+    from app.models.snapshot_vocab import PublishedVocabDeck
+
+    with session_scope() as session:
+        chunks = (
+            session.query(PublishedVocabDeck)
+            .filter_by(local_deck_id=1)
+            .order_by(PublishedVocabDeck.chunk_index)
+            .all()
+        )
+        assert [chunk.chunk_index for chunk in chunks] == [0, 1, 2]
+
+
+def test_republish_with_fewer_cards_deletes_leftover_chunks(client, monkeypatch):
+    """D-42：再公開でチャンク数が減った場合、余剰チャンク行を削除する。"""
+    csrf = create_and_login(client, "ingrid")
+    token = issue_api_token(client, csrf)
+    headers = bearer_header(token)
+    monkeypatch.setenv("PUBLISH_MAX_VOCAB_CARDS", "1")
+
+    many_cards = vocab_payload(
+        cards=[dict(vocab_payload()["cards"][0], local_card_id=i) for i in (1, 2, 3)]
+    )
+    client.put("/api/v1/publish/vocab/1", json=many_cards, headers=headers)
+
+    one_card = vocab_payload(cards=[dict(vocab_payload()["cards"][0], local_card_id=1)])
+    response = client.put("/api/v1/publish/vocab/1", json=one_card, headers=headers)
+    assert response.status_code == 204
+
+    from app.database import session_scope
+    from app.models.snapshot_vocab import PublishedVocabDeck
+
+    with session_scope() as session:
+        chunks = session.query(PublishedVocabDeck).filter_by(local_deck_id=1).all()
+        assert [chunk.chunk_index for chunk in chunks] == [0]
+
+    decks = client.get("/api/v1/view/vocab-decks").json()
+    assert decks[0]["card_count"] == 1
 
 
 def test_upload_field_exceeding_char_limit_is_rejected(client):

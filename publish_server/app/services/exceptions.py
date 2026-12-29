@@ -79,16 +79,6 @@ class SnapshotTooLargeError(DomainError):
         )
 
 
-class TooManyItemsError(DomainError):
-    """件数上限を超える場合（D-20：単語帳カード数・問題数）。"""
-
-    def __init__(self, item_name: str, actual_count: int, max_count: int) -> None:
-        self.item_name = item_name
-        self.actual_count = actual_count
-        self.max_count = max_count
-        super().__init__(f"Number of {item_name} ({actual_count}) exceeds the limit of {max_count}")
-
-
 class SnapshotNotFoundError(DomainError):
     """指定された公開物IDが、ログイン中のアカウントに属さない・存在しない場合（D-21、IDOR対策）。"""
 

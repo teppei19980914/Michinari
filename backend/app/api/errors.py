@@ -57,7 +57,6 @@ from app.services.publish_exceptions import (
     PublishServerUnreachableError,
     PublishTargetNotEligibleError,
     PublishTokenInvalidError,
-    PublishTooManyItemsError,
     PublishUsernameAlreadyExistsError,
     PublishValidationError,
 )
@@ -135,7 +134,6 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
         "PUBLISH_USERNAME_ALREADY_EXISTS",
     ),
     PublishValidationError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_VALIDATION_ERROR"),
-    PublishTooManyItemsError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_VALIDATION_ERROR"),
     PublishServerError: (status.HTTP_502_BAD_GATEWAY, "PUBLISH_SERVER_ERROR"),
     PublishNotConnectedError: (status.HTTP_409_CONFLICT, "PUBLISH_NOT_CONNECTED"),
     PublishTargetNotEligibleError: (status.HTTP_400_BAD_REQUEST, "PUBLISH_TARGET_NOT_ELIGIBLE"),
@@ -175,14 +173,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         reason = getattr(exc, "reason", None)
         details = None
         if reason:
-            detail: dict = {"reason": reason}
-            # PublishTooManyItemsErrorのみが持つ具体的な件数（自由文字列ではない整数のため
-            # そのまま返してよい、app/services/publish_exceptions.py参照）。
-            for field in ("actual_count", "max_count"):
-                value = getattr(exc, field, None)
-                if value is not None:
-                    detail[field] = value
-            details = [detail]
+            details = [{"reason": reason}]
         # 業務エラーはこれまで一切ログに残らず、利用者が実際につまずくエラーの大半が
         # 事後にトレースできなかった（Phase40）。メッセージはexceptions.pyの全サブクラスで
         # ID・件数・固定文言のみで構成され自由入力文字列を含まないため、そのままログしてよい。

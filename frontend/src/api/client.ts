@@ -12,10 +12,10 @@ const BASE_URL = '/api/v1'
  * `REQUEST_ID_HEADER`と対になる、Phase40 診断ログ出力・トレース強化）。 */
 const REQUEST_ID_HEADER = 'X-Request-Id'
 
-/** `details`から`{"reason": "..."}`形式の要素を1件取り出す（削除不可エラー3種・
- * PublishTooManyItemsErrorが持つ、app/api/errors.py handle_domain_error・
- * app/services/exceptions.pyのreasonクラス属性）。detailsは他の形（バリデーション
- * エラーの`{"loc", "msg"}`等）も許容する汎用構造のため、reasonを持たない要素は無視する。 */
+/** `details`から`{"reason": "..."}`形式の要素を1件取り出す（削除不可エラー3種が持つ、
+ * app/api/errors.py handle_domain_error・app/services/exceptions.pyのreasonクラス属性）。
+ * detailsは他の形（バリデーションエラーの`{"loc", "msg"}`等）も許容する汎用構造のため、
+ * reasonを持たない要素は無視する。 */
 function findReasonDetail(details: unknown[]): Record<string, unknown> | null {
   for (const detail of details) {
     if (typeof detail === 'object' && detail !== null && 'reason' in detail) {
@@ -29,7 +29,7 @@ function findReasonDetail(details: unknown[]): Record<string, unknown> | null {
 }
 
 /** reason要素のうち`reason`以外の数値・文字列フィールドを、文言の`{{name}}`埋め込み用の
- * varsへ変換する（PublishTooManyItemsErrorの`actual_count`・`max_count`等）。 */
+ * varsへ変換する。 */
 function reasonDetailVars(detail: Record<string, unknown>): Record<string, string | number> {
   const vars: Record<string, string | number> = {}
   for (const [key, value] of Object.entries(detail)) {

@@ -61,34 +61,70 @@ def test_fetch_answer_logs_by_card_groups_by_card_and_orders_by_answered_at(db_s
     )
     db_session.commit()
 
-    grouped = svc.fetch_answer_logs_by_card(db_session, deck.id)
+    grouped = svc.fetch_answer_logs_by_card(db_session, deck.account_id, [1])
 
     assert [is_correct for is_correct, _ in grouped[1]] == [True, False]
 
 
-def test_fetch_answer_logs_by_card_only_includes_the_given_deck(db_session):
+def test_fetch_answer_logs_by_card_excludes_card_ids_not_requested(db_session):
+    """D-43：集計キーは`account_id + local_card_id`。再公開でカードが別チャンク行
+    （`vocab_deck_snapshot_id`）に移動しても、`local_card_ids`に含まれていれば集計される。
+    ここでは「要求していないカードID」が結果に混ざらないことを確認する。
+    """
     deck = _make_deck(db_session)
+    db_session.add(
+        PublishedVocabAnswerRecord(
+            account_id=deck.account_id,
+            vocab_deck_snapshot_id=deck.id,
+            local_card_id=2,
+            chosen_index=0,
+            is_correct=True,
+            answered_at=datetime(2026, 1, 1),
+            client_answer_uuid="u-not-requested",
+        )
+    )
+    db_session.commit()
+
+    grouped = svc.fetch_answer_logs_by_card(db_session, deck.account_id, [1])
+
+    assert grouped == {}
+
+
+def test_fetch_answer_logs_by_card_excludes_other_accounts(db_session):
+    """D-42脅威分析「I 情報漏洩」対策：`local_card_id`が同じでも他アカウントの回答は
+    混入しない（別のローカルインストールで同じID番号が偶然一致するケース）。
+    """
+    deck = _make_deck(db_session)
+    other_account = PublishAccount(username="other_filter_user", password_hash="x")
+    db_session.add(other_account)
+    db_session.commit()
     other_deck = PublishedVocabDeck(
-        account_id=deck.account_id, local_deck_id=2, deck_name="other", cards_json="[]"
+        account_id=other_account.id, local_deck_id=1, deck_name="other", cards_json="[]"
     )
     db_session.add(other_deck)
     db_session.commit()
     db_session.add(
         PublishedVocabAnswerRecord(
-            account_id=deck.account_id,
+            account_id=other_account.id,
             vocab_deck_snapshot_id=other_deck.id,
             local_card_id=1,
             chosen_index=0,
             is_correct=True,
             answered_at=datetime(2026, 1, 1),
-            client_answer_uuid="u-other-deck",
+            client_answer_uuid="u-other-account",
         )
     )
     db_session.commit()
 
-    grouped = svc.fetch_answer_logs_by_card(db_session, deck.id)
+    grouped = svc.fetch_answer_logs_by_card(db_session, deck.account_id, [1])
 
     assert grouped == {}
+
+
+def test_fetch_answer_logs_by_card_returns_empty_dict_for_empty_ids(db_session):
+    deck = _make_deck(db_session)
+
+    assert svc.fetch_answer_logs_by_card(db_session, deck.account_id, []) == {}
 
 
 # ---- stats_from_logs -----------------------------------------------------------

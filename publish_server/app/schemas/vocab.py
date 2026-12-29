@@ -40,6 +40,11 @@ class VocabDeckUploadRequest(BaseModel):
 
 
 class VocabDeckListItem(BaseModel):
+    """`id`は`local_deck_id`と同じ値（D-42）。単語帳は分割保存（複数チャンク行）されうるが、
+    利用者・ビューアからは`local_deck_id`を論理デッキの一意なキーとして扱う（分割が
+    見えないようにする）。`card_count`は全チャンクの合計。
+    """
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -50,6 +55,10 @@ class VocabDeckListItem(BaseModel):
 
 
 class VocabDeckDetail(BaseModel):
+    """`id`は`local_deck_id`と同じ値（D-42、`VocabDeckListItem`参照）。`cards`は全チャンクの
+    カードを`chunk_index`順に結合したもの。
+    """
+
     id: int
     local_deck_id: int
     deck_name: str
