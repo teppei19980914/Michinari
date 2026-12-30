@@ -156,6 +156,18 @@ describe('ScheduleTab', () => {
     expect(saveSchedule.mock.calls[0][1]).toMatchObject({ revision: 1 })
   })
 
+  it('保存に成功すると保存完了のトーストを表示する（利用者指摘：保存できたか分かりづらい）', async () => {
+    getSchedule.mockResolvedValue(sampleScheduleRead())
+    saveSchedule.mockResolvedValue(sampleScheduleRead({ revision: 2 }))
+    renderWithProviders(<ScheduleTab goalId={1} readOnly={false} />)
+
+    const titleInput = await screen.findByLabelText(t('schedule.columns.title'))
+    await userEvent.type(titleInput, 'X')
+    await userEvent.click(screen.getByRole('button', { name: t('schedule.toolbar.save') }))
+
+    expect(await screen.findByText(t('common.saveSucceeded'))).not.toBe(null)
+  })
+
   it('検証エラーがある行を保存しようとすると、エラー件数のトーストを出し保存APIを呼ばない', async () => {
     getSchedule.mockResolvedValue(sampleScheduleRead())
     renderWithProviders(<ScheduleTab goalId={1} readOnly={false} />)
