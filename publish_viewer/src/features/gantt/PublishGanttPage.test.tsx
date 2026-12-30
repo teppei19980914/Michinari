@@ -130,6 +130,63 @@ describe('PublishGanttPage', () => {
     expect(screen.getByText('2026-01-10')).not.toBe(null)
   })
 
+  it('行（ラベル列・ガント帯のどちらか）にマウスオーバーするとその行の背景を変える（利用者指摘：マウスオーバー中の行が視覚的に分かりづらい）', async () => {
+    vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(
+      ganttDetailFixture({
+        items: [
+          {
+            local_item_id: 1,
+            title: '第1章',
+            description: null,
+            planned_start_date: '2026-01-01',
+            planned_end_date: '2026-01-10',
+            status: 'IN_PROGRESS',
+            actual_start_date: '2026-01-01',
+            actual_end_date: null,
+            display_order: 0,
+          },
+          {
+            local_item_id: 2,
+            title: '第2章',
+            description: null,
+            planned_start_date: '2026-01-11',
+            planned_end_date: '2026-01-20',
+            status: 'NOT_STARTED',
+            actual_start_date: null,
+            actual_end_date: null,
+            display_order: 1,
+          },
+        ],
+      }),
+    )
+    vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
+    renderGanttPage()
+
+    const label1 = await screen.findByText('第1章')
+    const label2 = screen.getByText('第2章')
+    await waitFor(() => expect(screen.getAllByTestId('planned-band')).toHaveLength(2))
+    const row1 = screen.getAllByTestId('planned-band')[0].parentElement as HTMLElement
+    const row2 = screen.getAllByTestId('planned-band')[1].parentElement as HTMLElement
+
+    // ラベル列をマウスオーバーすると、同じ行のガント帯も強調される
+    await userEvent.hover(label1)
+    expect(label1.className).toContain('bg-surface-muted')
+    expect(row1.className).toContain('bg-surface-muted')
+    expect(label2.className).not.toContain('bg-surface-muted')
+    expect(row2.className).not.toContain('bg-surface-muted')
+
+    await userEvent.unhover(label1)
+    expect(label1.className).not.toContain('bg-surface-muted')
+    expect(row1.className).not.toContain('bg-surface-muted')
+
+    // ガント帯をマウスオーバーすると、同じ行のラベルも強調される
+    await userEvent.hover(row2)
+    expect(row2.className).toContain('bg-surface-muted')
+    expect(label2.className).toContain('bg-surface-muted')
+    expect(row1.className).not.toContain('bg-surface-muted')
+    expect(label1.className).not.toContain('bg-surface-muted')
+  })
+
   it('日付見出し（年月・日）を表示する（利用者指摘：期間が視覚的に分からない）', async () => {
     vi.mocked(viewApi.getGanttSnapshot).mockResolvedValue(ganttDetailFixture())
     vi.mocked(todayApi.getToday).mockResolvedValue({ logical_date: '2026-01-05' })
