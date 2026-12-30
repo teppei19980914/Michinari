@@ -259,7 +259,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/view/vocab/{deck_id}": {
+    "/api/v1/view/vocab/{local_deck_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -267,7 +267,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get Vocab */
-        get: operations["get_vocab_api_v1_view_vocab__deck_id__get"];
+        get: operations["get_vocab_api_v1_view_vocab__local_deck_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,7 +276,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/view/vocab/{deck_id}/cards-with-stats": {
+    "/api/v1/view/vocab/{local_deck_id}/cards-with-stats": {
         parameters: {
             query?: never;
             header?: never;
@@ -289,7 +289,7 @@ export interface paths {
          *     D-4）。`filter`はワードノートと同じ7値（`vocab_card_filter_service`参照）、`card_type`は
          *     `ALL`/`TERM`/`SITUATION`。
          */
-        get: operations["get_vocab_cards_with_stats_api_v1_view_vocab__deck_id__cards_with_stats_get"];
+        get: operations["get_vocab_cards_with_stats_api_v1_view_vocab__local_deck_id__cards_with_stats_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -298,7 +298,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/view/vocab/{deck_id}/cards/{local_card_id}/answer": {
+    "/api/v1/view/vocab/{local_deck_id}/cards/{local_card_id}/answer": {
         parameters: {
             query?: never;
             header?: never;
@@ -308,7 +308,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Answer */
-        post: operations["answer_api_v1_view_vocab__deck_id__cards__local_card_id__answer_post"];
+        post: operations["answer_api_v1_view_vocab__local_deck_id__cards__local_card_id__answer_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -626,7 +626,11 @@ export interface components {
             /** Cards */
             cards: components["schemas"]["VocabCardWithStats"][];
         };
-        /** VocabDeckDetail */
+        /**
+         * VocabDeckDetail
+         * @description `id`は`local_deck_id`と同じ値（D-42、`VocabDeckListItem`参照）。`cards`は全チャンクの
+         *     カードを`chunk_index`順に結合したもの。
+         */
         VocabDeckDetail: {
             /** Id */
             id: number;
@@ -642,7 +646,12 @@ export interface components {
              */
             updated_at: string;
         };
-        /** VocabDeckListItem */
+        /**
+         * VocabDeckListItem
+         * @description `id`は`local_deck_id`と同じ値（D-42）。単語帳は分割保存（複数チャンク行）されうるが、
+         *     利用者・ビューアからは`local_deck_id`を論理デッキの一意なキーとして扱う（分割が
+         *     見えないようにする）。`card_count`は全チャンクの合計。
+         */
         VocabDeckListItem: {
             /** Id */
             id: number;
@@ -1106,12 +1115,12 @@ export interface operations {
             };
         };
     };
-    get_vocab_api_v1_view_vocab__deck_id__get: {
+    get_vocab_api_v1_view_vocab__local_deck_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                deck_id: number;
+                local_deck_id: number;
             };
             cookie?: never;
         };
@@ -1137,7 +1146,7 @@ export interface operations {
             };
         };
     };
-    get_vocab_cards_with_stats_api_v1_view_vocab__deck_id__cards_with_stats_get: {
+    get_vocab_cards_with_stats_api_v1_view_vocab__local_deck_id__cards_with_stats_get: {
         parameters: {
             query?: {
                 filter?: string;
@@ -1145,7 +1154,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                deck_id: number;
+                local_deck_id: number;
             };
             cookie?: never;
         };
@@ -1171,12 +1180,12 @@ export interface operations {
             };
         };
     };
-    answer_api_v1_view_vocab__deck_id__cards__local_card_id__answer_post: {
+    answer_api_v1_view_vocab__local_deck_id__cards__local_card_id__answer_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                deck_id: number;
+                local_deck_id: number;
                 local_card_id: number;
             };
             cookie?: never;
