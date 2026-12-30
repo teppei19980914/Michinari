@@ -38,6 +38,18 @@ describe('PublishSettingsSection', () => {
     expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy()
   })
 
+  it('shows an error state when the targets query fails', async () => {
+    listPublishTargets.mockRejectedValue(new ApiError('NETWORK_ERROR', 'fail'))
+    renderWithProviders(<PublishSettingsSection />)
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy()
+  })
+
+  it('shows an error state when the history query fails', async () => {
+    listPublishHistory.mockRejectedValue(new ApiError('NETWORK_ERROR', 'fail'))
+    renderWithProviders(<PublishSettingsSection />)
+    expect(await screen.findByText(t('errors.NETWORK_ERROR'))).toBeTruthy()
+  })
+
   it('only shows the connection section when not connected', async () => {
     renderWithProviders(<PublishSettingsSection />)
     expect(await screen.findByText(t('publish.connection.title'))).toBeTruthy()
