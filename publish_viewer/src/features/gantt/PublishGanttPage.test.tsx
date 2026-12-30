@@ -185,6 +185,10 @@ describe('PublishGanttPage', () => {
     expect(label2.className).toContain('bg-surface-muted')
     expect(row1.className).not.toContain('bg-surface-muted')
     expect(label1.className).not.toContain('bg-surface-muted')
+
+    await userEvent.unhover(row2)
+    expect(row2.className).not.toContain('bg-surface-muted')
+    expect(label2.className).not.toContain('bg-surface-muted')
   })
 
   it('日付見出し（年月・日）を表示する（利用者指摘：期間が視覚的に分からない）', async () => {
