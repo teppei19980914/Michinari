@@ -288,10 +288,15 @@ describe('VocabCardList の一括選択・一括削除・一括エクスポー�
     renderWithProviders(<VocabCardList deckId={DECK_ID} />)
     await screen.findByText('用語A')
 
-    await user.click(screen.getByLabelText(t('vocab.deckDetail.selectLabel')))
+    const selectCheckbox = screen.getByLabelText(t('vocab.deckDetail.selectLabel'))
+    await user.click(selectCheckbox)
 
     expect(await screen.findByText(t('vocab.deckDetail.selectedCount', { count: 1 }))).toBeTruthy()
     expect(checkVocabCard).not.toHaveBeenCalled()
+
+    await user.click(selectCheckbox)
+
+    expect(screen.queryByText(t('vocab.deckDetail.selectedCount', { count: 1 }))).toBeNull()
   })
 
   it('shows the "all" confirmation title and targets every filtered card when nothing is checked', async () => {

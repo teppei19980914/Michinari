@@ -54,3 +54,15 @@
 ## 4. 既知の限定事項
 
 - 一括エクスポートのCSVは用語・シチュエーションを1つの列構成（種類列＋両方の項目）にまとめて出力する。一括登録のテンプレート（種類ごとに列構成が異なる）とは列構成が異なり、そのまま再取り込みする用途は想定していない（カード一覧は両種類が混在して表示され得るため、単一ファイルで書き出す設計とした）。
+
+## 5. 観点別レビュー（2026-12-30、dry-reviewer・style-reviewer・label-checker・injection-reviewer・xss-reviewer・secret-reviewer・performance-reviewer・test-coverage-reviewerを並列実行）
+
+| 観点 | 指摘 | 対応 |
+| --- | --- | --- |
+| DRY | `quiz_service.delete_questions_for_vocab_card`（既存）と新設`delete_questions_for_vocab_cards`が同じクエリ・削除ロジックを2箇所に持っていた | 単一カード版を複数カード版への委譲（`delete_questions_for_vocab_cards(session, [vocab_card_id])`）に変更し、ロジックを一本化（30.1参照） |
+| セキュリティ（CSVインジェクション、xss-reviewer） | `sanitizeCsvFormulaPrefix`（`frontend/src/utils/csv.ts`）が値の先頭1文字のみを検査しており、先頭に空白・タブを挟んだ`=`等（表計算ソフトがトリムしてから数式と解釈しうるバイパス経路）を見逃していた | 正規表現を`/^[=+\-@]/`から`/^\s*[=+\-@]/`に変更。`csv.test.ts`（新規）で空白・タブを挟むケースを含めて単体テストを追加 |
+| テストカバレッジ | ①`VocabBulkImportPanel.tsx`の`duplicateFieldDiffs`のSITUATIONカード分岐、②`VocabCardList.tsx`の行選択チェックボックスを外す操作（`toggleSelect`のfalse分岐）が未テストだった | ①SITUATIONカードの重複差分表示テストを追加、②既存テストに選択解除の確認を追記 |
+| スタイル（LOW、対応不要） | `vocabExport.ts`にファイル先頭の役割コメントが無い | 同ディレクトリの既存ファイル（`vocabImportTemplate.ts`）も同様の慣習のため許容 |
+| パフォーマンス・インジェクション・機密情報 | — | いずれも問題なし |
+
+上記のうちDRY・CSVインジェクション・テストカバレッジの3件は本書公開時点で修正・テスト追加済み。バックエンド全体テスト・フロントエンド全体テスト（lint/tsc含む）を再実行し、回帰が無いことを確認した。

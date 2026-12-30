@@ -257,6 +257,49 @@ describe('VocabBulkImportPanel の重複（上書き確認）', () => {
     expect(screen.getByText(`${t('vocab.deckDetail.meaningLabel')}: 旧い意味 → 新しい意味`)).toBeDefined()
   })
 
+  it('shows a diff of the changed fields for a duplicate SITUATION row', async () => {
+    const user = userEvent.setup()
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [],
+      duplicate_count: 1,
+      duplicates: [
+        {
+          line_number: 1,
+          existing_card_id: 99,
+          term: '新しい見出し',
+          meaning: '最善の対応',
+          aliases: null,
+          note: null,
+          situation_text: '新しい状況',
+          question_text: null,
+          existing_term: '旧い見出し',
+          existing_meaning: '最善の対応',
+          existing_aliases: null,
+          existing_note: null,
+          existing_situation_text: '旧い状況',
+          existing_question_text: null,
+        },
+      ],
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    await user.selectOptions(
+      screen.getByLabelText(t('vocab.deckDetail.bulkImportCardTypeLabel')),
+      t('vocab.deckDetail.cardTypeOptions.SITUATION'),
+    )
+    fireEvent.change(fileInput(container), {
+      target: { files: [csvFile('見出し\r\n新しい見出し,新しい状況,,最善の対応,\r\n')] },
+    })
+
+    expect(await screen.findByText(/重複（上書き対象 1件）/)).toBeDefined()
+    expect(screen.getByText(`${t('vocab.deckDetail.headingLabel')}: 旧い見出し → 新しい見出し`)).toBeDefined()
+    expect(
+      screen.getByText(`${t('vocab.deckDetail.situationTextLabel')}: 旧い状況 → 新しい状況`),
+    ).toBeDefined()
+    expect(screen.queryByText(new RegExp(`^${t('vocab.deckDetail.bestActionLabel')}:`))).toBeNull()
+  })
+
   it('shows "no changes" when the duplicate content is identical', async () => {
     previewVocabImport.mockResolvedValue({
       rows: [],
