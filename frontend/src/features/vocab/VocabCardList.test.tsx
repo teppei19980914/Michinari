@@ -12,13 +12,18 @@ const createVocabCard = vi.hoisted(() => vi.fn())
 const updateVocabCard = vi.hoisted(() => vi.fn())
 const deleteVocabCard = vi.hoisted(() => vi.fn())
 const checkVocabCard = vi.hoisted(() => vi.fn())
+const bulkDeleteVocabCards = vi.hoisted(() => vi.fn())
 vi.mock('../../api/vocab', () => ({
   getVocabCards,
   createVocabCard,
   updateVocabCard,
   deleteVocabCard,
   checkVocabCard,
+  bulkDeleteVocabCards,
 }))
+
+const downloadBlob = vi.hoisted(() => vi.fn())
+vi.mock('../../utils/downloadBlob', () => ({ downloadBlob }))
 
 const DECK_ID = 1
 
@@ -52,6 +57,7 @@ beforeEach(() => {
   updateVocabCard.mockResolvedValue(makeCard())
   deleteVocabCard.mockResolvedValue(undefined)
   checkVocabCard.mockResolvedValue(makeCard({ is_checked: true }))
+  bulkDeleteVocabCards.mockResolvedValue({ deleted_count: 0 })
 })
 
 afterEach(() => {
@@ -224,7 +230,7 @@ describe('VocabCardList の編集・チェック・削除', () => {
     getVocabCards.mockResolvedValue([makeCard({ is_checked: false })])
     renderWithProviders(<VocabCardList deckId={DECK_ID} />)
 
-    await user.click(await screen.findByRole('checkbox'))
+    await user.click(await screen.findByLabelText(t('vocab.deckDetail.checkedLabel')))
 
     await waitFor(() => expect(checkVocabCard).toHaveBeenCalledWith(1, true))
   })
@@ -249,5 +255,150 @@ describe('VocabCardList の編集・チェック・削除', () => {
     await user.click(await screen.findByRole('button', { name: t('common.action.delete') }))
 
     expect(deleteVocabCard).not.toHaveBeenCalled()
+  })
+})
+
+describe('VocabCardList の一括選択・一括削除・一括エクスポート', () => {
+  it('selects every currently displayed card via the header checkbox', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([
+      makeCard({ id: 1, term: '用語A' }),
+      makeCard({ id: 2, term: '用語B' }),
+    ])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByLabelText(t('vocab.deckDetail.selectAllLabel')))
+
+    expect(await screen.findByText(t('vocab.deckDetail.selectedCount', { count: 2 }))).toBeTruthy()
+    const rowCheckboxes = screen.getAllByLabelText(
+      t('vocab.deckDetail.selectLabel'),
+    ) as HTMLInputElement[]
+    expect(rowCheckboxes[0].checked).toBe(true)
+    expect(rowCheckboxes[1].checked).toBe(true)
+
+    await user.click(screen.getByLabelText(t('vocab.deckDetail.selectAllLabel')))
+
+    expect(screen.queryByText(t('vocab.deckDetail.selectedCount', { count: 2 }))).toBeNull()
+  })
+
+  it('toggles a single row selection independently from the checked-state checkbox', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([makeCard({ id: 1, term: '用語A' })])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByLabelText(t('vocab.deckDetail.selectLabel')))
+
+    expect(await screen.findByText(t('vocab.deckDetail.selectedCount', { count: 1 }))).toBeTruthy()
+    expect(checkVocabCard).not.toHaveBeenCalled()
+  })
+
+  it('shows the "all" confirmation title and targets every filtered card when nothing is checked', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([
+      makeCard({ id: 1, term: '用語A' }),
+      makeCard({ id: 2, term: '用語B' }),
+    ])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkDeleteButton') }))
+
+    expect(
+      await screen.findByText(t('vocab.deckDetail.bulkDeleteConfirmTitleAll', { count: 2 })),
+    ).toBeTruthy()
+    expect(screen.getAllByText('用語A').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('用語B').length).toBeGreaterThan(0)
+  })
+
+  it('shows the selected-only confirmation title and deletes only the checked cards', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([
+      makeCard({ id: 1, term: '用語A' }),
+      makeCard({ id: 2, term: '用語B' }),
+    ])
+    bulkDeleteVocabCards.mockResolvedValue({ deleted_count: 1 })
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getAllByLabelText(t('vocab.deckDetail.selectLabel'))[0])
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkDeleteButton') }))
+
+    expect(
+      await screen.findByText(t('vocab.deckDetail.bulkDeleteConfirmTitle', { count: 1 })),
+    ).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkDeleteConfirmButton') }))
+
+    await waitFor(() => expect(bulkDeleteVocabCards).toHaveBeenCalledWith(DECK_ID, [1]))
+  })
+
+  it('closes the confirmation panel without deleting on cancel', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([makeCard({ id: 1, term: '用語A' })])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkDeleteButton') }))
+    await user.click(screen.getByRole('button', { name: t('common.action.cancel') }))
+
+    expect(screen.queryByText(t('vocab.deckDetail.bulkDeleteConfirmIntro'))).toBeNull()
+    expect(bulkDeleteVocabCards).not.toHaveBeenCalled()
+  })
+
+  it('exports every filtered card as CSV when nothing is checked', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([
+      makeCard({ id: 1, term: '用語A' }),
+      makeCard({ id: 2, term: '用語B' }),
+    ])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkExportButton') }))
+
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    const [blob, filename] = downloadBlob.mock.calls[0]
+    expect(filename).toBe(t('vocab.deckDetail.bulkExportFilename'))
+    const csvText = await (blob as Blob).text()
+    expect(csvText).toContain('用語A')
+    expect(csvText).toContain('用語B')
+  })
+
+  it('exports only the checked cards as CSV when some are checked', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([
+      makeCard({ id: 1, term: '用語A' }),
+      makeCard({ id: 2, term: '用語B' }),
+    ])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getAllByLabelText(t('vocab.deckDetail.selectLabel'))[0])
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkExportButton') }))
+
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
+    const [blob] = downloadBlob.mock.calls[0]
+    const csvText = await (blob as Blob).text()
+    expect(csvText).toContain('用語A')
+    expect(csvText).not.toContain('用語B')
+  })
+
+  it('resets the selection when the filter changes', async () => {
+    const user = userEvent.setup()
+    getVocabCards.mockResolvedValue([makeCard({ id: 1, term: '用語A' })])
+    renderWithProviders(<VocabCardList deckId={DECK_ID} />)
+    await screen.findByText('用語A')
+
+    await user.click(screen.getByLabelText(t('vocab.deckDetail.selectLabel')))
+    expect(await screen.findByText(t('vocab.deckDetail.selectedCount', { count: 1 }))).toBeTruthy()
+
+    await user.selectOptions(
+      screen.getByLabelText(t('vocab.deckDetail.filterLabel')),
+      t('vocab.deckDetail.filterOptions.CHECKED'),
+    )
+
+    expect(screen.queryByText(t('vocab.deckDetail.selectedCount', { count: 1 }))).toBeNull()
   })
 })

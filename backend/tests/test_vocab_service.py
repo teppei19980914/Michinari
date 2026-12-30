@@ -1141,6 +1141,24 @@ def test_parse_bulk_import_detects_duplicate_against_existing_card(seeded_sessio
     assert preview.duplicate_line_numbers == [1]
 
 
+def test_parse_bulk_import_duplicate_against_existing_card_includes_diff_data(seeded_session):
+    """既存カードと一致した行は`duplicates`に新旧データ両方を含めて返す（開発Todo_単語帳_v1.0
+    要件F追補、重複時の上書き確認用の差分表示）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="旧い意味")
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, "あいう\t新しい意味")
+
+    assert len(preview.duplicates) == 1
+    duplicate = preview.duplicates[0]
+    assert duplicate.line_number == 1
+    assert duplicate.existing_card.id == existing.id
+    assert duplicate.existing_card.meaning == "旧い意味"
+    assert duplicate.new_row.term == "あいう"
+    assert duplicate.new_row.meaning == "新しい意味"
+
+
 def test_parse_bulk_import_detects_duplicate_within_batch(seeded_session):
     goal = make_exam_goal(seeded_session)
     deck = make_deck(seeded_session, goal)
@@ -1149,6 +1167,17 @@ def test_parse_bulk_import_detects_duplicate_within_batch(seeded_session):
 
     assert len(preview.rows) == 1
     assert preview.duplicate_line_numbers == [2]
+
+
+def test_parse_bulk_import_duplicate_within_batch_has_no_existing_card_to_diff(seeded_session):
+    """取り込みファイル内だけで重複する行（既存カードに一致しない）は上書き対象を特定できない
+    ため`duplicates`には含めない（開発Todo_単語帳_v1.0 要件F追補、既存の先勝ち挙動を維持）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, "用語\t意味1\n用語\t意味2")
+
+    assert preview.duplicates == []
 
 
 def test_parse_bulk_import_rejects_too_many_rows(seeded_session):
@@ -1216,9 +1245,10 @@ def test_confirm_bulk_import_creates_cards(seeded_session):
         vocab_service.VocabImportRow(2, "用語2", "意味2", "別名", "補足"),
     ]
 
-    created = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+    result = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
 
-    assert created == 2
+    assert result.created_count == 2
+    assert result.updated_count == 0
     assert len(vocab_service.list_cards_for_deck(seeded_session, deck.id)) == 2
 
 
@@ -1233,6 +1263,173 @@ def test_confirm_bulk_import_rejects_when_exceeding_deck_capacity(seeded_session
 
     with pytest.raises(VocabDeckCardLimitExceededError):
         vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+
+
+# ---------------------------------------------------------------------------
+# 一括登録（重複の上書き確定、開発Todo_単語帳_v1.0 要件F追補）
+# ---------------------------------------------------------------------------
+
+
+def test_confirm_bulk_import_overwrites_existing_card(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="旧い意味", aliases="旧別名")
+    rows = [
+        vocab_service.VocabImportRow(
+            1, "あいう", "新しい意味", "新別名", None, existing_card_id=existing.id
+        )
+    ]
+
+    result = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+
+    assert result.created_count == 0
+    assert result.updated_count == 1
+    assert result.changed_card_ids == [existing.id]
+    cards = vocab_service.list_cards_for_deck(seeded_session, deck.id)
+    assert len(cards) == 1
+    #: 一致キー（用語）自体の表記も新データで上書きする（利用者の明示指示）。
+    assert cards[0].term == "あいう"
+    assert cards[0].meaning == "新しい意味"
+    assert cards[0].aliases == "新別名"
+
+
+def test_confirm_bulk_import_overwrite_with_identical_content_reports_no_change(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="意味")
+    rows = [
+        vocab_service.VocabImportRow(1, "アイウ", "意味", None, None, existing_card_id=existing.id)
+    ]
+
+    result = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+
+    assert result.updated_count == 1
+    assert result.changed_card_ids == []
+
+
+def test_confirm_bulk_import_overwrite_does_not_count_toward_deck_capacity(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="意味")
+    set_setting(seeded_session, VOCAB_DECK_MAX_CARDS, "1")
+    rows = [
+        vocab_service.VocabImportRow(
+            1, "アイウ", "新しい意味", None, None, existing_card_id=existing.id
+        )
+    ]
+
+    result = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+
+    assert result.updated_count == 1
+
+
+def test_confirm_bulk_import_overwrite_rejects_card_from_another_deck(seeded_session):
+    """`existing_card_id`が対象デッキに属さない場合は拒否する（他デッキのカードを紛れ込ませて
+    上書きできてしまうIDORの防止、/threat-model Tampering対策）。"""
+    goal = make_exam_goal(seeded_session)
+    deck_a = make_deck(seeded_session, goal, name="デッキA")
+    deck_b = make_deck(seeded_session, goal, name="デッキB")
+    card_in_a = make_card(seeded_session, deck_a, term="アイウ")
+    rows = [
+        vocab_service.VocabImportRow(
+            1, "別の用語", "別の意味", None, None, existing_card_id=card_in_a.id
+        )
+    ]
+
+    with pytest.raises(NotFoundError):
+        vocab_service.confirm_bulk_import(seeded_session, deck_b, rows)
+
+
+def test_confirm_bulk_import_overwrite_rejects_card_type_mismatch(seeded_session):
+    """`existing_card_id`が同じデッキ内でも別のカード種類（TERM⇔SITUATION）なら拒否する。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    term_card = make_card(seeded_session, deck, term="アイウ")
+    rows = [
+        vocab_service.VocabImportRow(
+            1,
+            "見出し",
+            "最善の対応",
+            None,
+            None,
+            situation_text="状況",
+            existing_card_id=term_card.id,
+        )
+    ]
+
+    with pytest.raises(NotFoundError):
+        vocab_service.confirm_bulk_import(
+            seeded_session, deck, rows, card_type=VocabCardType.SITUATION
+        )
+
+
+# ---------------------------------------------------------------------------
+# 一括削除（開発Todo_単語帳_v1.0 要件F追補）
+# ---------------------------------------------------------------------------
+
+
+def test_delete_cards_removes_multiple_cards(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card1 = make_card(seeded_session, deck, term="用語1")
+    card2 = make_card(seeded_session, deck, term="用語2")
+
+    deleted_count = vocab_service.delete_cards(seeded_session, deck, [card1.id, card2.id])
+
+    assert deleted_count == 2
+    assert vocab_service.list_cards_for_deck(seeded_session, deck.id) == []
+
+
+def test_delete_cards_cascades_quiz_questions(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck, term="用語1")
+    question = QuizQuestion(
+        vocab_card_id=card.id,
+        question_text="問題文",
+        choice_1="A",
+        choice_2="B",
+        choice_3="C",
+        choice_4="D",
+        correct_choice_index=0,
+        explanation="解説",
+        interval_index=0,
+        next_due_date=TODAY.date(),
+    )
+    seeded_session.add(question)
+    seeded_session.flush()
+
+    vocab_service.delete_cards(seeded_session, deck, [card.id])
+
+    # quiz_questionはカードからのORM relationshipを持たず、DBのON DELETE CASCADEのみで
+    # 削除されるため、アイデンティティマップのキャッシュを避けて新規クエリで確認する
+    # （既存の`delete_card`の同種テストと同じ理由）。
+    seeded_session.expire_all()
+    assert seeded_session.query(QuizQuestion).count() == 0
+
+
+def test_delete_cards_rejects_empty_list(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+
+    with pytest.raises(ValidationError):
+        vocab_service.delete_cards(seeded_session, deck, [])
+
+
+def test_delete_cards_rejects_card_from_another_deck(seeded_session):
+    """対象デッキに属さないカードIDが混ざっている場合は何も削除せず拒否する（他デッキの
+    カードを紛れ込ませて消せてしまうIDORの防止、/threat-model Tampering対策）。"""
+    goal = make_exam_goal(seeded_session)
+    deck_a = make_deck(seeded_session, goal, name="デッキA")
+    deck_b = make_deck(seeded_session, goal, name="デッキB")
+    card_in_a = make_card(seeded_session, deck_a, term="アイウ")
+    card_in_b = make_card(seeded_session, deck_b, term="エオ")
+
+    with pytest.raises(NotFoundError):
+        vocab_service.delete_cards(seeded_session, deck_b, [card_in_a.id, card_in_b.id])
+
+    #: 拒否された場合はデッキBのカードも消えていないこと（全件ロールバック）。
+    assert len(vocab_service.list_cards_for_deck(seeded_session, deck_b.id)) == 1
 
 
 # ---------------------------------------------------------------------------
@@ -1419,11 +1616,11 @@ def test_confirm_bulk_import_situation_creates_situation_cards(seeded_session):
         )
     ]
 
-    created = vocab_service.confirm_bulk_import(
+    result = vocab_service.confirm_bulk_import(
         seeded_session, deck, rows, card_type=VocabCardType.SITUATION
     )
 
-    assert created == 1
+    assert result.created_count == 1
     card = vocab_service.list_cards_for_deck(seeded_session, deck.id)[0]
     assert card.card_type == VocabCardType.SITUATION
     assert card.situation_text == "状況"

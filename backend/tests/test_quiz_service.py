@@ -308,6 +308,35 @@ def test_delete_questions_for_vocab_card_removes_only_that_cards_questions(seede
     assert seeded_session.get(QuizQuestion, question_a.id) is None
 
 
+def test_delete_questions_for_vocab_cards_removes_only_those_cards_questions(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card_a = make_card(seeded_session, deck, term="A")
+    card_b = make_card(seeded_session, deck, term="B")
+    card_c = make_card(seeded_session, deck, term="C")
+    question_a = _make_vocab_question(seeded_session, card_a, next_due_date=TODAY)
+    question_b = _make_vocab_question(seeded_session, card_b, next_due_date=TODAY)
+    question_c = _make_vocab_question(seeded_session, card_c, next_due_date=TODAY)
+
+    quiz_service.delete_questions_for_vocab_cards(seeded_session, [card_a.id, card_b.id])
+
+    remaining = seeded_session.scalars(select(QuizQuestion)).all()
+    assert [q.id for q in remaining] == [question_c.id]
+    assert seeded_session.get(QuizQuestion, question_a.id) is None
+    assert seeded_session.get(QuizQuestion, question_b.id) is None
+
+
+def test_delete_questions_for_vocab_cards_with_empty_list_is_a_no_op(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card = make_card(seeded_session, deck, term="A")
+    _make_vocab_question(seeded_session, card, next_due_date=TODAY)
+
+    quiz_service.delete_questions_for_vocab_cards(seeded_session, [])
+
+    assert seeded_session.scalars(select(QuizQuestion)).all() != []
+
+
 def test_delete_questions_for_theme_only_unanswered_keeps_answered(seeded_session):
     goal = make_exam_goal(seeded_session)
     theme = _make_theme(seeded_session, goal)

@@ -736,6 +736,11 @@ class VocabImportRow:
     #: シチュエーションカード専用（開発Todo_単語帳_v1.0 要件F）。TERMでは常にNone。
     situation_text: str | None = None
     question_text: str | None = None
+    #: 上書き確定の対象（既存カードのID）。`None`なら新規作成（開発Todo_単語帳_v1.0
+    #: 要件F追補、一括登録の重複上書き）。`parse_bulk_import`は`VocabImportDuplicate`を
+    #: 経由して別途返すため、このフィールドへは`confirm_bulk_import`の呼び出し側
+    #: （API層）が利用者の確定操作をもとに設定する。
+    existing_card_id: int | None = None
 
 
 @dataclass
@@ -745,10 +750,36 @@ class VocabImportError:
 
 
 @dataclass
+class VocabImportDuplicate:
+    """既存カードと用語/見出しが一致した行（一括登録の重複上書き、開発Todo_単語帳_v1.0
+    要件F追補）。差分表示・上書き確定の両方に使うため、新データ（`new_row`）と既存カード
+    （`existing_card`）の両方を保持する。"""
+
+    line_number: int
+    existing_card: VocabCard
+    new_row: VocabImportRow
+
+
+@dataclass
 class VocabImportPreview:
     rows: list[VocabImportRow]
     errors: list[VocabImportError]
     duplicate_line_numbers: list[int]
+    #: 既存カードと一致した行のみ（上書き確定の対象候補、開発Todo_単語帳_v1.0 要件F追補）。
+    #: 取り込みファイル内だけで重複する行（既存カードに一致しない）は上書き対象を特定できない
+    #: ため含めない（`duplicate_line_numbers`には引き続き含まれる、先勝ちで除外する既存挙動）。
+    duplicates: list[VocabImportDuplicate]
+
+
+@dataclass
+class VocabBulkImportResult:
+    created_count: int
+    updated_count: int
+    #: 内容が実際に変わった上書き対象カードのID（開発Todo_単語帳_v1.0 要件F追補）。呼び出し元
+    #: （API層）がこのIDに対してのみ`quiz_service.delete_questions_for_vocab_cards`を呼び、
+    #: 古い内容のまま今日の復習の問題が残り続けないようにする（単体編集の既存挙動と同じ、
+    #: サービス層はAI/クイズ非依存に保つため削除処理自体はAPI層が行う）。
+    changed_card_ids: list[int]
 
 
 def _parse_import_aliases(raw: str) -> str | None:
@@ -871,23 +902,29 @@ def parse_bulk_import(
         else:
             rows.append(parsed)
 
-    existing_keys = {
-        normalize_for_vocab_match(card.term)
+    existing_cards_by_key = {
+        normalize_for_vocab_match(card.term): card
         for card in list_cards_for_deck(session, deck.id)
         if card.card_type == card_type
     }
     seen_keys: set[str] = set()
     duplicate_line_numbers: list[int] = []
+    duplicates: list[VocabImportDuplicate] = []
     deduped_rows: list[VocabImportRow] = []
     for row in rows:
         key = normalize_for_vocab_match(row.term)
-        if key in existing_keys or key in seen_keys:
+        existing_card = existing_cards_by_key.get(key)
+        if existing_card is not None:
+            duplicate_line_numbers.append(row.line_number)
+            duplicates.append(VocabImportDuplicate(row.line_number, existing_card, row))
+            continue
+        if key in seen_keys:
             duplicate_line_numbers.append(row.line_number)
             continue
         seen_keys.add(key)
         deduped_rows.append(row)
 
-    return VocabImportPreview(deduped_rows, errors, duplicate_line_numbers)
+    return VocabImportPreview(deduped_rows, errors, duplicate_line_numbers, duplicates)
 
 
 def confirm_bulk_import(
@@ -896,11 +933,18 @@ def confirm_bulk_import(
     rows: list[VocabImportRow],
     *,
     card_type: VocabCardType = VocabCardType.TERM,
-) -> int:
-    """プレビューで確定した行をカードとして登録する。重複・エラー行は呼び出し側
+) -> VocabBulkImportResult:
+    """プレビューで確定した行をカードとして登録する。`row.existing_card_id`が設定されている
+    行は新規作成ではなく、その既存カードを全項目（一致キーである用語/見出し欄も含む）新データで
+    上書きする（開発Todo_単語帳_v1.0 要件F追補、重複時の上書き確認。利用者の明示指示により
+    一致キー自体の表記ゆれも上書き対象に含める）。重複・エラー行は呼び出し側
     （`parse_bulk_import`の結果）で既に除かれている前提だが、`parse_bulk_import`を経由せず
     このAPIへ直接送られた行も想定し、行数・文字数はここでも再検証する（信頼境界を
     クライアントで止めない。injection-reviewerレビューで検出、2026-11-15）。
+
+    `existing_card_id`は対象デッキに属し、かつ`card_type`が一致するカードのIDであることを
+    検証する（他デッキ/他種類のカードを紛れ込ませて上書きできてしまうIDORを防ぐ、
+    /threat-model Tampering対策）。
     """
     import_max_rows = setting_reader.get_int(session, VOCAB_IMPORT_MAX_ROWS)
     if len(rows) > import_max_rows:
@@ -917,11 +961,41 @@ def confirm_bulk_import(
             question_text=row.question_text,
         )
     existing_cards = list_cards_for_deck(session, deck.id)
+    existing_cards_by_id = {card.id: card for card in existing_cards}
+    create_rows = [row for row in rows if row.existing_card_id is None]
+    update_rows = [row for row in rows if row.existing_card_id is not None]
     _ensure_deck_card_capacity(
-        session, deck.id, current_count=len(existing_cards), adding=len(rows)
+        session, deck.id, current_count=len(existing_cards), adding=len(create_rows)
     )
+
+    changed_card_ids: list[int] = []
+    for row in update_rows:
+        target = existing_cards_by_id.get(row.existing_card_id)
+        if target is None or target.card_type != card_type:
+            raise NotFoundError("VocabCard", row.existing_card_id)
+        if vocab_card_content_changed(
+            target,
+            term=row.term,
+            meaning=row.meaning,
+            aliases=row.aliases,
+            note=row.note,
+            situation_text=row.situation_text,
+            question_text=row.question_text,
+        ):
+            changed_card_ids.append(target.id)
+        update_card(
+            session,
+            target,
+            term=row.term,
+            meaning=row.meaning,
+            aliases=row.aliases,
+            note=row.note,
+            situation_text=row.situation_text,
+            question_text=row.question_text,
+        )
+
     next_order = max((c.display_order for c in existing_cards), default=-1) + 1
-    for offset, row in enumerate(rows):
+    for offset, row in enumerate(create_rows):
         session.add(
             VocabCard(
                 deck_id=deck.id,
@@ -937,7 +1011,36 @@ def confirm_bulk_import(
             )
         )
     session.flush()
-    return len(rows)
+    return VocabBulkImportResult(
+        created_count=len(create_rows),
+        updated_count=len(update_rows),
+        changed_card_ids=changed_card_ids,
+    )
+
+
+def delete_cards(session: Session, deck: VocabDeck, card_ids: list[int]) -> int:
+    """指定したカードをまとめて物理削除する（一括削除、開発Todo_単語帳_v1.0 要件F追補）。
+
+    1回の問い合わせでまとめて取得してから削除する（N+1禁止、`count_cards_by_deck`等と同じ
+    方針）。カード自体を削除すればDB側の`ondelete=CASCADE`（`quiz_question`・
+    `quiz_answer_log`）で紐づく復習問題・解答履歴も連動して消える。`card_ids`に対象デッキに
+    属さないIDが含まれる場合は拒否する（他デッキのカードを紛れ込ませて消せてしまうIDORを
+    防ぐ、/threat-model Tampering対策）。
+    """
+    if not card_ids:
+        raise ValidationError("card_ids must not be empty")
+    unique_ids = set(card_ids)
+    cards = list(
+        session.scalars(
+            select(VocabCard).where(VocabCard.id.in_(unique_ids), VocabCard.deck_id == deck.id)
+        ).all()
+    )
+    if len(cards) != len(unique_ids):
+        raise NotFoundError("VocabCard", sorted(unique_ids))
+    for card in cards:
+        session.delete(card)
+    session.flush()
+    return len(cards)
 
 
 # ---------------------------------------------------------------------------

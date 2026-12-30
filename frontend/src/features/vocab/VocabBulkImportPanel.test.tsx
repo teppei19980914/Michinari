@@ -77,6 +77,7 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
       errors: [],
       duplicate_count: 0,
+      duplicates: [],
     })
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
 
@@ -96,6 +97,7 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [],
       errors: [{ line_number: 1, reason: 'term is empty' }],
       duplicate_count: 0,
+      duplicates: [],
     })
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
 
@@ -109,6 +111,7 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [],
       errors: [{ line_number: 1, reason: 'term is empty' }],
       duplicate_count: 0,
+      duplicates: [],
     })
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
 
@@ -145,6 +148,7 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
       errors: [],
       duplicate_count: 0,
+      duplicates: [],
     })
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
     fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
@@ -175,6 +179,7 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: null, note: null }],
       errors: [],
       duplicate_count: 0,
+      duplicates: [],
     })
     const error = new Error('確定失敗')
     confirmVocabImport.mockRejectedValue(error)
@@ -193,8 +198,9 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       rows: [{ line_number: 1, term: '用語', meaning: '意味', aliases: '別名', note: '補足' }],
       errors: [],
       duplicate_count: 0,
+      duplicates: [],
     })
-    confirmVocabImport.mockResolvedValue({ created_count: 1 })
+    confirmVocabImport.mockResolvedValue({ created_count: 1, updated_count: 0 })
     const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
     fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\n用語,意味\r\n')] } })
     await screen.findByText(/取り込む件数: 1件/)
@@ -218,5 +224,151 @@ describe('VocabBulkImportPanel のファイル取り込み', () => {
       ),
     )
     await waitFor(() => expect(screen.queryByText(/取り込む件数/)).toBeNull())
+  })
+})
+
+describe('VocabBulkImportPanel の重複（上書き確認）', () => {
+  it('shows a diff of the changed fields for a duplicate row', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [],
+      duplicate_count: 1,
+      duplicates: [
+        {
+          line_number: 1,
+          existing_card_id: 99,
+          term: 'あいう',
+          meaning: '新しい意味',
+          aliases: null,
+          note: null,
+          existing_term: 'アイウ',
+          existing_meaning: '旧い意味',
+          existing_aliases: null,
+          existing_note: null,
+        },
+      ],
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\nあいう,新しい意味\r\n')] } })
+
+    expect(await screen.findByText(/重複（上書き対象 1件）/)).toBeDefined()
+    expect(screen.getByText(`${t('vocab.deckDetail.termLabel')}: アイウ → あいう`)).toBeDefined()
+    expect(screen.getByText(`${t('vocab.deckDetail.meaningLabel')}: 旧い意味 → 新しい意味`)).toBeDefined()
+  })
+
+  it('shows "no changes" when the duplicate content is identical', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [],
+      duplicate_count: 1,
+      duplicates: [
+        {
+          line_number: 1,
+          existing_card_id: 99,
+          term: 'アイウ',
+          meaning: '意味',
+          aliases: null,
+          note: null,
+          existing_term: 'アイウ',
+          existing_meaning: '意味',
+          existing_aliases: null,
+          existing_note: null,
+        },
+      ],
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\nアイウ,意味\r\n')] } })
+
+    expect(await screen.findByText(t('vocab.deckDetail.bulkImportDuplicateNoChange'))).toBeDefined()
+  })
+
+  it('enables the confirm button when there are only duplicates and no new rows', async () => {
+    previewVocabImport.mockResolvedValue({
+      rows: [],
+      errors: [],
+      duplicate_count: 1,
+      duplicates: [
+        {
+          line_number: 1,
+          existing_card_id: 99,
+          term: 'アイウ',
+          meaning: '新しい意味',
+          aliases: null,
+          note: null,
+          existing_term: 'アイウ',
+          existing_meaning: '旧い意味',
+          existing_aliases: null,
+          existing_note: null,
+        },
+      ],
+    })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    fireEvent.change(fileInput(container), { target: { files: [csvFile('見出し\r\nアイウ,新しい意味\r\n')] } })
+    await screen.findByText(/重複（上書き対象 1件）/)
+
+    const button = (await screen.findByRole('button', {
+      name: t('vocab.deckDetail.bulkImportConfirmButton'),
+    })) as HTMLButtonElement
+
+    expect(button.disabled).toBe(false)
+  })
+
+  it('confirms duplicates as overwrite rows carrying existing_card_id', async () => {
+    const user = userEvent.setup()
+    previewVocabImport.mockResolvedValue({
+      rows: [{ line_number: 2, term: '新用語', meaning: '新意味', aliases: null, note: null }],
+      errors: [],
+      duplicate_count: 1,
+      duplicates: [
+        {
+          line_number: 1,
+          existing_card_id: 99,
+          term: 'アイウ',
+          meaning: '新しい意味',
+          aliases: null,
+          note: null,
+          existing_term: 'アイウ',
+          existing_meaning: '旧い意味',
+          existing_aliases: null,
+          existing_note: null,
+        },
+      ],
+    })
+    confirmVocabImport.mockResolvedValue({ created_count: 1, updated_count: 1 })
+    const { container } = renderWithProviders(<VocabBulkImportPanel deckId={DECK_ID} />)
+    fireEvent.change(fileInput(container), {
+      target: { files: [csvFile('見出し\r\nアイウ,新しい意味\r\n新用語,新意味\r\n')] },
+    })
+    await screen.findByText(/重複（上書き対象 1件）/)
+
+    await user.click(screen.getByRole('button', { name: t('vocab.deckDetail.bulkImportConfirmButton') }))
+
+    await waitFor(() =>
+      expect(confirmVocabImport).toHaveBeenCalledWith(
+        DECK_ID,
+        [
+          {
+            term: '新用語',
+            meaning: '新意味',
+            aliases: null,
+            note: null,
+            situation_text: undefined,
+            question_text: undefined,
+          },
+          {
+            term: 'アイウ',
+            meaning: '新しい意味',
+            aliases: null,
+            note: null,
+            situation_text: undefined,
+            question_text: undefined,
+            existing_card_id: 99,
+          },
+        ],
+        'TERM',
+      ),
+    )
   })
 })

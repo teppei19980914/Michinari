@@ -10,20 +10,124 @@ import {
   confirmVocabImport,
   previewVocabImport,
   type VocabCardType,
+  type VocabImportDuplicate,
   type VocabImportPreview,
-  type VocabImportRowRead,
 } from '../../api/vocab'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { buildVocabImportTemplateCsv, stripVocabImportHeaderRow } from './vocabImportTemplate'
 import { VOCAB_CARD_TYPES_WITHOUT_ALL } from './vocabCardFilters'
 
-/** プレビュー結果（件数・エラー・確定ボタン）の表示。親を100行以内に保つための分割
- * （CODING_RULES.md「保守性（複雑度）」）。 */
+type DuplicateFieldDiff = {
+  label: string
+  existingValue: string
+  newValue: string
+}
+
+/** 重複行1件分の、項目ごとの新旧差分（開発Todo_単語帳_v1.0 要件F追補、重複時の上書き確認用
+ * の差分表示）。列見出しは既存のカード入力欄のラベルをそのまま使う（CODING_RULES.md
+ * ①DRYの原則、新規文言を増やさない。`vocabImportTemplate.ts`の列見出しと同じ方針）。 */
+function duplicateFieldDiffs(cardType: VocabCardType, duplicate: VocabImportDuplicate): DuplicateFieldDiff[] {
+  const toText = (value: string | null | undefined) => value ?? ''
+  const fields: DuplicateFieldDiff[] =
+    cardType === 'TERM'
+      ? [
+          { label: t('vocab.deckDetail.termLabel'), existingValue: duplicate.existing_term, newValue: duplicate.term },
+          {
+            label: t('vocab.deckDetail.meaningLabel'),
+            existingValue: duplicate.existing_meaning,
+            newValue: duplicate.meaning,
+          },
+          {
+            label: t('vocab.deckDetail.aliasesLabel'),
+            existingValue: toText(duplicate.existing_aliases),
+            newValue: toText(duplicate.aliases),
+          },
+          {
+            label: t('vocab.deckDetail.noteLabel'),
+            existingValue: toText(duplicate.existing_note),
+            newValue: toText(duplicate.note),
+          },
+        ]
+      : [
+          {
+            label: t('vocab.deckDetail.headingLabel'),
+            existingValue: duplicate.existing_term,
+            newValue: duplicate.term,
+          },
+          {
+            label: t('vocab.deckDetail.situationTextLabel'),
+            existingValue: toText(duplicate.existing_situation_text),
+            newValue: toText(duplicate.situation_text),
+          },
+          {
+            label: t('vocab.deckDetail.questionTextLabel'),
+            existingValue: toText(duplicate.existing_question_text),
+            newValue: toText(duplicate.question_text),
+          },
+          {
+            label: t('vocab.deckDetail.bestActionLabel'),
+            existingValue: duplicate.existing_meaning,
+            newValue: duplicate.meaning,
+          },
+          {
+            label: t('vocab.deckDetail.explanationLabel'),
+            existingValue: toText(duplicate.existing_note),
+            newValue: toText(duplicate.note),
+          },
+        ]
+  return fields.filter((field) => field.existingValue !== field.newValue)
+}
+
+/** 重複（既存カードと一致した行）の一覧。確定すると各行の既存カードが新データで上書き
+ * される旨と、項目ごとの差分を表示する（開発Todo_単語帳_v1.0 要件F追補）。 */
+function VocabImportDuplicateList({
+  cardType,
+  duplicates,
+}: {
+  cardType: VocabCardType
+  duplicates: VocabImportDuplicate[]
+}) {
+  if (duplicates.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+      <p className="text-sm font-medium text-text-primary">
+        {t('vocab.deckDetail.bulkImportDuplicateSectionTitle', { count: duplicates.length })}
+      </p>
+      <p className="text-xs text-text-faint">{t('vocab.deckDetail.bulkImportDuplicateIntro')}</p>
+      <ul className="flex flex-col gap-2">
+        {duplicates.map((duplicate) => {
+          const diffs = duplicateFieldDiffs(cardType, duplicate)
+          return (
+            <li key={duplicate.line_number} className="rounded-md bg-surface-muted p-2 text-xs">
+              <p className="font-medium text-text-secondary">
+                {t('vocab.deckDetail.bulkImportDuplicateRowHeading', { line: duplicate.line_number })}
+              </p>
+              {diffs.length === 0 ? (
+                <p className="mt-1 text-text-faint">{t('vocab.deckDetail.bulkImportDuplicateNoChange')}</p>
+              ) : (
+                diffs.map((field) => (
+                  <p key={field.label} className="mt-1 text-text-secondary">
+                    {t('vocab.deckDetail.bulkImportDuplicateFieldChange', field)}
+                  </p>
+                ))
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** プレビュー結果（件数・エラー・重複差分・確定ボタン）の表示。親を100行以内に保つための
+ * 分割（CODING_RULES.md「保守性（複雑度）」）。 */
 function VocabImportPreviewResult({
+  cardType,
   preview,
   onConfirm,
   isConfirming,
 }: {
+  cardType: VocabCardType
   preview: VocabImportPreview
   onConfirm: () => void
   isConfirming: boolean
@@ -49,8 +153,12 @@ function VocabImportPreviewResult({
           ))}
         </ul>
       )}
+      <VocabImportDuplicateList cardType={cardType} duplicates={preview.duplicates} />
       <div>
-        <Button disabled={preview.rows.length === 0 || isConfirming} onClick={onConfirm}>
+        <Button
+          disabled={(preview.rows.length === 0 && preview.duplicates.length === 0) || isConfirming}
+          onClick={onConfirm}
+        >
           {t('vocab.deckDetail.bulkImportConfirmButton')}
         </Button>
       </div>
@@ -134,17 +242,30 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
     onError: showApiError,
   })
   const confirmMutation = useMutation({
-    mutationFn: (rows: VocabImportRowRead[]) =>
+    mutationFn: (previewToConfirm: VocabImportPreview) =>
       confirmVocabImport(
         deckId,
-        rows.map((row) => ({
-          term: row.term,
-          meaning: row.meaning,
-          aliases: row.aliases,
-          note: row.note,
-          situation_text: row.situation_text,
-          question_text: row.question_text,
-        })),
+        [
+          ...previewToConfirm.rows.map((row) => ({
+            term: row.term,
+            meaning: row.meaning,
+            aliases: row.aliases,
+            note: row.note,
+            situation_text: row.situation_text,
+            question_text: row.question_text,
+          })),
+          //: 既存カードと一致した行（重複）は、新規作成ではなくそのカードを上書きする対象
+          //: として送る（開発Todo_単語帳_v1.0 要件F追補、重複時の上書き確認）。
+          ...previewToConfirm.duplicates.map((duplicate) => ({
+            term: duplicate.term,
+            meaning: duplicate.meaning,
+            aliases: duplicate.aliases,
+            note: duplicate.note,
+            situation_text: duplicate.situation_text,
+            question_text: duplicate.question_text,
+            existing_card_id: duplicate.existing_card_id,
+          })),
+        ],
         importCardType,
       ),
     meta: { overlay: 'saving' },
@@ -196,8 +317,9 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
 
       {preview && (
         <VocabImportPreviewResult
+          cardType={importCardType}
           preview={preview}
-          onConfirm={() => confirmMutation.mutate(preview.rows)}
+          onConfirm={() => confirmMutation.mutate(preview)}
           isConfirming={confirmMutation.isPending}
         />
       )}

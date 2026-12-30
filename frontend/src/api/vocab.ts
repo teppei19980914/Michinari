@@ -7,8 +7,10 @@ export type VocabCard = components['schemas']['VocabCardRead']
 export type VocabCardType = components['schemas']['VocabCardType']
 export type VocabImportPreview = components['schemas']['VocabImportPreviewRead']
 export type VocabImportRowRead = components['schemas']['VocabImportRowRead']
+export type VocabImportDuplicate = components['schemas']['VocabImportDuplicateRead']
 export type VocabImportConfirmRow = components['schemas']['VocabImportConfirmRow']
 export type VocabImportConfirmResult = components['schemas']['VocabImportConfirmRead']
+export type VocabBulkDeleteResult = components['schemas']['VocabBulkDeleteRead']
 export type VocabQuizSession = components['schemas']['VocabQuizSessionRead']
 export type VocabQuizQuestion = components['schemas']['VocabQuizQuestionRead']
 export type VocabAnswerResult = components['schemas']['VocabAnswerResultRead']
@@ -103,7 +105,9 @@ export function previewVocabImport(
   })
 }
 
-/** プレビューで確定した行をカードとして一括登録する。 */
+/** プレビューで確定した行をカードとして一括登録する。`rows`の`existing_card_id`が設定されて
+ * いる行は新規作成ではなく、そのIDの既存カードを全項目新データで上書きする（開発Todo_単語帳
+ * _v1.0 要件F追補、重複時の上書き確認）。 */
 export function confirmVocabImport(
   deckId: number,
   rows: VocabImportConfirmRow[],
@@ -112,6 +116,18 @@ export function confirmVocabImport(
   return apiClient.post<VocabImportConfirmResult>(`/vocab-decks/${deckId}/cards/import`, {
     rows,
     card_type: cardType,
+  })
+}
+
+/** チェックした単語/シチュエーションの一括物理削除（開発Todo_単語帳_v1.0 要件F追補）。
+ * `cardIds`は呼び出し側が解決した明示的な対象一覧（何もチェックされていなければ現在の
+ * 絞り込みに合致する全カードを渡すこと、曖昧な「空=全件」解釈はAPI層に持たせない）。 */
+export function bulkDeleteVocabCards(
+  deckId: number,
+  cardIds: number[],
+): Promise<VocabBulkDeleteResult> {
+  return apiClient.post<VocabBulkDeleteResult>(`/vocab-decks/${deckId}/cards/bulk-delete`, {
+    card_ids: cardIds,
   })
 }
 

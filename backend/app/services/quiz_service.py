@@ -160,6 +160,19 @@ def delete_questions_for_vocab_card(session: Session, vocab_card_id: int) -> Non
     session.flush()
 
 
+def delete_questions_for_vocab_cards(session: Session, vocab_card_ids: list[int]) -> None:
+    """複数カード分の`quiz_question`をまとめて削除する（一括登録の重複上書きで内容が
+    変わったカード向け、開発Todo_単語帳_v1.0 要件F追補）。1回の問い合わせでまとめて取得して
+    から削除する（N+1禁止、`delete_questions_for_vocab_card`をカードごとに呼び出さない）。
+    """
+    if not vocab_card_ids:
+        return
+    stmt = select(QuizQuestion).where(QuizQuestion.vocab_card_id.in_(vocab_card_ids))
+    for question in session.scalars(stmt).all():
+        session.delete(question)
+    session.flush()
+
+
 def delete_questions_for_theme(session: Session, theme_id: int, *, only_unanswered: bool) -> None:
     """テーマに紐づく`quiz_question`を削除する（`quiz_answer_log`は削除しない）。
 

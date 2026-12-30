@@ -1942,7 +1942,22 @@
       "bulkImportSelectedFile": "選択したファイル: {{fileName}}",
       "bulkImportSummary": "取り込む件数: {{rowCount}}件 / エラー: {{errorCount}}件 / 重複: {{duplicateCount}}件",
       "bulkImportErrorRow": "{{line}}行目: {{reason}}",
-      "bulkImportConfirmButton": "この内容で登録する"
+      "bulkImportConfirmButton": "この内容で登録する",
+      "bulkImportDuplicateSectionTitle": "重複（上書き対象 {{count}}件）",
+      "bulkImportDuplicateIntro": "用語/見出しが既存のカードと一致しています。このまま登録すると、下記の内容で既存のカードが上書きされます（変更のない項目は表示していません）。",
+      "bulkImportDuplicateRowHeading": "{{line}}行目",
+      "bulkImportDuplicateFieldChange": "{{label}}: {{existingValue}} → {{newValue}}",
+      "bulkImportDuplicateNoChange": "変更はありません",
+      "bulkDeleteButton": "チェックした項目を一括削除",
+      "bulkDeleteConfirmTitle": "{{count}}件を削除します",
+      "bulkDeleteConfirmTitleAll": "チェックが無いため、絞り込み中のすべて（{{count}}件）を削除します",
+      "bulkDeleteConfirmIntro": "削除すると元に戻せません。以下の項目を削除します。",
+      "bulkDeleteConfirmButton": "削除する",
+      "bulkExportButton": "チェックした項目をエクスポート",
+      "bulkExportFilename": "単語帳エクスポート.csv",
+      "selectAllLabel": "すべて選択",
+      "selectLabel": "選択",
+      "selectedCount": "{{count}}件選択中"
     },
     "quiz": {
       "modeLabel": "出題形式",
