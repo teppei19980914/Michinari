@@ -20,7 +20,7 @@ const FIRST_GOAL = { id: 1, name: '目標A' }
 const SECOND_GOAL = { id: 2, name: '目標B' }
 
 const EXAM_DATE_LABEL = t('calendar.auxiliaryMarker.EXAM_DATE')
-const LOAD_ADJUSTED_LABEL = t('calendar.auxiliaryMarker.LOAD_ADJUSTED')
+const EXAM_PERIOD_LABEL = t('calendar.auxiliaryMarker.EXAM_PERIOD')
 
 function marker(
   goal: { id: number; name: string },
@@ -58,9 +58,9 @@ describe('CalendarGrid の補助表示', () => {
   })
 
   it('omits the goal name while every marker of the day belongs to one goal', () => {
-    renderGrid([marker(FIRST_GOAL, 'EXAM_DATE'), marker(FIRST_GOAL, 'LOAD_ADJUSTED')])
+    renderGrid([marker(FIRST_GOAL, 'EXAM_DATE'), marker(FIRST_GOAL, 'EXAM_PERIOD')])
     const cell = screen.getByText(new RegExp(EXAM_DATE_LABEL))
-    expect(cell.textContent).toBe(`${EXAM_DATE_LABEL} / ${LOAD_ADJUSTED_LABEL}`)
+    expect(cell.textContent).toBe(`${EXAM_DATE_LABEL} / ${EXAM_PERIOD_LABEL}`)
     expect(cell.textContent).not.toContain(FIRST_GOAL.name)
   })
 

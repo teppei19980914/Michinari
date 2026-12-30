@@ -21,7 +21,7 @@ _TEMPLATE = (
     "教材:{{material_status}}\n"
     "対話:{{conversation_history}}\n"
     "日記:{{diary_body}}\n"
-    "本日:{{today}} {{day_type}} {{load_coefficient}}\n"
+    "本日:{{today}} {{day_type}}\n"
     "目標:{{goal_summary}}\n"
     "受験結果:{{exam_results}}\n"
     "バッファ:{{buffer_usage_rate}}\n"
@@ -39,7 +39,6 @@ def _context(**overrides) -> DailyFeedbackContext:
     defaults = dict(
         today="2026-08-24",
         day_type="PLAN",
-        load_coefficient="1.00",
         goal_summary="目標A",
         exam_results="（試験科目未登録）",
         material_entries=[],

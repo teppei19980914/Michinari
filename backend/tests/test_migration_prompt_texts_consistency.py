@@ -9,9 +9,9 @@ importせず文面をファイル内に複製する方針（ca4cefcbe9c4等と�
 ままで、一致検証だけをテスト側に持たせられる）。
 
 各プロンプト用途の検証対象は、その用途の本文を最後に変更したマイグレーションに追従する
-（1be51b4ce9c0＝開発Todo_単語帳_v1.0 要件C、DAILY_FEEDBACK_BRIEF・GOAL_CONSULTATIONは
-これが最後。DAILY_FEEDBACKはその後bb1557fb1c78＝開発Todo_資格目標スロット撤廃_v1.0が
-{{slot_summary}}の節を取り除いたため、こちらを検証対象とする）。
+（1be51b4ce9c0＝開発Todo_単語帳_v1.0 要件C、GOAL_CONSULTATIONはこれが最後。
+DAILY_FEEDBACK・DAILY_FEEDBACK_BRIEFはその後e7cebdebadbd＝負荷プロファイル撤廃が
+{{load_coefficient}}変数を取り除いたため、こちらを検証対象とする）。
 """
 
 import importlib.util
@@ -26,8 +26,8 @@ _GLOSSARY_MIGRATION_PATH = (
     / "versions"
     / "1be51b4ce9c0_add_glossary_to_daily_feedback_and_goal_.py"
 )
-_REMOVE_EXAM_SLOT_ALLOCATION_MIGRATION_PATH = (
-    BACKEND_ROOT / "alembic" / "versions" / "bb1557fb1c78_remove_exam_slot_allocation.py"
+_REMOVE_LOAD_PROFILE_MIGRATION_PATH = (
+    BACKEND_ROOT / "alembic" / "versions" / "e7cebdebadbd_remove_load_profile.py"
 )
 
 
@@ -40,14 +40,16 @@ def _load_migration_module(path: Path, name: str):
 
 def test_new_daily_feedback_body_matches_prompt_texts_exam():
     migration = _load_migration_module(
-        _REMOVE_EXAM_SLOT_ALLOCATION_MIGRATION_PATH, "remove_exam_slot_allocation_migration"
+        _REMOVE_LOAD_PROFILE_MIGRATION_PATH, "remove_load_profile_migration"
     )
 
     assert migration._NEW_DAILY_FEEDBACK_BODY == prompt_texts_exam.DAILY_FEEDBACK
 
 
 def test_new_daily_feedback_brief_body_matches_prompt_texts_exam():
-    migration = _load_migration_module(_GLOSSARY_MIGRATION_PATH, "glossary_migration")
+    migration = _load_migration_module(
+        _REMOVE_LOAD_PROFILE_MIGRATION_PATH, "remove_load_profile_migration"
+    )
 
     assert migration._NEW_DAILY_FEEDBACK_BRIEF_BODY == prompt_texts_exam.DAILY_FEEDBACK_BRIEF
 

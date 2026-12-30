@@ -264,7 +264,7 @@
         "addMaterial": "Add material"
       },
       "step5": {
-        "advancedSettingsNotice": "The load coefficient, required continuous time, environment tags, and quality metric method are created with their defaults. You can change them later from the goal details screen."
+        "advancedSettingsNotice": "The required continuous time, environment tags, and quality metric method are created with their defaults. You can change them later from the goal details screen."
       }
     },
     "detail": {
@@ -275,7 +275,6 @@
         "subjects": "Subjects",
         "materials": "Materials",
         "resourceAllocation": "Resource allocation",
-        "loadProfile": "Load profile",
         "vocab": "Vocabulary",
         "book": "Book",
         "workAssignment": "Project info",
@@ -292,7 +291,6 @@
         "subjects": "A tab to set the exam date and passing score for each subject, for exams split into multiple subjects (such as certifications where each subject has its own exam date or passing score). Use it to add and edit subjects and manage each one's passing criteria.",
         "materials": "A tab to register the materials you use to study (textbooks, workbooks, etc.) and manage their links to subjects, start date, deadline, and quality metric method. Use it to add new materials or set their study conditions. Day-to-day progress is managed from the Schedule tab.",
         "resourceAllocation": "A tab to set the time (in minutes) allocated to this goal within each time slot. When you're working on multiple goals at once, allocations are controlled so their total never exceeds the time slot's length, preventing goals from competing for the same slot.",
-        "loadProfile": "A tab to set a load coefficient (baseline 1.0) for a specific period, when you want to increase or decrease your daily study volume for that period only. Use it to reduce load during busy periods or increase it during a final push.",
         "vocab": "A tab to register exam terms as flashcard decks and quiz yourself on them (flip cards, typed answers, or 4-choice) to check your understanding. You can edit and quiz yourself at any time, regardless of the goal's status (including archived, abandoned, or completed goals).",
         "book": "A tab to register the title, author, total pages, and target completion date, and check your reading progress (days remaining, last recorded date, current streak, page progress). Total pages is required (to display page progress). When you finish reading, choose \"Mark as complete\" from the goal detail actions (a finished reading goal is shown as \"Finished\").",
         "workAssignment": "A tab to register the client, expected work content, start date, team members, and roles, and check your work progress (elapsed days, last recorded date, current streak).",
@@ -526,14 +524,6 @@
       "exceeded": "Exceeds the free time",
       "overCapacity": "This time slot's allocation exceeds its capacity. This is caused by shortening or deleting the slot. Please review the allocation.",
       "optionalForReading": "Resource allocation is optional for reading goals. You can start without setting it."
-    },
-    "loadProfile": {
-      "empty": "No load profiles registered yet",
-      "addTitle": "Add load profile",
-      "dateFromLabel": "Effective from",
-      "dateToLabel": "Effective until",
-      "coefficientLabel": "Load coefficient",
-      "noteLabel": "Note"
     },
     "book": {
       "empty": "No book registered yet",
@@ -1153,8 +1143,7 @@
     },
     "auxiliaryMarker": {
       "EXAM_DATE": "Exam date",
-      "EXAM_PERIOD": "Exam period",
-      "LOAD_ADJUSTED": "Load adjusted"
+      "EXAM_PERIOD": "Exam period"
     },
     "editDayTypeLink": "Change day type",
     "dayType": {
@@ -1593,7 +1582,7 @@
       "goals": {
         "title": "Goal list / goal detail editing",
         "p1": "The \"Goals\" screen lists every registered goal. Choosing a type (certification exam, reading, or work) from \"Create new goal\" lets you create reading and work goals instantly, while certification exam goals use a wizard: pick a preset exam template or enter the exam name directly, then set the exam date and materials in order (templates cannot be added or edited). Selecting a goal takes you to its details/edit screen. If you forget how to use the app, or on first launch, you can reopen the welcome screen from the link on the Help screen.",
-        "p2": "A certification exam goal's detail screen has 7 tabs: \"Basic info\" (exam name, start date, notes), \"Subjects\" (subject name, exam date, passing criteria), \"Materials\" (subjects covered, start date, due date, required continuous time, required environment, quality metric method), \"Load profile\" (load coefficient per period), \"Vocabulary\" (register terms and quiz yourself with a non-AI question set; see the \"Vocabulary\" section for details), \"Schedule\" (manage work items as a table and Gantt chart; see the \"Schedule\" section for details), and \"Goal consultation\" (ask the AI free-form questions grounded in your accumulated records; see the \"Goal consultation chat\" section for details). There's also a \"Roadmap\" tab showing your progress as a figure; see the \"Roadmap\" section for details. The load profile and material advanced settings (required continuous time, required environment, quality metric method) are collapsed by default; expand them with \"Show advanced settings.\"",
+        "p2": "A certification exam goal's detail screen has 6 tabs: \"Basic info\" (exam name, start date, notes), \"Subjects\" (subject name, exam date, passing criteria), \"Materials\" (subjects covered, start date, due date, required continuous time, required environment, quality metric method), \"Vocabulary\" (register terms and quiz yourself with a non-AI question set; see the \"Vocabulary\" section for details), \"Schedule\" (manage work items as a table and Gantt chart; see the \"Schedule\" section for details), and \"Goal consultation\" (ask the AI free-form questions grounded in your accumulated records; see the \"Goal consultation chat\" section for details). There's also a \"Roadmap\" tab showing your progress as a figure; see the \"Roadmap\" section for details. The material advanced settings (required continuous time, required environment, quality metric method) are collapsed by default; expand them with \"Show advanced settings.\"",
         "p3": "The goal's action area shows \"Start,\" \"Pause,\" \"Resume,\" \"Mark as complete,\" or \"Abandon,\" depending on its status. After completing or abandoning, the goal becomes read-only; a completed or abandoned goal can be reverted with \"Resume\" to continue it. A certification exam goal cannot be completed until results are in for every subject.",
         "p4": "Completed, abandoned, or paused goals can be hidden from the list with \"Archive\" (view them again with \"Show all\"). Archived goals, or any goal that isn't currently active, can be permanently erased with \"Delete.\" Deletion cannot be undone and removes all related records and data, so you must type the goal's name to confirm.",
         "p5": "A reading goal's detail screen has 5 tabs — \"Basic info,\" \"Book,\" \"Resource allocation,\" \"Schedule,\" and \"Goal consultation\" — and doesn't use a daily quota or effective speed. Since reading is also a flexible activity, it's included in the resource allocation that uses study time slots (you may compete for time slots with other reading goals; setting it is optional, and you can start without it). Registering the title, author, total pages, and target completion date on the \"Book\" tab lets you start, and when you finish reading, choose \"Mark as complete\" from the goal detail actions. The completion report is generated at the same time.",
@@ -1734,7 +1723,6 @@
             "variables": {
               "today": "The current logical date",
               "day_type": "Today's day type",
-              "load_coefficient": "Today's load coefficient",
               "goal_summary": "Goal name, subject composition, exam date per subject, days remaining",
               "material_status": "Per goal: list of schedule item status (planned start date, planned end date, status, actual start date, actual end date, whether delayed)",
               "buffer_usage_rate": "Buffer day usage rate",

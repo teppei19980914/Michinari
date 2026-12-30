@@ -108,7 +108,6 @@ class DailyFeedbackContext:
 
     today: str
     day_type: str
-    load_coefficient: str
     goal_summary: str
     exam_results: str
     material_entries: list[MaterialStatusEntry]
@@ -214,7 +213,6 @@ def build_daily_feedback(
         variables = {
             "today": context.today,
             "day_type": context.day_type,
-            "load_coefficient": context.load_coefficient,
             "goal_summary": context.goal_summary,
             "exam_results": context.exam_results,
             "material_status": _format_materials(materials, collapsed_count),

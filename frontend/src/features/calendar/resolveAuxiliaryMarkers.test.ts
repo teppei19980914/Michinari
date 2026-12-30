@@ -16,7 +16,6 @@ function makeGoal(overrides: Partial<GoalDetailRead>): GoalDetailRead {
     is_achieved: false,
     exam_subjects: [],
     materials: [],
-    load_profiles: [],
     ...overrides,
   } as GoalDetailRead
 }
@@ -72,23 +71,6 @@ describe('resolveAuxiliaryMarkers', () => {
       { marker: 'EXAM_PERIOD', goal_id: 1, goal_name: '目標A' },
     ])
     expect(resolveAuxiliaryMarkers('2026-08-27', [goal])).toEqual([])
-  })
-
-  it('marks a load-adjusted period only when the coefficient differs from 1.0', () => {
-    const adjusted = makeGoal({
-      load_profiles: [
-        { id: 1, goal_id: 1, date_from: '2026-08-01', date_to: '2026-08-31', coefficient: 0.5, note: null },
-      ],
-    })
-    const unadjusted = makeGoal({
-      load_profiles: [
-        { id: 1, goal_id: 1, date_from: '2026-08-01', date_to: '2026-08-31', coefficient: 1, note: null },
-      ],
-    })
-    expect(resolveAuxiliaryMarkers('2026-08-15', [adjusted])).toEqual([
-      { marker: 'LOAD_ADJUSTED', goal_id: 1, goal_name: '目標A' },
-    ])
-    expect(resolveAuxiliaryMarkers('2026-08-15', [unadjusted])).toEqual([])
   })
 
   it('deduplicates repeated markers of the same kind within a single goal', () => {
@@ -148,16 +130,28 @@ describe('resolveAuxiliaryMarkers', () => {
         },
       ],
     })
-    const goalWithLoad = makeGoal({
+    const goalWithPeriod = makeGoal({
       id: 2,
       name: '目標B',
-      load_profiles: [
-        { id: 1, goal_id: 2, date_from: '2026-08-24', date_to: '2026-08-24', coefficient: 2, note: null },
+      exam_subjects: [
+        {
+          id: 2,
+          goal_id: 2,
+          name: '科目B',
+          exam_date_type: 'RANGE',
+          exam_date_from: '2026-08-20',
+          exam_date_to: '2026-08-26',
+          exam_date_fixed: null,
+          passing_score: null,
+          passing_score_type: 'PERCENTAGE',
+          passing_score_max: null,
+          display_order: 1,
+        },
       ],
     })
-    expect(resolveAuxiliaryMarkers('2026-08-24', [goalWithExam, goalWithLoad])).toEqual([
+    expect(resolveAuxiliaryMarkers('2026-08-24', [goalWithExam, goalWithPeriod])).toEqual([
       { marker: 'EXAM_DATE', goal_id: 1, goal_name: '目標A' },
-      { marker: 'LOAD_ADJUSTED', goal_id: 2, goal_name: '目標B' },
+      { marker: 'EXAM_PERIOD', goal_id: 2, goal_name: '目標B' },
     ])
   })
 

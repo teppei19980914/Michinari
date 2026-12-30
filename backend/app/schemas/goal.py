@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.constants.enums import GoalCategory, GoalStatus
 from app.constants.goal_transitions import GoalOperation
 from app.schemas.book import BookRead
-from app.schemas.load_profile import LoadProfileRead
 from app.schemas.material import MaterialRead
 from app.schemas.subject import SubjectRead
 from app.schemas.work import WorkAssignmentRead
@@ -59,6 +58,5 @@ class GoalResumeRead(GoalRead):
 class GoalDetailRead(GoalRead):
     exam_subjects: list[SubjectRead]
     materials: list[MaterialRead]
-    load_profiles: list[LoadProfileRead]
     book: BookRead | None = None
     work_assignment: WorkAssignmentRead | None = None

@@ -9,7 +9,6 @@ from app.models.goal import (
     Goal,
     GoalConsultationLog,
     GoalStatusHistory,
-    LoadProfile,
 )
 from app.models.material import Material, MaterialSubject
 from app.models.milestone import GoalMilestoneAchievement
@@ -62,7 +61,6 @@ __all__ = [
     "GoalSlotAllocation",
     "Goal",
     "ExamSubject",
-    "LoadProfile",
     "GoalConsultationLog",
     "Material",
     "MaterialSubject",

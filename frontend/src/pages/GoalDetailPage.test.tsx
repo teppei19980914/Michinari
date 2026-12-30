@@ -45,9 +45,6 @@ vi.mock('../api/goals', () => ({
   updateBook: vi.fn(),
   createWorkAssignment: vi.fn(),
   updateWorkAssignment: vi.fn(),
-  createLoadProfile: vi.fn(),
-  updateLoadProfile: vi.fn(),
-  deleteLoadProfile: vi.fn(),
   listSlotAllocations: vi.fn(() => Promise.resolve([])),
   updateSlotAllocations: vi.fn(),
 }))
@@ -148,7 +145,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.subjects')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.materials')).not.toBeNull()
-    expect(tabButton('goals.detail.tabs.loadProfile')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.schedule')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.book')).toBeNull()
@@ -164,11 +160,10 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.book')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.resourceAllocation')).not.toBeNull()
-    // 読書は定量的な進捗管理を行わないため、試験科目・教材・負荷プロファイルは出さない。
+    // 読書は定量的な進捗管理を行わないため、試験科目・教材は出さない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
     expect(tabButton('goals.detail.tabs.subjects')).toBeNull()
     expect(tabButton('goals.detail.tabs.materials')).toBeNull()
-    expect(tabButton('goals.detail.tabs.loadProfile')).toBeNull()
     expect(tabButton('goals.detail.tabs.schedule')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
   })

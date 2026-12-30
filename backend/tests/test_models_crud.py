@@ -26,7 +26,7 @@ from app.constants.enums import (
 )
 from app.models.ai import AiConversation, AiLog
 from app.models.book import Book
-from app.models.goal import ExamSubject, Goal, LoadProfile
+from app.models.goal import ExamSubject, Goal
 from app.models.material import Material, MaterialSubject
 from app.models.quiz import QuizQuestion
 from app.models.recap import RecapTheme
@@ -89,13 +89,7 @@ def test_goal_and_children_crud(db_session):
         due_date=dt.date(2026, 11, 30),
         display_order=1,
     )
-    load_profile = LoadProfile(
-        goal_id=goal.id,
-        date_from=dt.date(2026, 6, 1),
-        date_to=dt.date(2026, 6, 30),
-        coefficient=0.8,
-    )
-    db_session.add_all([subject, material, load_profile])
+    db_session.add_all([subject, material])
     db_session.flush()
 
     material_subject = MaterialSubject(material_id=material.id, subject_id=subject.id)
@@ -115,7 +109,7 @@ def test_goal_and_children_crud(db_session):
     db_session.commit()
     assert db_session.get(Goal, goal.id).status == GoalStatus.CLOSED_WITH_RESULT
 
-    # goal 削除 → exam_subject/material/load_profile/material_subject/
+    # goal 削除 → exam_subject/material/material_subject/
     # exam_result がCASCADEで削除されること（study_logの参照がないため material 削除は成功する）
     db_session.delete(stored_goal)
     db_session.commit()
@@ -123,7 +117,6 @@ def test_goal_and_children_crud(db_session):
     assert db_session.get(Goal, goal.id) is None
     assert db_session.get(ExamSubject, subject.id) is None
     assert db_session.get(Material, material.id) is None
-    assert db_session.get(LoadProfile, load_profile.id) is None
     assert db_session.get(ExamResult, exam_result.id) is None
 
 

@@ -1,4 +1,4 @@
-"""目標・試験科目・負荷プロファイルAPIのテスト（データ構造編5.3・6.2、仕様書6.2・7.1・7.3・10章）。"""
+"""目標・試験科目APIのテスト（データ構造編5.3・6.2、仕様書6.2・7.1・7.3・10章）。"""
 
 import datetime as dt
 
@@ -60,7 +60,6 @@ def test_create_list_get_goal(client):
     detail = client.get(f"/api/v1/goals/{goal['id']}").json()
     assert detail["exam_subjects"] == []
     assert detail["materials"] == []
-    assert detail["load_profiles"] == []
 
 
 def test_get_missing_goal_returns_404(client):
@@ -386,47 +385,6 @@ def test_fix_exam_date_on_closed_goal_is_rejected(client):
     assert response.status_code == 409
 
 
-# --- 負荷プロファイル ---
-
-
-def test_create_load_profile(client):
-    goal = _create_goal(client)
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={
-            "date_from": "2026-03-01",
-            "date_to": "2026-03-31",
-            "coefficient": 0.5,
-            "note": "繁忙期",
-        },
-    )
-    assert response.status_code == 201, response.text
-    assert response.json()["coefficient"] == 0.5
-
-
-def test_create_load_profile_rejects_overlap(client):
-    goal = _create_goal(client)
-    client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={"date_from": "2026-03-01", "date_to": "2026-03-31", "coefficient": 0.5, "note": None},
-    )
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={"date_from": "2026-03-15", "date_to": "2026-04-15", "coefficient": 0.8, "note": None},
-    )
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
-
-
-def test_create_load_profile_rejects_non_positive_coefficient(client):
-    goal = _create_goal(client)
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={"date_from": "2026-03-01", "date_to": "2026-03-31", "coefficient": 0, "note": None},
-    )
-    assert response.status_code == 400
-
-
 def test_update_goal_name_start_date_and_memo(client):
     goal = _create_goal(client)
     response = client.patch(
@@ -652,41 +610,6 @@ def test_update_subject_date_without_changing_earliest_date_keeps_due_date(clien
     assert updated_material["due_date"] == "2026-05-31"
 
 
-def test_update_missing_load_profile_returns_404(client):
-    response = client.patch("/api/v1/load-profiles/9999", json={"coefficient": 0.5})
-    assert response.status_code == 404
-    assert response.json()["error"]["code"] == "NOT_FOUND"
-
-
-def test_create_load_profile_rejects_from_after_to(client):
-    goal = _create_goal(client)
-    response = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={"date_from": "2026-03-31", "date_to": "2026-03-01", "coefficient": 0.5, "note": None},
-    )
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
-
-
-def test_update_and_delete_load_profile(client):
-    goal = _create_goal(client)
-    profile = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={"date_from": "2026-03-01", "date_to": "2026-03-31", "coefficient": 0.5, "note": None},
-    ).json()
-
-    updated = client.patch(
-        f"/api/v1/load-profiles/{profile['id']}", json={"coefficient": 0.7, "note": "更新後メモ"}
-    )
-    assert updated.status_code == 200
-    assert updated.json()["coefficient"] == 0.7
-    assert updated.json()["note"] == "更新後メモ"
-
-    deleted = client.delete(f"/api/v1/load-profiles/{profile['id']}")
-    assert deleted.status_code == 204
-    assert client.get(f"/api/v1/goals/{goal['id']}/load-profiles").json() == []
-
-
 # --- アーカイブ・完全削除（要件定義書R-61〜R-63、仕様書7.1.1、データ構造編4.2） ---
 
 
@@ -873,20 +796,3 @@ def test_delete_goal_cascades_work_logs(client, seeded_session):
 
     assert response.status_code == 204, response.text
     assert seeded_session.query(WorkLog).count() == 0
-
-
-def test_update_load_profile_without_note_keeps_existing_note(client):
-    goal = _create_goal(client)
-    profile = client.post(
-        f"/api/v1/goals/{goal['id']}/load-profiles",
-        json={
-            "date_from": "2026-03-01",
-            "date_to": "2026-03-31",
-            "coefficient": 0.5,
-            "note": "元メモ",
-        },
-    ).json()
-
-    updated = client.patch(f"/api/v1/load-profiles/{profile['id']}", json={"coefficient": 0.6})
-    assert updated.status_code == 200
-    assert updated.json()["note"] == "元メモ"

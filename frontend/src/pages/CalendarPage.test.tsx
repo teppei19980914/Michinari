@@ -273,23 +273,29 @@ describe('CalendarPage の目標タブと補助表示', () => {
   })
 
   it('lists several markers of one day in a fixed order', async () => {
-    // 受験日と負荷調整が同じ日に重なる場合、表示順は種別で固定する（日によって
+    // 受験日と受験期間が同じ日に重なる場合、表示順は種別で固定する（日によって
     // 並びが変わると、同じ画面なのに違うものに見える）。
     getGoal.mockResolvedValue(
       makeGoalDetail({
         name: FIRST_GOAL_NAME,
-        exam_subjects: [makeSubject({ exam_date_fixed: TODAY_DATE })],
-        load_profiles: [
-          { id: 1, goal_id: GOAL_ID, date_from: TODAY_DATE, date_to: TODAY_DATE, coefficient: 1.5, note: null },
+        exam_subjects: [
+          makeSubject({ exam_date_fixed: TODAY_DATE }),
+          makeSubject({
+            id: 12,
+            exam_date_type: 'RANGE',
+            exam_date_from: TODAY_DATE,
+            exam_date_to: TODAY_DATE,
+            exam_date_fixed: null,
+          }),
         ],
       }),
     )
     await renderPage()
 
     const examDateLabel = t('calendar.auxiliaryMarker.EXAM_DATE')
-    const loadAdjustedLabel = t('calendar.auxiliaryMarker.LOAD_ADJUSTED')
+    const examPeriodLabel = t('calendar.auxiliaryMarker.EXAM_PERIOD')
     const cell = await screen.findByText(new RegExp(examDateLabel))
-    expect(cell.textContent).toBe(`${examDateLabel} / ${loadAdjustedLabel}`)
+    expect(cell.textContent).toBe(`${examDateLabel} / ${examPeriodLabel}`)
   })
 
   it('lets the user switch the goal used for the auxiliary markers', async () => {

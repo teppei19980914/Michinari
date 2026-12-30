@@ -58,16 +58,16 @@ def test_initial_prompt_templates_content_is_unchanged_by_the_file_split():
     （決定事項S10）。個々の文面を本テストへ複製せず、ハッシュ値との比較で検知する。
 
     ハッシュ値は意図した文面変更のたびに更新する（転記ミスではなく正規の改修であることを
-    確認したうえで、本テスト実行時の実際の値へ置き換える）。直近の更新：2026-12-29で
-    `GOAL_RETROSPECTIVE_WORK_MONTHLY`（月次報告）・`EVALUATION_REPORT_WORK`（評価レポート）
-    の出力指示へ、ですます調への統一・見出し以外でのMarkdown記法不使用（評価レポートは
-    加えて見出しの`【】`形式統一）を追加したことに伴う（利用者依頼）。
+    確認したうえで、本テスト実行時の実際の値へ置き換える）。直近の更新：2026-12-30で
+    負荷プロファイル機能の撤廃に伴い、`DAILY_FEEDBACK`・`DAILY_FEEDBACK_BRIEF`から
+    `{{load_coefficient}}`変数の行と「【軽度】特定期間の負荷係数を下げる」の文言
+    （「【軽度】特定期間の学習量を減らす」へ書き換え）を取り除いたことに伴う（利用者依頼）。
     """
     concatenated = "".join(
         INITIAL_PROMPT_TEMPLATES[purpose] for purpose in sorted(INITIAL_PROMPT_TEMPLATES, key=str)
     )
     digest = hashlib.sha256(concatenated.encode("utf-8")).hexdigest()
-    assert digest == "0b86fd8e41a80f0d1986a677a9753cfdc6ae22fea9760d580a0b88a19674167c"
+    assert digest == "faa356b2001897b9faa8b8b2b4097651447e407516ce1009c8987b2cce7f35a6"
 
 
 def test_run_all_is_idempotent_and_does_not_overwrite_customization(db_session):

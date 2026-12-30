@@ -1,6 +1,6 @@
-"""カレンダー算出（設計書 ロジック・プロンプト編 3〜5章）。
+"""カレンダー算出（設計書 ロジック・プロンプト編 3〜4章）。
 
-1日の境界時刻の解決、日種別の解決、負荷係数の解決を担う。
+1日の境界時刻の解決、日種別の解決を担う。
 日種別の個別指定・祝日データの取込（実装フェーズ分割計画書Phase4）もカレンダー領域の
 関心事としてここに置く。HTTPに関する知識は持ち込まない（CLAUDE.md）。
 """
@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import HOLIDAY_BUNDLED_CSV_SHA256, HOLIDAY_IMPORTED_VIA_MANUAL
 from app.constants.enums import DayType
-from app.models.goal import LoadProfile
 from app.models.setting import AppSetting, CalendarDayOverride, DayTypeDefault, Holiday
 from app.services import setting_reader
 from app.services.exceptions import AppSettingNotFoundError, NotFoundError, ValidationError
@@ -92,42 +91,6 @@ def resolve_day_type(
     return resolve_day_types(session, target_date, target_date, treat_holiday_as_buffer)[
         target_date
     ]
-
-
-def resolve_load_coefficients(
-    session: Session, goal_id: int, date_from: dt.date, date_to: dt.date
-) -> dict[dt.date, float]:
-    """期間内の負荷係数を一括解決する（5.1）。該当レコードがない日は1.0とする。"""
-    result: dict[dt.date, float] = {}
-    if date_from > date_to:
-        return result
-
-    profiles = (
-        session.query(LoadProfile)
-        .filter(
-            LoadProfile.goal_id == goal_id,
-            LoadProfile.date_to >= date_from,
-            LoadProfile.date_from <= date_to,
-        )
-        .all()
-    )
-
-    target_date = date_from
-    while target_date <= date_to:
-        coefficient = 1.0
-        for profile in profiles:
-            if profile.date_from <= target_date <= profile.date_to:
-                coefficient = profile.coefficient
-                break
-        result[target_date] = coefficient
-        target_date += dt.timedelta(days=1)
-
-    return result
-
-
-def resolve_load_coefficient(session: Session, goal_id: int, target_date: dt.date) -> float:
-    """単一日の負荷係数を解決する（5.1）。"""
-    return resolve_load_coefficients(session, goal_id, target_date, target_date)[target_date]
 
 
 def set_day_type_override(

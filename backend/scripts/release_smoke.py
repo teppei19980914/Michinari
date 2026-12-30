@@ -187,6 +187,12 @@ _INTENTIONALLY_DROPPED_OR_SHRUNK_TABLES: frozenset[str] = frozenset(
         # 2026-12、資格試験目標のスロット配分撤廃（bb1557fb1c78_remove_exam_slot_allocation）
         # で廃止。EXAM専用テーブルのため読書・仕事の投下時間データには影響しない。
         "study_log_slot_time",
+        # 2026-12-30、負荷プロファイル機能の撤廃（e7cebdebadbd_remove_load_profile）で廃止。
+        # 調査の結果、係数は日次ノルマ・残量・完了予測日・スケジュール/ガントの算出には
+        # 使われておらず、実際の効果はAIプロンプトへの参考情報としての埋め込みと、
+        # カレンダーのLOAD_ADJUSTEDマーカー表示（フロントエンドのみ）に限られていた
+        # （利用者依頼、開発Todo_負荷プロファイル撤廃_v1.0参照）。
+        "load_profile",
         # 2026-12、仕事目標「半期評価」タブ完全廃止（68928cb0614a_remove_work_semiannual_review）
         # で、半期評価専用の設定行・テンプレート行・履歴行（period_type/purpose/scopeが一致する分）
         # を物理削除したため行数が減る（テーブル自体は存続する）。
