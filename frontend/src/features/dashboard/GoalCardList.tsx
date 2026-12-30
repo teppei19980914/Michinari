@@ -180,14 +180,18 @@ function ExamGoalCard({ goal }: { goal: GoalCard }) {
 
 /** 目標カード一覧（仕様書6.1「進行中の各目標について、全体進捗率、残日数を表示」）。
  * 読書目標（category=READING）はDSH-06に従い、ノルマ相当の指標ではなく残日数・
- * 直近記録日・連続記録日数を表示する。 */
+ * 直近記録日・連続記録日数を表示する。
+ * 呼び出し元のDashboardPageはPhase25以降、GoalTabBarで選択中の1目標のみに絞り込んで渡す
+ * （DashboardPage.tsx `goal_cards.filter((card) => card.goal_id === targetGoalId)`）ため、
+ * ここに渡る件数は常に1件以下。複数件を横に並べる列は使わない（埋まらない列が右の余白として
+ * 残るだけのため）。 */
 export function GoalCardList({ goalCards }: { goalCards: DashboardRead['goal_cards'] }) {
   if (goalCards.length === 0) {
     return null
   }
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3">
       {goalCards.map((goal) => (
         <Link key={goal.goal_id} to={ROUTES.goalDetail(goal.goal_id)}>
           <Card
