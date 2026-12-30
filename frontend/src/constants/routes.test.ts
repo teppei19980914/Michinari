@@ -56,18 +56,9 @@ describe('ROUTES（固定パス）', () => {
     expect(ROUTES.dashboard).toBe(ROUTE_PATTERNS.dashboard)
     expect(ROUTES.goals).toBe(ROUTE_PATTERNS.goals)
     expect(ROUTES.bookshelf).toBe(ROUTE_PATTERNS.bookshelf)
-    expect(ROUTES.resources).toBe(ROUTE_PATTERNS.resources)
     expect(ROUTES.calendar).toBe(ROUTE_PATTERNS.calendar)
     expect(ROUTES.analytics).toBe(ROUTE_PATTERNS.analytics)
     expect(ROUTES.settings).toBe(ROUTE_PATTERNS.settings)
-    expect(ROUTES.settingsData).toBe(ROUTE_PATTERNS.settingsData)
-    expect(ROUTES.settingsSystemInfo).toBe(ROUTE_PATTERNS.settingsSystemInfo)
     expect(ROUTES.help).toBe(ROUTE_PATTERNS.help)
-  })
-
-  it('nests the settings sub screens under the settings path', () => {
-    // 設定配下は前方一致でナビゲーションの強調表示を出しているため、階層が崩れないことを固定する。
-    expect(ROUTE_PATTERNS.settingsData.startsWith(`${ROUTE_PATTERNS.settings}/`)).toBe(true)
-    expect(ROUTE_PATTERNS.settingsSystemInfo.startsWith(`${ROUTE_PATTERNS.settings}/`)).toBe(true)
   })
 })

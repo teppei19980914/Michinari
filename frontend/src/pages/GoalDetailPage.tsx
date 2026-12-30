@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
 import { Button } from '../components/Button'
-import { Modal } from '../components/Modal'
 import { Tooltip } from '../components/Tooltip'
 import { useToast } from '../components/toastContext'
-import { ApiError, apiErrorMessage } from '../api/client'
+import { apiErrorMessage } from '../api/client'
 import {
   activateGoal,
   getGoal,
@@ -19,7 +18,6 @@ import { BasicInfoTab } from '../features/goal/BasicInfoTab'
 import { GoalRoadmapTab } from '../features/goal/GoalRoadmapTab'
 import { SubjectsTab } from '../features/goal/SubjectsTab'
 import { MaterialsTab } from '../features/goal/MaterialsTab'
-import { ResourceAllocationTab } from '../features/goal/ResourceAllocationTab'
 import { VocabDeckWordsTab } from '../features/vocab/VocabDeckWordsTab'
 import { GoalConsultationTab } from '../features/goalConsultation/GoalConsultationTab'
 import { BookTab } from '../features/goal/BookTab'
@@ -29,7 +27,6 @@ import { WorkEvaluationReportTab } from '../features/goal/WorkEvaluationReportTa
 import { GoalEndModal, type GoalEndKind } from '../features/goal/GoalEndModal'
 import { PauseConfirmModal } from '../features/goal/PauseConfirmModal'
 import { ScheduleTab } from '../features/schedule/ScheduleTab'
-import { ERROR_CODES } from '../constants/errorCodes'
 import { resolveByGoalCategory } from '../features/goal/goalCategoryVariant'
 import { hasOperation, isClosedGoalStatus } from '../features/goal/goalStatus'
 import { QUERY_KEYS } from '../constants/queryKeys'
@@ -72,10 +69,9 @@ const EXAM_TABS = [
   },
 ] as const
 
-/** 読書目標（category=READING）は基本情報＋書籍＋リソース配分の構成とする
+/** 読書目標（category=READING）は基本情報＋書籍の構成とする
  * （仕様書6.2「読書目標（category=READINGの場合）」。試験科目・教材は表示しない。
- * リソース配分は、読書も自由な時間に行う活動でありスロットを奪い合うため
- * 表示する（要件定義書R-64）。ただし設定は任意で、未設定でも開始できる）。 */
+ * リソース配分は2026-12に撤廃済み）。 */
 const READING_TABS = [
   {
     key: 'basicInfo',
@@ -91,11 +87,6 @@ const READING_TABS = [
     key: 'book',
     labelKey: 'goals.detail.tabs.book',
     tooltipKey: 'goals.detail.tabTooltips.book',
-  },
-  {
-    key: 'resourceAllocation',
-    labelKey: 'goals.detail.tabs.resourceAllocation',
-    tooltipKey: 'goals.detail.tabTooltips.resourceAllocation',
   },
   {
     key: 'schedule',
@@ -219,7 +210,6 @@ function GoalEndActions({
 function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
   const queryClient = useQueryClient()
   const { showApiErrorWithTitle } = useToast()
-  const [resumeErrorModalOpen, setResumeErrorModalOpen] = useState(false)
   const [resumeWarnings, setResumeWarnings] = useState<string[]>([])
   const [pauseModalOpen, setPauseModalOpen] = useState(false)
   const goalId = goal.id
@@ -250,13 +240,7 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
       setResumeWarnings(result.warnings)
       invalidate()
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === ERROR_CODES.RESOURCE_EXCEEDED) {
-        setResumeErrorModalOpen(true)
-        return
-      }
-      showApiErrorWithTitle(t('goals.detail.action.resume'), error)
-    },
+    onError: (error) => showApiErrorWithTitle(t('goals.detail.action.resume'), error),
   })
 
   // 完了の可否は画面で先に判定する（資格試験は全科目の合否登録が前提。開発Todo 1-3）。
@@ -294,18 +278,6 @@ function GoalStatusActions({ goal }: { goal: GoalDetailRead }) {
           ))}
         </ul>
       )}
-      <Modal
-        open={resumeErrorModalOpen}
-        onClose={() => setResumeErrorModalOpen(false)}
-        title={t('goals.detail.action.resume')}
-      >
-        <p className="text-sm text-text-secondary">{t('goals.detail.resumeError')}</p>
-        <div className="mt-4 flex justify-end">
-          <Button variant="secondary" onClick={() => setResumeErrorModalOpen(false)}>
-            {t('common.action.close')}
-          </Button>
-        </div>
-      </Modal>
       {pauseModalOpen && (
         <PauseConfirmModal
           goalId={goalId}
@@ -425,14 +397,6 @@ function GoalDetailTabContent({
       {/* 道のりタブは資格・読書・仕事の3種別で共通のため、goalConsultationと同じ理由で
           カテゴリ別ブロックの外に置く（開発Todo_道のりマップ_v1.0.md §0 U1）。 */}
       {activeTab === 'roadmap' && <GoalRoadmapTab goalId={goal.id} />}
-      {/* リソース配分タブは読書目標専用（2026-12、資格試験目標のスロット配分撤廃に伴い
-          EXAMをREADING_TABSから除外）。カテゴリ別ブロックの外に置くのは、カテゴリ別
-          ブロックの中に重複して書くと、タブ構成（READING_TABS）には追加したのに描画側へ
-          反映し忘れる実装漏れが起きうるため（実際に読書目標で発生し、タブボタンは出るのに
-          中身が空白になっていた）。 */}
-      {goal.category === 'READING' && activeTab === 'resourceAllocation' && (
-        <ResourceAllocationTab goal={goal} readOnly={isReadOnly} />
-      )}
       {goal.category === 'READING' && (
         <>{activeTab === 'book' && <BookTab goal={goal} readOnly={isReadOnly} />}</>
       )}
@@ -459,7 +423,7 @@ function GoalDetailTabContent({
           外に置く。終了した目標はisReadOnlyをそのまま渡す（isClosedGoalStatus、D-04）。 */}
       {activeTab === 'schedule' && <ScheduleTab goalId={goal.id} readOnly={isReadOnly} />}
       {/* 目標相談は資格・読書・仕事の3種別で共通のため（S10、開発Todo v1.1 V1）、
-          resourceAllocationと同じ理由でカテゴリ別ブロックの外に置く。 */}
+          roadmapと同じ理由でカテゴリ別ブロックの外に置く。 */}
       {activeTab === 'goalConsultation' && (
         <GoalConsultationTab goalId={goal.id} category={goal.category} />
       )}

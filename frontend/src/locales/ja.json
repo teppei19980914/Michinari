@@ -101,8 +101,7 @@
     },
     "todaySchedule": {
       "title": "本日の作業項目",
-      "empty": "本日予定されている作業項目はありません",
-      "availableSlots": "本日利用可能な時間枠"
+      "empty": "本日予定されている作業項目はありません"
     },
     "goalCard": {
       "progressRate": "全体進捗率",
@@ -285,7 +284,6 @@
           "WORK": "中止する"
         }
       },
-      "resumeError": "リソースの空きが不足しているため再開できません",
       "completeDisabledHint": "結果が揃っていないため完了できません。全科目の受験結果を登録してください"
     },
     "roadmap": {
@@ -612,19 +610,6 @@
     }
   },
   "resources": {
-    "title": "学習環境の設定",
-    "slots": {
-      "title": "学習時間枠",
-      "empty": "登録済みの学習時間枠はありません",
-      "addTitle": "学習時間枠を追加",
-      "nameLabel": "学習時間枠名",
-      "startTimeLabel": "開始時刻",
-      "endTimeLabel": "終了時刻",
-      "environmentLabel": "環境タグ",
-      "weekdaysLabel": "適用曜日",
-      "isActiveLabel": "有効",
-      "duration": "連続時間: {{minutes}}{{minutesUnit}}（{{hours}}{{hoursUnit}}）"
-    },
     "weekdays": {
       "0": "月",
       "1": "火",
@@ -651,15 +636,6 @@
       "title": "1日の境界時刻",
       "label": "境界時刻（0〜11時）",
       "description": "深夜まで学習する習慣がある場合、遅い時刻に設定すると深夜の学習が翌日に計上されなくなります"
-    },
-    "allocation": {
-      "title": "配分状況",
-      "byWeekday": "曜日別の総確保時間",
-      "byEnvironment": "環境タグ別の時間内訳",
-      "bySlot": "時間枠ごとの配分状況",
-      "unallocated": "未配分の残り",
-      "overCapacity": "確保時間を超過",
-      "noGoals": "配分している目標はありません"
     }
   },
   "settings": {
@@ -839,10 +815,6 @@
       "aiEnabledLabel": "AI通信ログの保存",
       "retentionDaysLabel": "ログ保持期間（日）"
     },
-    "resourcesLink": "学習環境の設定へ",
-    "dataManagementLink": "データ管理へ",
-    "systemInfoLink": "システム情報へ",
-    "publishLink": "Web公開設定へ",
     "desktop": {
       "title": "デスクトップ・通知",
       "description": "画面の開き方と、記録のリマインドを設定します。",
@@ -937,7 +909,6 @@
   },
   "publish": {
     "title": "Web公開設定",
-    "backToSettingsLink": "設定へ戻る",
     "connection": {
       "title": "接続設定",
       "serverUrlLabel": "公開サーバURL",
@@ -1154,11 +1125,7 @@
         "5": "5: とても良い"
       },
       "finalizeButton": "資格勉強の報告を確定する",
-      "minutesLabel": "投下時間（分）",
-      "slotMinutesTotal": "投下時間の合計: {{minutes}}分",
-      "noAllocatedSlots": "本日に該当する配分済みの時間枠はありません",
-      "addSlotLabel": "他の時間枠を追加",
-      "addSlotPlaceholder": "選択してください"
+      "minutesLabel": "投下時間（分）"
     },
     "diary": {
       "bodyLabel": "以前の日記本文",
@@ -1189,7 +1156,7 @@
       "recallPlaceholder": "例: 今日はどこまで読みましたか。印象に残ったことは何ですか",
       "currentPageLabel": "現在ページ（全{{total}}ページ）",
       "finalizeButton": "読書の報告を確定する",
-      "slotMinutesLabel": "時間枠ごとの読書時間",
+      "minutesLabel": "読書時間（分）",
       "question1": "今日読んだ中で心に残った箇所は？",
       "question2": "自分の仕事や生活とつながると感じたことは？"
     },
@@ -1845,7 +1812,6 @@
     "VALIDATION_ERROR": "入力内容に誤りがあります。エラーが表示されている項目を確認し、入力し直してください",
     "EXAM_SUBJECT_REQUIRED": "この目標を始めるには試験科目の登録が必要です。「試験科目」タブで1件以上登録してください",
     "MATERIAL_REQUIRED": "この目標を始めるには教材の登録が必要です。「教材」タブで1件以上登録してください",
-    "RESOURCE_EXCEEDED": "選んだ時間帯に、確保されている時間より多くの予定を入れています。配分する時間を減らすか、他の時間帯に移してください",
     "BOOK_ALREADY_EXISTS": "この目標にはすでに書籍が登録されています。登録できる書籍は1冊までです",
     "CURRENT_PAGE_EXCEEDS_TOTAL_PAGES": "現在のページ数が本の総ページ数を超えています。総ページ数以下の値を入力してください",
     "WORK_ASSIGNMENT_ALREADY_EXISTS": "この目標にはすでに案件情報が登録されています。登録できる案件は1件までです",

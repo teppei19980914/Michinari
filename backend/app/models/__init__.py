@@ -22,13 +22,11 @@ from app.models.record import (
     DailyRecord,
     ExamResult,
     ReadingLog,
-    ReadingLogSlotTime,
     RecordComment,
     StudyLog,
     WeeklySummary,
     WorkLog,
 )
-from app.models.resource import GoalSlotAllocation, ResourceSlot, ResourceSlotWeekday
 from app.models.retrospective import GoalRetrospective
 from app.models.schedule import (
     GoalSchedule,
@@ -56,9 +54,6 @@ __all__ = [
     "Holiday",
     "DayTypeDefault",
     "CalendarDayOverride",
-    "ResourceSlot",
-    "ResourceSlotWeekday",
-    "GoalSlotAllocation",
     "Goal",
     "ExamSubject",
     "GoalConsultationLog",
@@ -68,7 +63,6 @@ __all__ = [
     "StudyLog",
     "Book",
     "ReadingLog",
-    "ReadingLogSlotTime",
     "WorkAssignment",
     "WorkLog",
     "ChatMessage",

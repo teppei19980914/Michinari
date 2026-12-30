@@ -33,40 +33,38 @@ describe('initReadingLogFormValues', () => {
     expect(values[1]).toEqual({
       questionAnswers: ['', ''],
       freeText: '',
-      slotMinutes: {},
+      minutes: '',
       currentPage: '',
     })
   })
 
-  it('prefills the free-write field from an existing reading log, including the per-slot reading minutes', () => {
+  it('prefills the free-write field and minutes from an existing reading log', () => {
     const existing: ReadingLogRead = {
       id: 100,
       book_id: 1,
       recall_body: '第1章を読んだ',
       minutes_spent: 25,
-      slot_minutes: [{ slot_id: 10, slot_name: '夜', minutes: 25 }],
       current_page: 20,
     }
     const values = initReadingLogFormValues([BOOK], [existing])
     expect(values[1]).toEqual({
       questionAnswers: ['', ''],
       freeText: '第1章を読んだ',
-      slotMinutes: { 10: '25' },
+      minutes: '25',
       currentPage: '20',
     })
   })
 
-  it('leaves the page field blank when the existing log has no current page', () => {
-    // 現在ページは任意入力のため、未登録（null）を '0' ではなく空欄として復元する。
+  it('leaves minutes blank when the existing log has no minutes entered', () => {
     const existing: ReadingLogRead = {
       id: 101,
       book_id: 1,
       recall_body: 'ページは記録していない',
-      minutes_spent: 15,
-      slot_minutes: [],
+      minutes_spent: null,
       current_page: null,
     }
     const values = initReadingLogFormValues([BOOK], [existing])
+    expect(values[1].minutes).toBe('')
     expect(values[1].currentPage).toBe('')
   })
 })
@@ -74,21 +72,21 @@ describe('initReadingLogFormValues', () => {
 describe('hasAnyReadingLogInput', () => {
   it('is false when every row is untouched', () => {
     const values: Record<number, ReadingLogFormValue> = {
-      1: { questionAnswers: ['', ''], freeText: '', slotMinutes: {}, currentPage: '' },
+      1: { questionAnswers: ['', ''], freeText: '', minutes: '', currentPage: '' },
     }
     expect(hasAnyReadingLogInput(values)).toBe(false)
   })
 
   it('is true once a row has free-write text', () => {
     const values: Record<number, ReadingLogFormValue> = {
-      1: { questionAnswers: ['', ''], freeText: '今日読んだ', slotMinutes: {}, currentPage: '' },
+      1: { questionAnswers: ['', ''], freeText: '今日読んだ', minutes: '', currentPage: '' },
     }
     expect(hasAnyReadingLogInput(values)).toBe(true)
   })
 
   it('is true once a row has a question answer', () => {
     const values: Record<number, ReadingLogFormValue> = {
-      1: { questionAnswers: ['回答', ''], freeText: '', slotMinutes: {}, currentPage: '' },
+      1: { questionAnswers: ['回答', ''], freeText: '', minutes: '', currentPage: '' },
     }
     expect(hasAnyReadingLogInput(values)).toBe(true)
   })
@@ -97,7 +95,7 @@ describe('hasAnyReadingLogInput', () => {
 describe('combineRecallBody', () => {
   it('returns the free-write text as-is when no question is answered (backward compatibility)', () => {
     expect(
-      combineRecallBody({ questionAnswers: ['', ''], freeText: '今日読んだ', slotMinutes: {}, currentPage: '' }),
+      combineRecallBody({ questionAnswers: ['', ''], freeText: '今日読んだ', minutes: '', currentPage: '' }),
     ).toBe('今日読んだ')
   })
 
@@ -107,7 +105,7 @@ describe('combineRecallBody', () => {
       combineRecallBody({
         questionAnswers: ['回答1', ''],
         freeText: '自由記述',
-        slotMinutes: {},
+        minutes: '',
         currentPage: '',
       }),
     ).toBe(`【${question1}】\n回答1\n\n自由記述`)
@@ -117,20 +115,29 @@ describe('combineRecallBody', () => {
 describe('buildReadingLogPayload', () => {
   it('excludes rows with no input entered', () => {
     const values: Record<number, ReadingLogFormValue> = {
-      1: { questionAnswers: ['', ''], freeText: '', slotMinutes: {}, currentPage: '10' },
-      2: { questionAnswers: ['', ''], freeText: '想起本文', slotMinutes: {}, currentPage: '25' },
+      1: { questionAnswers: ['', ''], freeText: '', minutes: '30', currentPage: '10' },
+      2: { questionAnswers: ['', ''], freeText: '想起本文', minutes: '', currentPage: '25' },
     }
     expect(buildReadingLogPayload(values)).toEqual([
-      { book_id: 2, recall_body: '想起本文', slot_minutes: [], current_page: 25 },
+      { book_id: 2, recall_body: '想起本文', minutes: null, current_page: 25 },
     ])
   })
 
   it('converts blank optional fields to null', () => {
     const values: Record<number, ReadingLogFormValue> = {
-      1: { questionAnswers: ['', ''], freeText: '想起本文', slotMinutes: {}, currentPage: '' },
+      1: { questionAnswers: ['', ''], freeText: '想起本文', minutes: '', currentPage: '' },
     }
     expect(buildReadingLogPayload(values)).toEqual([
-      { book_id: 1, recall_body: '想起本文', slot_minutes: [], current_page: null },
+      { book_id: 1, recall_body: '想起本文', minutes: null, current_page: null },
+    ])
+  })
+
+  it('includes minutes when entered', () => {
+    const values: Record<number, ReadingLogFormValue> = {
+      1: { questionAnswers: ['', ''], freeText: '想起本文', minutes: '45', currentPage: '' },
+    }
+    expect(buildReadingLogPayload(values)).toEqual([
+      { book_id: 1, recall_body: '想起本文', minutes: 45, current_page: null },
     ])
   })
 })

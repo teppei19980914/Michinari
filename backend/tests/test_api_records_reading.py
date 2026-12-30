@@ -10,7 +10,6 @@ import pytest
 
 from app.ai import client as ai_client
 from app.ai import rate_limiter
-from tests import api_allocation_helpers
 
 
 def _make_active_reading_goal_with_book(client):
@@ -58,10 +57,9 @@ def test_register_progress_endpoint_accepts_reading_only(client):
     assert body["reading_logs"][0]["recall_body"] == "今日読んだ内容の想起"
 
 
-def test_register_progress_endpoint_sums_duplicate_slot_minutes_entries(client):
-    """同一slot_idの時間枠を複数回指定した場合、分を加算して合計する（データ構造編5.4）。"""
+def test_register_progress_endpoint_records_reading_minutes(client):
+    """書籍ごとの合計分数を直接入力できる（2026-12のリソース配分・スロット撤廃後の方式）。"""
     _goal, book = _make_active_reading_goal_with_book(client)
-    slot = api_allocation_helpers.create_slot(client)
     target = dt.date.today().isoformat()
 
     response = client.post(
@@ -71,10 +69,7 @@ def test_register_progress_endpoint_sums_duplicate_slot_minutes_entries(client):
                 {
                     "book_id": book["id"],
                     "recall_body": "今日読んだ内容の想起",
-                    "slot_minutes": [
-                        {"slot_id": slot["id"], "minutes": 20},
-                        {"slot_id": slot["id"], "minutes": 10},
-                    ],
+                    "minutes": 30,
                 }
             ]
         },

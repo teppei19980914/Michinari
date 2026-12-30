@@ -1,6 +1,6 @@
 """ダッシュボードのAPI（仕様書6.1 SC-01、実装フェーズ分割計画書Phase6）。
 
-Phase2〜5で実装・テスト済みのサービス（metrics_service・slot_service・calendar_service・
+Phase2〜5で実装・テスト済みのサービス（metrics_service・calendar_service・
 material_service・schedule_service）を呼び出して組み立てるだけの薄い層。新たな業務ロジックは
 ここに書かない（データ構造編8.1「api層: 業務ロジックの記述」禁止）。
 
@@ -46,7 +46,6 @@ from app.services import (
     schedule_service,
     setting_reader,
     settings_service,
-    slot_service,
 )
 
 router = APIRouter(tags=["dashboard"])
@@ -264,9 +263,6 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
     exam_goal_ids = {goal.id for goal in active_goals if goal.category == GoalCategory.EXAM}
     today_schedule_items = _build_today_schedule_items(session, today, exam_goal_ids)
 
-    slots_by_weekday = slot_service.group_slots_by_weekday(slot_service.get_active_slots(session))
-    available_slot_names = [slot.name for slot in slots_by_weekday.get(today.weekday(), [])]
-
     reminder_onboarding_flags = settings_service.resolve_reminder_onboarding_flags(session)
     on_this_day_entry = on_this_day_service.build_on_this_day_entry(session, today)
     on_this_day = (
@@ -290,7 +286,6 @@ def get_dashboard(session: Session = Depends(get_db)) -> DashboardRead:
         goal_cards=goal_cards,
         goal_stats=goal_stats,
         today_schedule_items=today_schedule_items,
-        available_slot_names=available_slot_names,
         has_ever_reported_record=record_service_common.has_any_reported_record(session),
         weekly_digests=weekly_digests,
         show_reminder_onboarding_prompt=reminder_onboarding_flags.show_reminder_onboarding_prompt,

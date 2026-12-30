@@ -1,10 +1,5 @@
 import { t } from '../../locales/t'
 import { combineQaAnswers, hasAnyQaInput } from './qaCombine'
-import {
-  buildSlotMinutesPayload,
-  initSlotMinutes,
-  type SlotMinutesFormValue,
-} from './slotMinutesForm'
 import type { BookRead } from '../../api/goals'
 import type { ReadingLogInput } from '../../api/records'
 import type { components } from '../../types/api.d.ts'
@@ -23,8 +18,9 @@ type ReadingLogRead = components['schemas']['ReadingLogRead']
 export type ReadingLogFormValue = {
   questionAnswers: string[]
   freeText: string
-  /** 時間枠ごとの読書時間。読書もリソース配分の対象（要件定義書R-64）。 */
-  slotMinutes: SlotMinutesFormValue
+  /** 書籍ごとの合計読書時間（分）。資格試験と同じ単純な積み上げ方式へ変更した
+   * （2026-12、開発Todo_読書目標スロット撤廃_v1.0。studyLogForm.StudyLogFormValue.minutesと同じ方針）。 */
+  minutes: string
   /** 現在ページ（任意）。ページの入力欄はこれ1つだけとし、「読んだページ数」は
    * 持たない（仕様変更2026-09-11）。画面上の進捗率表示のためだけの値であり、
    * AIフィードバックの評価対象にはしない（要件定義書R-66・R-71）。 */
@@ -39,7 +35,7 @@ export function getReadingLogQuestions(): string[] {
 const EMPTY_VALUE: ReadingLogFormValue = {
   questionAnswers: ['', ''],
   freeText: '',
-  slotMinutes: {},
+  minutes: '',
   currentPage: '',
 }
 
@@ -71,7 +67,7 @@ export function initReadingLogFormValues(
     result[book.id] = {
       questionAnswers: ['', ''],
       freeText: existing.recall_body,
-      slotMinutes: initSlotMinutes([], existing.slot_minutes),
+      minutes: existing.minutes_spent === null ? '' : String(existing.minutes_spent),
       currentPage: existing.current_page === null ? '' : String(existing.current_page),
     }
   }
@@ -94,7 +90,7 @@ export function buildReadingLogPayload(
     .map(([bookId, value]) => ({
       book_id: Number(bookId),
       recall_body: combineRecallBody(value),
-      slot_minutes: buildSlotMinutesPayload(value.slotMinutes),
+      minutes: value.minutes.trim() === '' ? null : Number(value.minutes),
       current_page: value.currentPage.trim() === '' ? null : Number(value.currentPage),
     }))
     .filter((entry) => entry.recall_body !== '')

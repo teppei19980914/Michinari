@@ -22,7 +22,6 @@ from app.schemas.goal import (
     GoalUpdate,
 )
 from app.schemas.material import MaterialCreate, MaterialRead
-from app.schemas.resource import SlotAllocationRead, SlotAllocationUpdate
 from app.schemas.roadmap import (
     GoalRoadmapRead,
     RoadmapFootprintRead,
@@ -44,7 +43,6 @@ from app.schemas.work import (
     WorkMemberRead,
 )
 from app.services import (
-    allocation_service,
     book_service,
     goal_service,
     goal_service_lifecycle,
@@ -137,51 +135,6 @@ def update_goal(goal_id: int, payload: GoalUpdate, session: Session = Depends(ge
     goal_service.update_goal(session, goal, **payload.model_dump(exclude_unset=True))
     session.commit()
     return serialize_goal(goal)
-
-
-def _serialize_allocations(
-    views: list[allocation_service.SlotAllocationView],
-) -> list[SlotAllocationRead]:
-    return [
-        SlotAllocationRead(
-            slot_id=view.slot_id,
-            slot_name=view.slot_name,
-            environment=view.environment,
-            weekdays=view.weekdays,
-            duration_minutes=view.duration_minutes,
-            minutes=view.minutes,
-            others_minutes=view.others_minutes,
-            is_over_capacity=view.is_over_capacity,
-        )
-        for view in views
-    ]
-
-
-@router.get("/goals/{goal_id}/slot-allocations", response_model=list[SlotAllocationRead])
-def list_slot_allocations(
-    goal_id: int, session: Session = Depends(get_db)
-) -> list[SlotAllocationRead]:
-    """本目標のスロット別配分（仕様書6.2「リソース配分タブ」）。
-
-    全ての時間枠を行として返す。未配分の枠は minutes=0 とし、空き時間の算出根拠として
-    連続時間と他目標の配分合計を併せて返す。
-    """
-    goal = goal_service.get_goal(session, goal_id)
-    return _serialize_allocations(allocation_service.list_allocations(session, goal))
-
-
-@router.put("/goals/{goal_id}/slot-allocations", response_model=list[SlotAllocationRead])
-def update_slot_allocations(
-    goal_id: int, payload: SlotAllocationUpdate, session: Session = Depends(get_db)
-) -> list[SlotAllocationRead]:
-    """スロット別配分の一括更新。送信されなかった時間枠は0分として扱う。"""
-    goal = goal_service.get_goal(session, goal_id)
-    goal_service.ensure_goal_editable(goal)
-    views = allocation_service.replace_allocations(
-        session, goal, {entry.slot_id: entry.minutes for entry in payload.allocations}
-    )
-    session.commit()
-    return _serialize_allocations(views)
 
 
 @router.delete("/goals/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)

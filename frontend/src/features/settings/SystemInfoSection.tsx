@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { dateTimeLocaleTag, t } from '../locales/t'
-import { Card } from '../components/Card'
-import { apiErrorMessage } from '../api/client'
-import { getSystemInfo, type SystemInfoRead } from '../api/systemInfo'
-import { QUERY_KEYS } from '../constants/queryKeys'
-import { LogExportSection } from '../features/systemInfo/LogExportSection'
+import { dateTimeLocaleTag, t } from '../../locales/t'
+import { Card } from '../../components/Card'
+import { apiErrorMessage } from '../../api/client'
+import { getSystemInfo, type SystemInfoRead } from '../../api/systemInfo'
+import { QUERY_KEYS } from '../../constants/queryKeys'
+import { LogExportSection } from '../systemInfo/LogExportSection'
 
 function LibraryTable({ libraries }: { libraries: SystemInfoRead['backend_libraries'] }) {
   return (
@@ -27,8 +27,9 @@ function LibraryTable({ libraries }: { libraries: SystemInfoRead['backend_librar
   )
 }
 
-/** SC-15 システム情報（仕様書6.14）。 */
-export function SystemInfoPage() {
+/** SC-15 システム情報（仕様書6.14）。設定画面のアコーディオン1区画として表示する
+ * （2026-12、設定画面の簡素化。旧ResourceSettingsPageと同様、専用ページ・専用ルートは廃止）。 */
+export function SystemInfoSection() {
   const systemInfoQuery = useQuery({ queryKey: QUERY_KEYS.systemInfo(), queryFn: getSystemInfo })
 
   if (systemInfoQuery.isLoading) {
@@ -41,8 +42,8 @@ export function SystemInfoPage() {
   const systemInfo = systemInfoQuery.data
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <h1 className="text-xl font-semibold text-text-primary">{t('systemInfo.title')}</h1>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold text-text-primary">{t('systemInfo.title')}</h2>
 
       <Card className="flex flex-col gap-1 text-sm">
         <p>
@@ -64,12 +65,12 @@ export function SystemInfoPage() {
       </Card>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="font-medium text-text-primary">{t('systemInfo.backendLibrariesTitle')}</h2>
+        <h3 className="font-medium text-text-primary">{t('systemInfo.backendLibrariesTitle')}</h3>
         <LibraryTable libraries={systemInfo.backend_libraries} />
       </Card>
 
       <Card className="flex flex-col gap-2">
-        <h2 className="font-medium text-text-primary">{t('systemInfo.frontendLibrariesTitle')}</h2>
+        <h3 className="font-medium text-text-primary">{t('systemInfo.frontendLibrariesTitle')}</h3>
         <LibraryTable libraries={systemInfo.frontend_libraries} />
       </Card>
 

@@ -9,8 +9,6 @@ work_logsを伴う日次記録テストは、test_api_records.pyと同じ方針�
 
 import datetime as dt
 
-from tests import api_allocation_helpers
-
 
 def _create_work_goal(client, name="仕事目標A", start_date="2026-01-01"):
     response = client.post(
@@ -237,59 +235,8 @@ def test_update_work_assignment_on_closed_goal_is_rejected(client):
     assert response.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
 
-# --- リソース配分の対象外（要件定義書R-74） ---
-
-
-def test_work_goal_cannot_set_slot_allocation(client):
-    """仕事は自由な時間に行う活動ではないため配分の対象外（R-74。読書R-64とは扱いが異なる）。"""
-    goal = _create_work_goal(client)
-    slot = api_allocation_helpers.ensure_slot(client)
-
-    response = client.put(
-        f"/api/v1/goals/{goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 30}]},
-    )
-
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
-
-
-def test_work_goal_does_not_count_toward_slot_capacity(client):
-    """仕事目標はスロット容量の合計計算に算入されない（要件定義書R-74）。
-
-    他の目標（読書）が枠を使い切っていても、仕事目標のactivateは配分超過にならない
-    （仕事はそもそも配分を持たないため）。資格試験目標は2026-12にスロット配分を撤廃した
-    ため、もはや配分を持つ側の例にはならない。
-    """
-    slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    reading_goal = client.post(
-        "/api/v1/goals",
-        json={"category": "READING", "name": "読書目標A", "start_date": "2026-01-01"},
-    ).json()
-    client.post(
-        f"/api/v1/goals/{reading_goal['id']}/book",
-        json={
-            "title": "書籍A",
-            "total_pages": 300,
-            "start_date": "2026-01-01",
-            "due_date": "2026-12-31",
-        },
-    )
-    client.put(
-        f"/api/v1/goals/{reading_goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 120}]},
-    )
-    assert client.post(f"/api/v1/goals/{reading_goal['id']}/activate").status_code == 200
-
-    work_goal = _make_activatable_work_goal(client)
-    response = client.post(f"/api/v1/goals/{work_goal['id']}/activate")
-
-    assert response.status_code == 200, response.text
-    assert response.json()["status"] == "ACTIVE"
-
-
-def test_work_goal_pause_then_resume_skips_allocation_validation(client):
-    """仕事目標は配分を持たないため、復帰時にも配分の要求・空き検証を受けない（R-74）。"""
+def test_work_goal_pause_then_resume_succeeds(client):
+    """仕事目標のpause→resumeは単純な状態遷移で完結する（配分概念は2026-12に全種別で撤廃済み）。"""
     goal = _make_activatable_work_goal(client)
     client.post(f"/api/v1/goals/{goal['id']}/activate")
     client.post(f"/api/v1/goals/{goal['id']}/pause")

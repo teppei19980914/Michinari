@@ -2,7 +2,7 @@
 
 どの値をプロンプトへ渡すかは業務判断であり、ai/パッケージの責務外（データ構造編8.1
 「ai: 禁止事項=業務判断」）のためservices層に置く。既存のサービス
-（goal_service・schedule_service・slot_service・metrics_service・material_service）
+（goal_service・schedule_service・metrics_service・material_service）
 を組み合わせるのみで、算出ロジック自体は再実装しない（CLAUDE.md DRYの原則）。
 
 本モジュールは、目標の種類（資格試験・読書・仕事）を問わず2カテゴリ以上から参照される

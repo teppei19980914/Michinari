@@ -23,7 +23,6 @@ export type ReadingReportSectionProps = {
   readingBooks: ActiveReadingBook[]
   targets: VisibleReportTargets
   draft: DailyReportDraft
-  slotNames: Map<number, string>
   actions: CategoryActions
   isReported: boolean
   /** 1行メモの最大文字数（`quick_record.note_max_chars`、開発Todo「ひとこと記録」v1.0）。 */
@@ -43,7 +42,6 @@ export function ReadingReportSection({
   readingBooks,
   targets,
   draft,
-  slotNames,
   actions,
   isReported,
   quickNoteMaxChars,
@@ -112,14 +110,8 @@ export function ReadingReportSection({
             targetDate={targetDate}
             books={targets.books}
             values={draft.readingLogValues}
-            slotNames={slotNames}
             onChangeField={(bookId, field, value) =>
               draft.setReadingLogValues((current) => patchFormValue(current, bookId, field, value))
-            }
-            onChangeSlotMinutes={(bookId, slotMinutes) =>
-              draft.setReadingLogValues((current) =>
-                patchFormValue(current, bookId, 'slotMinutes', slotMinutes),
-              )
             }
           />
           <CategoryScheduleItemsField

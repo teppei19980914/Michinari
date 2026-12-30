@@ -12,7 +12,6 @@ import userEvent from '@testing-library/user-event'
 import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
 import { ApiError } from '../api/client'
-import { ERROR_CODES } from '../constants/errorCodes'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { GOAL_ID, makeGoalDetail, makeSubject } from '../test/fixtures'
 import { GoalDetailPage } from './GoalDetailPage'
@@ -45,8 +44,6 @@ vi.mock('../api/goals', () => ({
   updateBook: vi.fn(),
   createWorkAssignment: vi.fn(),
   updateWorkAssignment: vi.fn(),
-  listSlotAllocations: vi.fn(() => Promise.resolve([])),
-  updateSlotAllocations: vi.fn(),
 }))
 
 vi.mock('../api/records', () => ({ getToday: vi.fn(() => Promise.resolve(null)) }))
@@ -422,19 +419,7 @@ describe('GoalDetailPage の状態遷移', () => {
     await waitFor(() => expect(resumeGoal).toHaveBeenCalledWith(GOAL_ID))
   })
 
-  it('explains that the allocation is the reason when resuming is refused', async () => {
-    const user = userEvent.setup()
-    getGoal.mockResolvedValue(makeGoalDetail({ status: 'PAUSED', available_operations: ['RESUME'] }))
-    resumeGoal.mockRejectedValue(new ApiError(ERROR_CODES.RESOURCE_EXCEEDED, 'サーバ側の文言'))
-    renderWithProviders(<GoalDetailPage />)
-
-    await user.click(await screen.findByRole('button', { name: t('goals.detail.action.resume') }))
-
-    // 一般的なエラー表示ではなく、配分を見直すよう促す専用の説明を出す。
-    expect(await screen.findByText(t('goals.detail.resumeError'))).toBeDefined()
-  })
-
-  it('falls back to the generic error for any other refusal', async () => {
+  it('shows the generic error when resuming is refused', async () => {
     const user = userEvent.setup()
     getGoal.mockResolvedValue(makeGoalDetail({ status: 'PAUSED', available_operations: ['RESUME'] }))
     resumeGoal.mockRejectedValue(new ApiError('VALIDATION_ERROR', 'サーバ側の文言'))
@@ -443,7 +428,6 @@ describe('GoalDetailPage の状態遷移', () => {
     await user.click(await screen.findByRole('button', { name: t('goals.detail.action.resume') }))
 
     expect(await screen.findByText(t('errors.VALIDATION_ERROR'))).toBeDefined()
-    expect(screen.queryByText(t('goals.detail.resumeError'))).toBeNull()
   })
 
   it('says a closed goal is read only, and offers resuming it when the server allows it', async () => {

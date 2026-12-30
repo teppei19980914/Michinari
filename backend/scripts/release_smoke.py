@@ -187,6 +187,13 @@ _INTENTIONALLY_DROPPED_OR_SHRUNK_TABLES: frozenset[str] = frozenset(
         # 2026-12、資格試験目標のスロット配分撤廃（bb1557fb1c78_remove_exam_slot_allocation）
         # で廃止。EXAM専用テーブルのため読書・仕事の投下時間データには影響しない。
         "study_log_slot_time",
+        # 2026-12-30、読書目標のスロット配分撤廃（3b598c8df0a6_remove_reading_resource_allocation）
+        # で廃止。資格試験は上記で既に撤廃済みのため、これが最後の保持者だった
+        # （開発Todo_読書目標スロット撤廃_v1.0）。
+        "resource_slot",
+        "resource_slot_weekday",
+        "goal_slot_allocation",
+        "reading_log_slot_time",
         # 2026-12-30、負荷プロファイル機能の撤廃（e7cebdebadbd_remove_load_profile）で廃止。
         # 調査の結果、係数は日次ノルマ・残量・完了予測日・スケジュール/ガントの算出には
         # 使われておらず、実際の効果はAIプロンプトへの参考情報としての埋め込みと、

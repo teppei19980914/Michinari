@@ -14,7 +14,6 @@ import { resolveProgressOnlyInput } from '../features/record/resolveProgressOnly
 import { resolveVisibleReportTargets } from '../features/record/resolveVisibleReportTargets'
 import { useDailyRecordQueries } from '../features/record/useDailyRecordQueries'
 import { useDailyReportDraft } from '../features/record/useDailyReportDraft'
-import { useSlotNames } from '../features/record/useSlotNames'
 import { invalidateDailyRecordCaches } from '../features/record/invalidateDailyRecordCaches'
 import { collectAllScheduleItemIds } from '../features/record/scheduleItemsDraft'
 
@@ -36,7 +35,6 @@ export function ProgressOnlyPage() {
   const targetDate = date as string
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const slotNames = useSlotNames()
   const { showApiError } = useToast()
 
   const queries = useDailyRecordQueries(targetDate)
@@ -104,7 +102,6 @@ export function ProgressOnlyPage() {
         targets={targets}
         examMaterials={guard.examMaterials}
         draft={draft}
-        slotNames={slotNames}
       />
 
       <div className="flex justify-end">

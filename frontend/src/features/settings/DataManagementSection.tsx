@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { t } from '../locales/t'
-import { useToast } from '../components/toastContext'
-import { createBackup, downloadExportFile, importDataFile, listBackups, restoreBackup } from '../api/data'
-import { BackupList } from '../features/data/BackupList'
-import { DataActionsCard } from '../features/data/DataActionsCard'
-import { downloadBlob } from '../utils/downloadBlob'
-import { QUERY_KEYS } from '../constants/queryKeys'
+import { t } from '../../locales/t'
+import { useToast } from '../../components/toastContext'
+import { createBackup, downloadExportFile, importDataFile, listBackups, restoreBackup } from '../../api/data'
+import { BackupList } from '../data/BackupList'
+import { DataActionsCard } from '../data/DataActionsCard'
+import { downloadBlob } from '../../utils/downloadBlob'
+import { QUERY_KEYS } from '../../constants/queryKeys'
 
-/** SC-12 データ管理（仕様書6.12）。
+/** SC-12 データ管理（仕様書6.12）。設定画面のアコーディオン1区画として表示する
+ * （2026-12、設定画面の簡素化。専用ページ・専用ルートは廃止）。
  *
  * 操作列は DataActionsCard.tsx、バックアップ一覧は BackupList.tsx へ切り出してある
  * （CODING_RULES.md「保守性（複雑度）」）。取り消せない操作（インポート・復元）の確認
  * ダイアログはこの画面に残し、実行の可否をここで一元的に決める。 */
-export function DataManagementPage() {
+export function DataManagementSection() {
   const queryClient = useQueryClient()
   const { showApiError, showToast } = useToast()
 
@@ -59,8 +60,8 @@ export function DataManagementPage() {
   })
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4">
-      <h1 className="text-xl font-semibold text-text-primary">{t('dataManagement.title')}</h1>
+    <div className="flex flex-col gap-4">
+      <h2 className="text-lg font-semibold text-text-primary">{t('dataManagement.title')}</h2>
 
       <DataActionsCard
         isExporting={exportMutation.isPending}

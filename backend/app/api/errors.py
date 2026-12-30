@@ -38,7 +38,6 @@ from app.services.exceptions import (
     RecapBodyRejectedError,
     RecapPromptTooLongError,
     RecapThemeNameConflictError,
-    ResourceAllocationExceededError,
     ScheduleRevisionConflictError,
     ScheduleRevisionPromptTooLongError,
     ScheduleRevisionProposalNotPendingError,
@@ -68,7 +67,6 @@ _STATUS_AND_CODE: dict[type[DomainError], tuple[int, str]] = {
     AttachmentExtractionFailedError: (status.HTTP_400_BAD_REQUEST, "VALIDATION_ERROR"),
     ExamSubjectRequiredError: (status.HTTP_400_BAD_REQUEST, "EXAM_SUBJECT_REQUIRED"),
     MaterialRequiredError: (status.HTTP_400_BAD_REQUEST, "MATERIAL_REQUIRED"),
-    ResourceAllocationExceededError: (status.HTTP_400_BAD_REQUEST, "RESOURCE_EXCEEDED"),
     MaterialHasStudyLogsError: (status.HTTP_400_BAD_REQUEST, "VALIDATION_ERROR"),
     BookAlreadyExistsError: (status.HTTP_400_BAD_REQUEST, "BOOK_ALREADY_EXISTS"),
     CurrentPageExceedsTotalPagesError: (

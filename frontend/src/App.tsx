@@ -22,11 +22,7 @@ import { VocabGoalQuizRedirectPage } from './pages/VocabGoalQuizRedirectPage'
 import { VocabQuizPage } from './pages/VocabQuizPage'
 import { ExamResultPage } from './pages/ExamResultPage'
 import { KnowledgeExportPage } from './pages/KnowledgeExportPage'
-import { ResourceSettingsPage } from './pages/ResourceSettingsPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { PublishSettingsPage } from './pages/PublishSettingsPage'
-import { DataManagementPage } from './pages/DataManagementPage'
-import { SystemInfoPage } from './pages/SystemInfoPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { DailyReportPage } from './pages/DailyReportPage'
 import { ProgressOnlyPage } from './pages/ProgressOnlyPage'
@@ -82,13 +78,9 @@ const router = createBrowserRouter(
       <Route path={ROUTE_PATTERNS.attachments} element={<AttachmentManagementPage />} />
       <Route path={ROUTE_PATTERNS.bookshelf} element={<BookshelfPage />} />
       <Route path={ROUTE_PATTERNS.bookDetail} element={<BookDetailPage />} />
-      <Route path={ROUTE_PATTERNS.resources} element={<ResourceSettingsPage />} />
       <Route path={ROUTE_PATTERNS.calendar} element={<CalendarPage />} />
       <Route path={ROUTE_PATTERNS.analytics} element={<AnalyticsPage />} />
       <Route path={ROUTE_PATTERNS.settings} element={<SettingsPage />} />
-      <Route path={ROUTE_PATTERNS.settingsData} element={<DataManagementPage />} />
-      <Route path={ROUTE_PATTERNS.settingsSystemInfo} element={<SystemInfoPage />} />
-      <Route path={ROUTE_PATTERNS.settingsPublish} element={<PublishSettingsPage />} />
       <Route path={ROUTE_PATTERNS.dailyReport} element={<DailyReportPage />} />
       <Route path={ROUTE_PATTERNS.dailyReportProgress} element={<ProgressOnlyPage />} />
       <Route path={ROUTE_PATTERNS.dailyReportView} element={<DailyReportViewPage />} />

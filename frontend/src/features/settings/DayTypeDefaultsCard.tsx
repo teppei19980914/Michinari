@@ -13,7 +13,7 @@ import {
   updateHolidayTreatAsBuffer,
   type DayType,
 } from '../../api/resources'
-import { WEEKDAYS } from './slotOptions'
+import { WEEKDAYS } from './dayTypeOptions'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 
 //: 内閣府「国民の祝日」について（CSVのダウンロード元、D-46「データソースの案内」）。

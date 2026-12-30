@@ -32,7 +32,6 @@ if TYPE_CHECKING:  # pragma: no cover (型チェック専用、実行時には�
     from app.models.book import Book
     from app.models.goal import ExamSubject, Goal
     from app.models.material import Material
-    from app.models.resource import ResourceSlot
     from app.models.work import WorkAssignment
 
 
@@ -135,42 +134,14 @@ class ReadingLog(CreatedAtMixin, Base):
     )
     book_id: Mapped[int] = mapped_column(ForeignKey("book.id"), nullable=False)
     recall_body: Mapped[str] = mapped_column(Text, nullable=False)
-    #: 読書時間（分）。reading_log_slot_time の合計。読書はリソース配分の対象だが
-    #: 実効速度・完了予測を持たないため、集計・表示・AI文脈にのみ用いる（R-64・R-71）。
+    #: 読書時間（分）。book単位の合計読書時間として利用者が日次報告で直接入力する値
+    #: （2026-12、読書目標のリソース配分・スロット撤廃）。実効速度・完了予測を持たないため、
+    #: 集計・表示・AI文脈にのみ用いる（R-71）。
     minutes_spent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     current_page: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     daily_record: Mapped["DailyRecord"] = relationship(back_populates="reading_logs")
     book: Mapped["Book"] = relationship(back_populates="reading_logs")
-    slot_times: Mapped[list["ReadingLogSlotTime"]] = relationship(
-        back_populates="reading_log", cascade="all, delete-orphan"
-    )
-
-
-class ReadingLogSlotTime(Base):
-    """読書記録の時間枠別内訳（データ構造編5.4）。読書目標は引き続きリソース配分の対象
-    （R-64）であるため、資格目標向けのstudy_log_slot_time撤廃（2026-12）後もこのテーブルは
-    存続する。
-    """
-
-    __tablename__ = "reading_log_slot_time"
-    __table_args__ = (
-        UniqueConstraint("reading_log_id", "slot_id", name="uq_reading_log_slot_time"),
-        Index("ix_reading_log_slot_time_reading_log_id", "reading_log_id"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    reading_log_id: Mapped[int] = mapped_column(
-        ForeignKey("reading_log.id", ondelete="CASCADE"), nullable=False
-    )
-    slot_id: Mapped[int | None] = mapped_column(
-        ForeignKey("resource_slot.id", ondelete="SET NULL"), nullable=True
-    )
-    minutes: Mapped[int] = mapped_column(Integer, nullable=False)
-
-    reading_log: Mapped["ReadingLog"] = relationship(back_populates="slot_times")
-    #: 時間枠名の表示に使う。削除済みの枠（slot_id=NULL）ではNoneとなる。
-    slot: Mapped["ResourceSlot | None"] = relationship()
 
 
 class WorkLog(CreatedAtMixin, Base):

@@ -8,7 +8,7 @@ import {
 import { isFinalizableDate } from './finalizableDate'
 import { findFailedQuery, isAnyLoading, type QueryLike } from '../../utils/queryGuard'
 
-/** 判定に関与する取得。補助情報（slotNames）は含めない（useDailyReportData参照）。 */
+/** 判定に関与する取得。 */
 export type DailyReportGuardQueries = {
   record: QueryLike<DailyRecordRead>
   examMaterials: QueryLike<ActiveExamMaterial[]>

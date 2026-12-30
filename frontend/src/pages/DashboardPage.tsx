@@ -64,12 +64,7 @@ function renderDashboardCardContent(id: DashboardCardId, ctx: DashboardCardConte
     case 'todayMessage':
       return <TodayMessage goalId={targetGoalId} />
     case 'todaySchedule':
-      return (
-        <TodayScheduleItemsSection
-          todayScheduleItems={todayScheduleItems}
-          availableSlotNames={dashboard.available_slot_names}
-        />
-      )
+      return <TodayScheduleItemsSection todayScheduleItems={todayScheduleItems} />
     case 'stats':
       return (
         <StatsSummary

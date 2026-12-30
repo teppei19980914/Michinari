@@ -1,38 +1,11 @@
 import { apiClient, postMultipart } from './client'
 import type { components } from '../types/api.d.ts'
 
-export type ResourceSlotRead = components['schemas']['ResourceSlotRead']
-export type ResourceSlotCreate = components['schemas']['ResourceSlotCreate']
-export type ResourceSlotUpdate = components['schemas']['ResourceSlotUpdate']
-export type AllocationStatusRead = components['schemas']['AllocationStatusRead']
 export type DayType = components['schemas']['DayType']
 export type DayBoundaryHourRead = components['schemas']['DayBoundaryHourRead']
 export type HolidayTreatAsBufferRead = components['schemas']['HolidayTreatAsBufferRead']
 export type HolidayListRead = components['schemas']['HolidayListRead']
 export type HolidayImportResultRead = components['schemas']['HolidayImportResultRead']
-
-export function listSlots(): Promise<ResourceSlotRead[]> {
-  return apiClient.get<ResourceSlotRead[]>('/resources/slots')
-}
-
-export function createSlot(payload: ResourceSlotCreate): Promise<ResourceSlotRead> {
-  return apiClient.post<ResourceSlotRead>('/resources/slots', payload)
-}
-
-export function updateSlot(
-  slotId: number,
-  payload: ResourceSlotUpdate,
-): Promise<ResourceSlotRead> {
-  return apiClient.patch<ResourceSlotRead>(`/resources/slots/${slotId}`, payload)
-}
-
-export function deleteSlot(slotId: number): Promise<void> {
-  return apiClient.delete<void>(`/resources/slots/${slotId}`)
-}
-
-export function getAllocation(): Promise<AllocationStatusRead> {
-  return apiClient.get<AllocationStatusRead>('/resources/allocation')
-}
 
 export function getDayTypeDefaults(): Promise<Record<number, DayType>> {
   return apiClient.get<Record<number, DayType>>('/resources/day-type-defaults')

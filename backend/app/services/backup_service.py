@@ -83,7 +83,13 @@ _BACKUP_NAME_PATTERN = re.compile(r"^backup_(\d{8}_\d{6})\.db$")
 #:      goal_slot_allocationはテーブル自体が引き続き存在するためREADING分を含め
 #:      そのまま復元される（EXAM分が書き出し時点の古いデータを含んでいた場合は
 #:      それも復元されるが、資格目標は配分対象外のため実害は小さい）。
-DATA_SCHEMA_VERSION = "1.12"
+#: 1.13: resource_slot・resource_slot_weekday・goal_slot_allocation・reading_log_slot_time
+#:      （時間スロット・リソース配分機構そのもの、開発Todo_読書目標スロット撤廃_v1.0）の
+#:      削除。1.12以前の書き出しはこれらを含むが、`_ordered_table_names`に存在しない
+#:      テーブルとして自然に無視される（スロット・配分・内訳の取り込みは対象外。
+#:      利用者が改めてスロットを登録する必要はない。読書目標はスロット撤廃後も
+#:      reading_log.minutes_spentへ直接入力する運用に変わるのみで、記録自体は失われない）。
+DATA_SCHEMA_VERSION = "1.13"
 #: インポートで受け付ける版数。旧い版の書き出しは、テーブルや列が無いだけで形式は互換のため
 #: 受け入れる（欠けたテーブル・列は既定値で復元される。履歴は空になり、報告率の停止期間は
 #: 計算されない／相談履歴は空になる）。
@@ -100,6 +106,7 @@ _IMPORTABLE_SCHEMA_VERSIONS = frozenset(
         "1.9",
         "1.10",
         "1.11",
+        "1.12",
         DATA_SCHEMA_VERSION,
     }
 )

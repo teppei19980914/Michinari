@@ -4,29 +4,25 @@
 """
 
 import datetime as dt
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
 from app.constants.enums import GoalCategory, RecordState, ScheduleUpdateSource
 from app.constants.goal_transitions import GoalOperation
 from app.models.book import Book
-from app.models.record import DailyRecord, ReadingLog, ReadingLogSlotTime
+from app.models.record import DailyRecord, ReadingLog
 from app.schemas.schedule import ScheduleItemUpdateInput
 from app.services import goal_service, schedule_service
 from app.services.exceptions import CurrentPageExceedsTotalPagesError, NotFoundError
 from app.services.record_service_common import (
     PreviousEntry,
-    SlotMinutes,
     _create_record,
     _ensure_category_not_reported,
     _ensure_finalizable_date,
     _get_category_state,
     _get_previous_entry,
-    _replace_slot_times,
     _set_category_state,
-    _total_minutes,
-    _validate_slot_minutes,
     get_daily_record,
     upsert_mood,
 )
@@ -41,9 +37,9 @@ def load_books_by_id(session: Session, book_ids: set[int]) -> dict[int, Book]:
 class ReadingLogItem:
     """読書記録の登録入力（API層のスキーマから変換して渡す。study_logの読書版）。
 
-    読書もリソース配分の対象となったため（要件定義書R-64）、投下時間を時間枠ごとに
-    記録する。ただし読書は実効速度・完了予測を持たないため、記録した時間は集計・表示・
-    AIへの文脈提供にのみ用いる（R-71）。
+    投下時間は書籍ごとの合計読書時間（分）を直接入力する（2026-12、読書目標のリソース
+    配分・スロットを撤廃）。読書は実効速度・完了予測を持たないため、記録した時間は
+    集計・表示・AIへの文脈提供にのみ用いる（R-71）。
     """
 
     book_id: int
@@ -52,7 +48,7 @@ class ReadingLogItem:
     #: 「読んだページ数」は保持しない（仕様変更2026-09-11、models/record.py参照）。
     current_page: int | None
     #: 読書時間は任意入力（要件定義書R-65）。
-    slot_minutes: SlotMinutes = field(default_factory=dict)
+    minutes: int | None = None
 
 
 def _load_books(session: Session, book_ids: set[int]) -> dict[int, Book]:
@@ -89,18 +85,10 @@ def _upsert_reading_log(
     if reading_log is None:
         reading_log = ReadingLog(daily_record_id=daily_record.id, book_id=book.id)
         session.add(reading_log)
-    slot_minutes = _validate_slot_minutes(session, item.slot_minutes)
     reading_log.recall_body = item.recall_body
-    reading_log.minutes_spent = _total_minutes(slot_minutes)
+    reading_log.minutes_spent = item.minutes or None
     reading_log.current_page = item.current_page
     session.flush()
-    _replace_slot_times(
-        session,
-        ReadingLogSlotTime,
-        ReadingLogSlotTime.reading_log_id,
-        reading_log.id,
-        slot_minutes,
-    )
     return reading_log
 
 

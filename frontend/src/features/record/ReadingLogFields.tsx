@@ -6,8 +6,6 @@ import type { BookRead } from '../../api/goals'
 import { PreviousEntryHint } from './PreviousEntryHint'
 import { usePreviousReadingLogEntry } from './usePreviousEntryQueries'
 import { VoiceInputHint } from './VoiceInputHint'
-import { SlotMinutesFields } from './SlotMinutesFields'
-import type { SlotMinutesFormValue } from './slotMinutesForm'
 import { getReadingLogQuestions, type ReadingLogFormValue } from './readingLogForm'
 
 type ReadingLogFieldsProps = {
@@ -16,10 +14,6 @@ type ReadingLogFieldsProps = {
   books: BookRead[]
   values: Record<number, ReadingLogFormValue>
   onChangeField: (bookId: number, field: keyof ReadingLogFormValue, value: string | string[]) => void
-  /** 時間枠ごとの読書時間の変更（読書も配分の対象。要件定義書R-64）。 */
-  onChangeSlotMinutes: (bookId: number, slotMinutes: SlotMinutesFormValue) => void
-  /** 追加候補の全時間枠（slot_id → 名称）。 */
-  slotNames: Map<number, string>
 }
 
 /** 想起入力欄（書籍別の想起本文・任意の現在ページ）。SC-06の読書用実績入力
@@ -30,8 +24,6 @@ export function ReadingLogFields({
   books,
   values,
   onChangeField,
-  onChangeSlotMinutes,
-  slotNames,
 }: ReadingLogFieldsProps) {
   if (books.length === 0) {
     return null
@@ -52,9 +44,7 @@ export function ReadingLogFields({
             book={book}
             questions={questions}
             value={value}
-            slotNames={slotNames}
             onChangeField={onChangeField}
-            onChangeSlotMinutes={onChangeSlotMinutes}
           />
         )
       })}
@@ -69,17 +59,13 @@ function ReadingLogFieldsCard({
   book,
   questions,
   value,
-  slotNames,
   onChangeField,
-  onChangeSlotMinutes,
 }: {
   targetDate: string
   book: BookRead
   questions: string[]
   value: ReadingLogFormValue
-  slotNames: Map<number, string>
   onChangeField: ReadingLogFieldsProps['onChangeField']
-  onChangeSlotMinutes: ReadingLogFieldsProps['onChangeSlotMinutes']
 }) {
   const previousEntry = usePreviousReadingLogEntry(targetDate, book.id)
 
@@ -121,17 +107,15 @@ function ReadingLogFieldsCard({
           onChange={(e) => onChangeField(book.id, 'freeText', e.target.value)}
         />
       </label>
-      <SlotMinutesFields
-        label={t('dailyReport.readingLog.slotMinutesLabel')}
-        defaults={[]}
-        values={value.slotMinutes}
-        addedSlotIds={Object.keys(value.slotMinutes).map(Number)}
-        slotNames={slotNames}
-        onChange={(slotId, minutes) =>
-          onChangeSlotMinutes(book.id, { ...value.slotMinutes, [slotId]: minutes })
-        }
-        onAddSlot={(slotId) => onChangeSlotMinutes(book.id, { ...value.slotMinutes, [slotId]: '' })}
-      />
+      <label className="mt-2 flex flex-col gap-1 text-xs text-text-muted">
+        {t('dailyReport.readingLog.minutesLabel')}
+        <Input
+          type="number"
+          min={0}
+          value={value.minutes}
+          onChange={(e) => onChangeField(book.id, 'minutes', e.target.value)}
+        />
+      </label>
       <label className="mt-2 flex flex-col gap-1 text-xs text-text-muted">
         {t('dailyReport.readingLog.currentPageLabel', { total: book.total_pages })}
         <Input

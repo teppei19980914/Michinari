@@ -32,16 +32,13 @@ import { DailyReportDraftProvider } from '../features/record/dailyReportDraftSto
 import { t } from '../locales/t'
 import * as goalsApi from '../api/goals'
 import * as recordsApi from '../api/records'
-import * as resourcesApi from '../api/resources'
 import * as calendarApi from '../api/calendar'
 import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
 import type { DailyRecordRead } from '../api/records'
-import type { ResourceSlotRead } from '../api/resources'
 import { DailyReportPage } from './DailyReportPage'
 
 vi.mock('../api/goals')
 vi.mock('../api/records')
-vi.mock('../api/resources')
 vi.mock('../api/calendar')
 
 const LOGICAL_DATE = '2026-09-13'
@@ -111,9 +108,6 @@ const WORK_ASSIGNMENT: WorkAssignmentRead = {
   members: [],
 }
 
-const SLOT_NAME = 'morning-slot'
-const SLOT = { id: 40, name: SLOT_NAME } as ResourceSlotRead
-
 const EXAM_MATERIAL: ActiveExamMaterial = {
   material_id: 30,
   material_name: 'material',
@@ -168,7 +162,6 @@ function setupQueries({ goals = [EXAM_GOAL, READING_GOAL, WORK_GOAL], record }: 
     logical_date: LOGICAL_DATE,
     record_state: null,
   })
-  vi.mocked(resourcesApi.listSlots).mockResolvedValue([SLOT])
   // 「前回はこう書いていました」ヒント・「今日は何もしていない」ボタンの日種別取得。
   // 既定では前回の記録なし・PLAN日とする（記録画面改善タスク2026-09-17）。
   vi.mocked(recordsApi.getPreviousDiary).mockResolvedValue(null)
@@ -596,7 +589,7 @@ describe('DailyReportPage', () => {
     )
   })
 
-  it('keeps the slot minutes typed into the reading log', async () => {
+  it('keeps the minutes typed into the reading log', async () => {
     const user = userEvent.setup()
     vi.mocked(recordsApi.finalizeReadingRecord).mockResolvedValue(buildRecord())
     renderPage()
@@ -605,12 +598,9 @@ describe('DailyReportPage', () => {
     await user.click(getGoalTab(READING_GOAL_NAME))
     // 想起本文が未入力の書籍は送信対象から外れる仕様のため、あわせて入力する。
     await user.type(screen.getByLabelText(t('dailyReport.readingLog.recallLabel')), 'recall')
-    // 読書は配分済みの既定枠を持たないため、「他の時間枠を追加」で枠を足してから入力する。
-    await user.selectOptions(
-      screen.getByLabelText(t('dailyReport.studyLog.addSlotLabel')),
-      String(SLOT.id),
-    )
-    await user.type(screen.getByLabelText(new RegExp(SLOT_NAME)), '30')
+    // 投下時間は書籍ごとの合計分を直接入力する単純な積み上げ方式（2026-12、
+    // 開発Todo_読書目標スロット撤廃_v1.0。資格試験と同じ方式）。
+    await user.type(screen.getByLabelText(t('dailyReport.readingLog.minutesLabel')), '30')
     await user.click(
       screen.getByRole('button', { name: t('dailyReport.readingLog.finalizeButton') }),
     )
@@ -619,11 +609,7 @@ describe('DailyReportPage', () => {
       expect(recordsApi.finalizeReadingRecord).toHaveBeenCalledWith(
         LOGICAL_DATE,
         expect.objectContaining({
-          reading_logs: [
-            expect.objectContaining({
-              slot_minutes: [expect.objectContaining({ slot_id: SLOT.id, minutes: 30 })],
-            }),
-          ],
+          reading_logs: [expect.objectContaining({ minutes: 30 })],
         }),
       ),
     )

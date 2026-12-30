@@ -11,7 +11,6 @@ import type {
   GoalDetailRead,
   GoalRead,
   MaterialRead,
-  SlotAllocationRead,
   SubjectRead,
   WorkAssignmentRead,
   WorkMemberRead,
@@ -30,7 +29,6 @@ export const GOAL_ID = 1
 export const SUBJECT_ID = 11
 export const MATERIAL_ID = 21
 export const BOOK_ID = 31
-export const SLOT_ID = 51
 export const WORK_ASSIGNMENT_ID = 61
 export const WORK_REPORT_ID = 71
 export const MONTHLY_PERIOD_KEY = '2026-09'
@@ -84,23 +82,6 @@ export function makeBook(overrides: Partial<BookRead> = {}): BookRead {
     current_streak: 3,
     current_page: 60,
     progress_rate: 0.2,
-    ...overrides,
-  }
-}
-
-export function makeSlotAllocation(
-  overrides: Partial<SlotAllocationRead> = {},
-): SlotAllocationRead {
-  return {
-    slot_id: SLOT_ID,
-    slot_name: '朝の枠',
-    environment: 'ANY',
-    // 月〜金（`resources.weekdays.*` のキーに対応する 0=月 始まりの番号）。
-    weekdays: [0, 1, 2, 3, 4],
-    duration_minutes: 60,
-    minutes: 30,
-    others_minutes: 10,
-    is_over_capacity: false,
     ...overrides,
   }
 }
@@ -173,7 +154,6 @@ export function makeDashboard(overrides: Partial<DashboardRead> = {}): Dashboard
     goal_cards: [makeGoalCard()],
     goal_stats: [makeGoalStats()],
     today_schedule_items: [makeTodayScheduleItem()],
-    available_slot_names: ['朝の枠'],
     // 既定は「初回記録バナー(S-4 4-2)が出ない、確立した利用者」の状態。
     // バナー表示を検証するテストは明示的にfalseへ上書きすること。
     has_ever_reported_record: true,

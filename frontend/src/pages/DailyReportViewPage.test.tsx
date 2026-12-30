@@ -90,7 +90,6 @@ const READING_LOG = {
   book_id: BOOK.id,
   recall_body: 'recall-body',
   minutes_spent: null,
-  slot_minutes: [],
   current_page: null,
 }
 const WORK_LOG = { id: 50, work_assignment_id: WORK_ASSIGNMENT.id, body: 'work-body' }

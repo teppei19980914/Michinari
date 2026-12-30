@@ -144,7 +144,6 @@ class DashboardRead(BaseModel):
     goal_cards: list[GoalCardRead]
     goal_stats: list[GoalStatsRead]
     today_schedule_items: list[TodayScheduleItemRead]
-    available_slot_names: list[str]
     has_ever_reported_record: bool
     weekly_digests: list[WeeklyDigestRead]
     show_reminder_onboarding_prompt: bool

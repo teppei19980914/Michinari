@@ -20,7 +20,6 @@ if TYPE_CHECKING:  # pragma: no cover (型チェック専用、実行時には�
     from app.models.book import Book
     from app.models.material import Material, MaterialSubject
     from app.models.record import DailyGoalDiary, DailyMessage, ExamResult, WeeklySummary
-    from app.models.resource import GoalSlotAllocation
     from app.models.retrospective import GoalRetrospective
     from app.models.schedule import GoalSchedule, ScheduleColumn, ScheduleItem
     from app.models.work import WorkAssignment
@@ -31,8 +30,6 @@ class Goal(TimestampMixin, Base):
 
     category（EXAM/READING/WORK）は作成後の変更を許容しない（サービス層で検証）。
     READING/WORKの場合、exam_subject/material/weekly_summaryは作成しない。
-    リソース配分（slot_allocations）はEXAM・READINGが対象で、WORKのみ対象外とする
-    （要件定義書R-64・R-74。配分の要否は「自由な時間に行う活動か否か」で決まる）。
     """
 
     __tablename__ = "goal"
@@ -80,9 +77,6 @@ class Goal(TimestampMixin, Base):
         back_populates="goal", cascade="all, delete-orphan"
     )
     daily_messages: Mapped[list["DailyMessage"]] = relationship(
-        back_populates="goal", cascade="all, delete-orphan"
-    )
-    slot_allocations: Mapped[list["GoalSlotAllocation"]] = relationship(
         back_populates="goal", cascade="all, delete-orphan"
     )
     #: スケジュール・ガントチャート機能（開発Todo_スケジュール・ガントチャート_v1.1 7.3）。
