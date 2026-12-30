@@ -1320,7 +1320,9 @@ def test_remove_exam_slot_allocation_migration_deletes_only_exam_allocations(tmp
             "VALUES (2, 1, 30, '2026-01-01T00:00:00', '2026-01-01T00:00:00')"
         )
 
-    migration_helpers.upgrade_to("head")
+    # headまで上げると読書目標のスロット配分撤廃（3b598c8df0a6）でgoal_slot_allocation自体が
+    # 消えるため、本テストが検証するbb1557fb1c78時点の状態に留めて確認する。
+    migration_helpers.upgrade_to("bb1557fb1c78")
 
     with migration_helpers.sqlite_connection(db_path) as connection:
         rows = connection.execute(

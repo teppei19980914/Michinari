@@ -1,18 +1,16 @@
-"""リソーススロット・曜日別既定値のCRUDと配分状況の取得（設計書データ構造編5.2・6.2、
-仕様書6.3・10章、実装フェーズ分割計画書Phase3）。
+"""曜日別の日種別既定値・1日の境界時刻・祝日の扱いのCRUD（設計書データ構造編5.2・6.2、
+仕様書6.3・10章）。いずれも論理日・カレンダー（calendar_service）の基盤設定であり、
+リソース配分（時間スロット）とは独立した概念のため、スロット撤廃（2026-12、読書目標の
+リソース配分・スロット廃止）後もそのまま残す。
 """
-
-from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
 from app.constants.app_setting_keys import CALENDAR_DAY_BOUNDARY_HOUR, HOLIDAY_TREAT_AS_BUFFER
-from app.constants.enums import DayType, Environment, GoalStatus
-from app.models.goal import Goal
-from app.models.resource import GoalSlotAllocation, ResourceSlot, ResourceSlotWeekday
+from app.constants.enums import DayType
 from app.models.setting import AppSetting, DayTypeDefault
-from app.services import duration, setting_reader, slot_service
-from app.services.exceptions import AppSettingNotFoundError, NotFoundError, ValidationError
+from app.services import setting_reader
+from app.services.exceptions import AppSettingNotFoundError, ValidationError
 
 _VALID_WEEKDAYS = frozenset(range(7))
 #: 曜日既定値に設定できない日種別（models/setting.py: 「OFFは既定値に設定できない」）。
@@ -20,99 +18,6 @@ _FORBIDDEN_DEFAULT_DAY_TYPE = DayType.OFF
 #: 1日の境界時刻の許容範囲（仕様書10章「0時から11時の範囲とする」）。
 _MIN_DAY_BOUNDARY_HOUR = 0
 _MAX_DAY_BOUNDARY_HOUR = 11
-
-
-def get_slot(session: Session, slot_id: int) -> ResourceSlot:
-    slot = session.get(ResourceSlot, slot_id)
-    if slot is None:
-        raise NotFoundError("ResourceSlot", slot_id)
-    return slot
-
-
-def list_slots(session: Session) -> list[ResourceSlot]:
-    return session.query(ResourceSlot).order_by(ResourceSlot.display_order).all()
-
-
-def _validate_slot_fields(
-    start_time, end_time, environment: Environment, weekdays: list[int]
-) -> None:
-    if start_time >= end_time:
-        raise ValidationError("Start time must be before end time")
-    if environment == Environment.ANY:
-        raise ValidationError("Environment tag must be DESK_ONLY or MOBILE_OK")
-    if not weekdays:
-        raise ValidationError("Specify at least one applicable weekday")
-    if not set(weekdays) <= _VALID_WEEKDAYS:
-        raise ValidationError("Applicable weekday must be between 0 (Mon) and 6 (Sun)")
-
-
-def create_slot(
-    session: Session,
-    *,
-    name: str,
-    start_time,
-    end_time,
-    environment: Environment,
-    weekdays: list[int],
-) -> ResourceSlot:
-    _validate_slot_fields(start_time, end_time, environment, weekdays)
-    next_order = (
-        session.query(ResourceSlot.display_order)
-        .order_by(ResourceSlot.display_order.desc())
-        .first()
-    )
-    display_order = (next_order[0] if next_order else 0) + 1
-    slot = ResourceSlot(
-        name=name,
-        start_time=start_time,
-        end_time=end_time,
-        environment=environment,
-        display_order=display_order,
-    )
-    session.add(slot)
-    session.flush()
-    for weekday in sorted(set(weekdays)):
-        session.add(ResourceSlotWeekday(slot_id=slot.id, weekday=weekday))
-    session.flush()
-    return slot
-
-
-def update_slot(
-    session: Session,
-    slot: ResourceSlot,
-    *,
-    name: str | None = None,
-    start_time=None,
-    end_time=None,
-    environment: Environment | None = None,
-    weekdays: list[int] | None = None,
-    is_active: bool | None = None,
-) -> ResourceSlot:
-    resolved_start = start_time if start_time is not None else slot.start_time
-    resolved_end = end_time if end_time is not None else slot.end_time
-    resolved_environment = environment if environment is not None else slot.environment
-    resolved_weekdays = weekdays if weekdays is not None else [w.weekday for w in slot.weekdays]
-    _validate_slot_fields(resolved_start, resolved_end, resolved_environment, resolved_weekdays)
-
-    if name is not None:
-        slot.name = name
-    slot.start_time = resolved_start
-    slot.end_time = resolved_end
-    slot.environment = resolved_environment
-    if is_active is not None:
-        slot.is_active = is_active
-    if weekdays is not None:
-        session.query(ResourceSlotWeekday).filter(ResourceSlotWeekday.slot_id == slot.id).delete()
-        session.flush()
-        for weekday in sorted(set(weekdays)):
-            session.add(ResourceSlotWeekday(slot_id=slot.id, weekday=weekday))
-    session.flush()
-    return slot
-
-
-def delete_slot(session: Session, slot: ResourceSlot) -> None:
-    session.delete(slot)
-    session.flush()
 
 
 def get_day_type_defaults(session: Session) -> dict[int, DayType]:
@@ -170,118 +75,3 @@ def update_holiday_treat_as_buffer(session: Session, treat_as_buffer: bool) -> b
     row.value = "true" if treat_as_buffer else "false"
     session.flush()
     return treat_as_buffer
-
-
-@dataclass(frozen=True)
-class GoalAllocation:
-    """スロット1件に対する、目標ごとの配分（仕様書6.3「各目標への配分状況」）。"""
-
-    goal_id: int
-    goal_name: str
-    minutes: int
-
-
-@dataclass(frozen=True)
-class SlotAllocationStatus:
-    """スロット1件の配分状況（データ構造編6.2 GET /resources/allocation）。"""
-
-    slot_id: int
-    slot_name: str
-    duration_minutes: int
-    allocated_minutes: int
-    goal_allocations: list[GoalAllocation]
-
-    @property
-    def unallocated_minutes(self) -> int:
-        """未配分の残り時間。超過している場合は負値を返す（仕様書NT-09の警告表示に使う）。"""
-        return self.duration_minutes - self.allocated_minutes
-
-    @property
-    def is_over_capacity(self) -> bool:
-        """配分の合計が連続時間を超えているか（スロットの短縮・削除後に発生しうる）。"""
-        return self.allocated_minutes > self.duration_minutes
-
-
-@dataclass(frozen=True)
-class AllocationStatus:
-    """リソース配分状況（データ構造編6.2 GET /resources/allocation）。"""
-
-    total_hours_by_weekday: dict[int, float]
-    total_hours_by_environment: dict[str, float]
-    slots: list[SlotAllocationStatus] = field(default_factory=list)
-
-
-def _build_slot_allocation_statuses(
-    session: Session, slots: list[ResourceSlot]
-) -> list[SlotAllocationStatus]:
-    """スロットごとの配分内訳を組み立てる（ACTIVEな目標のみを算入。仕様書7.1）。
-
-    目標名の解決とスロット別の集計を一括のクエリで行う（CLAUDE.md パフォーマンスチェック:
-    ループ内DB問い合わせの禁止）。
-    """
-    rows = (
-        session.query(
-            GoalSlotAllocation.slot_id,
-            GoalSlotAllocation.minutes,
-            Goal.id,
-            Goal.name,
-        )
-        .join(Goal, Goal.id == GoalSlotAllocation.goal_id)
-        .filter(Goal.status == GoalStatus.ACTIVE)
-        .order_by(GoalSlotAllocation.slot_id, Goal.id)
-        .all()
-    )
-    by_slot: dict[int, list[GoalAllocation]] = {}
-    for slot_id, minutes, goal_id, goal_name in rows:
-        by_slot.setdefault(slot_id, []).append(
-            GoalAllocation(goal_id=goal_id, goal_name=goal_name, minutes=minutes)
-        )
-
-    statuses = []
-    for slot in sorted(slots, key=lambda s: s.display_order):
-        goal_allocations = by_slot.get(slot.id, [])
-        statuses.append(
-            SlotAllocationStatus(
-                slot_id=slot.id,
-                slot_name=slot.name,
-                duration_minutes=slot_service.slot_duration_minutes(slot),
-                allocated_minutes=sum(g.minutes for g in goal_allocations),
-                goal_allocations=goal_allocations,
-            )
-        )
-    return statuses
-
-
-def get_allocation_status(session: Session) -> AllocationStatus:
-    """曜日別・環境別の総確保時間と、スロットごとの配分状況を返す（仕様書6.3）。
-
-    時間（hour）での表示値は切り捨て済みの値を返し、フロントエンドでは再換算しない
-    （duration.to_display_hours、CLAUDE.md DRYの原則）。
-    """
-    slots = slot_service.get_active_slots(session)
-    slots_by_weekday = slot_service.group_slots_by_weekday(slots)
-
-    total_hours_by_weekday = {
-        weekday: duration.to_display_hours(
-            sum(slot_service.slot_duration_minutes(s) for s in slots_by_weekday.get(weekday, []))
-        )
-        for weekday in range(7)
-    }
-
-    total_minutes_by_environment: dict[str, int] = {}
-    for slot in slots:
-        weekly_minutes = slot_service.slot_duration_minutes(slot) * len(slot.weekdays)
-        key = slot.environment.value
-        total_minutes_by_environment[key] = (
-            total_minutes_by_environment.get(key, 0) + weekly_minutes
-        )
-    total_hours_by_environment = {
-        key: duration.to_display_hours(minutes)
-        for key, minutes in total_minutes_by_environment.items()
-    }
-
-    return AllocationStatus(
-        total_hours_by_weekday=total_hours_by_weekday,
-        total_hours_by_environment=total_hours_by_environment,
-        slots=_build_slot_allocation_statuses(session, slots),
-    )

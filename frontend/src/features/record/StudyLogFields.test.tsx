@@ -11,7 +11,7 @@
  * 「画面に何が出るか」「どの教材の変更として通知されるか」に絞る。
  *
  * 投下時間は2026-12（開発Todo_資格目標スロット撤廃_v1.0）より教材ごとの単一入力欄
- * （minutes）となり、時間枠別の内訳はREADING専用として残る（SlotMinutesFields.test.tsx等）。
+ * （minutes）となった（読書も同月末に同じ方式へ統一。開発Todo_読書目標スロット撤廃_v1.0）。
  * 分量・周回の入力欄は教材分量廃止（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0
  * D-04）により撤廃した。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'

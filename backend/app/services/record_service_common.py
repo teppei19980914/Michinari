@@ -41,11 +41,9 @@ from app.models.record import (
     DailyRecord,
     DailyRecordMood,
     ReadingLog,
-    ReadingLogSlotTime,
     RecordComment,
     WorkLog,
 )
-from app.models.resource import ResourceSlot
 from app.schemas.schedule import ScheduleItemUpdateInput
 from app.services import calendar_service, goal_service, schedule_service
 from app.services.exceptions import (
@@ -143,60 +141,6 @@ def append_feedback_turn(
         )
     session.flush()
     return assistant_message
-
-
-#: 時間枠別の投下時間（slot_id → 分）。仕様書6.5「時間枠ごとの投下時間の入力」。
-#: 読書記録（ReadingLog）専用（2026-12、資格目標はスロット配分の対象外へ変更）。
-SlotMinutes = dict[int, int]
-
-
-def _validate_slot_minutes(session: Session, slot_minutes: SlotMinutes) -> SlotMinutes:
-    """時間枠別入力を検証し、0分の行を除いた辞書を返す（データ構造編5.4「0分の入力は
-    行を作らない」）。配分していないスロットの指定も許容する（仕様書6.5）。"""
-    positive: SlotMinutes = {}
-    for slot_id, minutes in slot_minutes.items():
-        if minutes < 0:
-            raise ValidationError("Minutes spent must be zero or more")
-        if minutes == 0:
-            continue
-        if session.get(ResourceSlot, slot_id) is None:
-            raise ValidationError("Specified resource slot does not exist")
-        positive[slot_id] = minutes
-    return positive
-
-
-def _total_minutes(slot_minutes: SlotMinutes) -> int | None:
-    """時間枠別入力の合計。1件も入力が無い場合は「未入力」を表すNoneとする。
-
-    0ではなくNoneとするのは、投下時間が未入力の実績を実効速度の算出から除外するため
-    （ロジック・プロンプト編8.4、仕様書6.6）。
-    """
-    return sum(slot_minutes.values()) or None
-
-
-def _replace_slot_times(
-    session: Session,
-    model: type[ReadingLogSlotTime],
-    owner_column: InstrumentedAttribute,
-    owner_id: int,
-    slot_minutes: SlotMinutes,
-) -> None:
-    """時間枠別の内訳を入れ替える（読書記録専用、2026-12に資格目標の内訳を撤廃）。
-
-    合計（minutes_spent）の更新経路を呼び出し元のupsert1箇所に限定することで、内訳との
-    不整合を防ぐ（データ構造編5.4）。
-    """
-    session.query(model).filter(owner_column == owner_id).delete()
-    session.flush()
-    for slot_id in sorted(slot_minutes):
-        session.add(
-            model(
-                **{owner_column.key: owner_id},
-                slot_id=slot_id,
-                minutes=slot_minutes[slot_id],
-            )
-        )
-    session.flush()
 
 
 def _create_record(session: Session, target_date: dt.date) -> DailyRecord:

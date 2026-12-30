@@ -130,7 +130,6 @@ def test_dashboard_returns_empty_lists_when_no_active_goals(client, seeded_sessi
         "goal_cards": [],
         "goal_stats": [],
         "today_schedule_items": [],
-        "available_slot_names": [],
         "has_ever_reported_record": False,
         "weekly_digests": [],
         "show_reminder_onboarding_prompt": True,
@@ -248,34 +247,6 @@ def test_dashboard_today_schedule_items_excludes_non_exam_goal(client, seeded_se
 
     titles = {item["title"] for item in body["today_schedule_items"]}
     assert titles == {"資格試験の項目"}
-
-
-def test_dashboard_available_slot_names_filtered_by_weekday(client):
-    other_weekday = (TODAY.weekday() + 1) % 7
-    client.post(
-        "/api/v1/resources/slots",
-        json={
-            "name": "本日のスロット",
-            "start_time": "19:00:00",
-            "end_time": "21:00:00",
-            "environment": "PC",
-            "weekdays": [TODAY.weekday()],
-        },
-    )
-    client.post(
-        "/api/v1/resources/slots",
-        json={
-            "name": "別曜日のスロット",
-            "start_time": "19:00:00",
-            "end_time": "21:00:00",
-            "environment": "PC",
-            "weekdays": [other_weekday],
-        },
-    )
-
-    body = client.get("/api/v1/dashboard").json()
-
-    assert body["available_slot_names"] == ["本日のスロット"]
 
 
 def test_dashboard_multiple_active_goals_each_produce_own_card_and_stats(client, seeded_session):

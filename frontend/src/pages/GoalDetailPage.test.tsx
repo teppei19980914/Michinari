@@ -2,8 +2,7 @@
  *
  * タブ構成を取り違えると、読書目標に試験科目タブが出るなど種別に存在しない設定を促してしまう。
  * 状態遷移（開始・中断・再開・クローズ）はこの画面にしか入口がなく、出し分けを誤ると
- * 目標を進められなくなる。再開時のリソース超過だけは一般的なエラー表示ではなく専用の説明を
- * 出す必要があり（原因が配分にあると分からないと利用者が対処できない）、ここを特に固定する。
+ * 目標を進められなくなる。
  *
  * 各タブの中身はタブごとのテストが担うため、ここでは正しいタブが並ぶことと切り替わることを見る。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +11,6 @@ import userEvent from '@testing-library/user-event'
 import { t } from '../locales/t'
 import { ROUTES } from '../constants/routes'
 import { ApiError } from '../api/client'
-import { ERROR_CODES } from '../constants/errorCodes'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { GOAL_ID, makeGoalDetail, makeSubject } from '../test/fixtures'
 import { GoalDetailPage } from './GoalDetailPage'
@@ -45,8 +43,6 @@ vi.mock('../api/goals', () => ({
   updateBook: vi.fn(),
   createWorkAssignment: vi.fn(),
   updateWorkAssignment: vi.fn(),
-  listSlotAllocations: vi.fn(() => Promise.resolve([])),
-  updateSlotAllocations: vi.fn(),
 }))
 
 vi.mock('../api/records', () => ({ getToday: vi.fn(() => Promise.resolve(null)) }))
@@ -149,8 +145,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.book')).toBeNull()
     expect(tabButton('goals.detail.tabs.workAssignment')).toBeNull()
-    // 資格試験目標は2026-12にスロット配分を撤廃したため配分タブを持たない。
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()
   })
 
   it('shows the reading tabs for a reading goal', async () => {
@@ -159,7 +153,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
 
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.book')).not.toBeNull()
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).not.toBeNull()
     // 読書は定量的な進捗管理を行わないため、試験科目・教材は出さない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
     expect(tabButton('goals.detail.tabs.subjects')).toBeNull()
@@ -175,9 +168,7 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.workAssignment')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.monthlyReport')).not.toBeNull()
-    // 仕事はスロットを奪い合わないため配分タブを持たない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()
     expect(tabButton('goals.detail.tabs.schedule')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
   })
@@ -191,22 +182,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
 
     expect(
       await screen.findByRole('button', { name: t('goals.subjects.addTitle') }),
-    ).toBeDefined()
-  })
-
-  it('renders the resource allocation tab content for a reading goal', async () => {
-    // 読書目標のリソース配分タブは、タブボタンは出るのに中身が描画されない
-    // 実装漏れが過去に発生した（GoalDetailPage.tsxの種別ごとの描画分岐からREADINGが
-    // 抜けていた）。ボタンの存在だけでなく中身が出ることまで確認して再発を防ぐ。
-    const user = userEvent.setup()
-    getGoal.mockResolvedValue(makeGoalDetail({ category: 'READING' }))
-    renderWithProviders(<GoalDetailPage />)
-
-    await screen.findByText('目標A')
-    await user.click(tabButton('goals.detail.tabs.resourceAllocation')!)
-
-    expect(
-      await screen.findByText(t('goals.resourceAllocation.optionalForReading')),
     ).toBeDefined()
   })
 
@@ -422,19 +397,7 @@ describe('GoalDetailPage の状態遷移', () => {
     await waitFor(() => expect(resumeGoal).toHaveBeenCalledWith(GOAL_ID))
   })
 
-  it('explains that the allocation is the reason when resuming is refused', async () => {
-    const user = userEvent.setup()
-    getGoal.mockResolvedValue(makeGoalDetail({ status: 'PAUSED', available_operations: ['RESUME'] }))
-    resumeGoal.mockRejectedValue(new ApiError(ERROR_CODES.RESOURCE_EXCEEDED, 'サーバ側の文言'))
-    renderWithProviders(<GoalDetailPage />)
-
-    await user.click(await screen.findByRole('button', { name: t('goals.detail.action.resume') }))
-
-    // 一般的なエラー表示ではなく、配分を見直すよう促す専用の説明を出す。
-    expect(await screen.findByText(t('goals.detail.resumeError'))).toBeDefined()
-  })
-
-  it('falls back to the generic error for any other refusal', async () => {
+  it('shows the generic error when resuming is refused', async () => {
     const user = userEvent.setup()
     getGoal.mockResolvedValue(makeGoalDetail({ status: 'PAUSED', available_operations: ['RESUME'] }))
     resumeGoal.mockRejectedValue(new ApiError('VALIDATION_ERROR', 'サーバ側の文言'))
@@ -443,7 +406,6 @@ describe('GoalDetailPage の状態遷移', () => {
     await user.click(await screen.findByRole('button', { name: t('goals.detail.action.resume') }))
 
     expect(await screen.findByText(t('errors.VALIDATION_ERROR'))).toBeDefined()
-    expect(screen.queryByText(t('goals.detail.resumeError'))).toBeNull()
   })
 
   it('says a closed goal is read only, and offers resuming it when the server allows it', async () => {

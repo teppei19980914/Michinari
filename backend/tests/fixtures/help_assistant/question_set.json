@@ -13,7 +13,7 @@
     { "question": "読書の日次報告フィードバック用のプロンプトテンプレートにはどんな変数が使えますか？", "expected_section_id": "promptVariables" },
     { "question": "ヘルプ質問用アシスタントのプロンプトで使える変数は何ですか？", "expected_section_id": "promptVariables" },
     { "question": "Personal Access Token（PAT）はどこで取得しますか？", "expected_section_id": "faq" },
-    { "question": "読書目標はリソース配分の対象になりますか？", "expected_section_id": "goals" },
+    { "question": "読書目標の詳細画面にはどんなタブがありますか？", "expected_section_id": "goals" },
     { "question": "目標を削除するとどうなりますか？", "expected_section_id": "goals" },
     { "question": "表示言語を英語に変更するとどうなりますか？", "expected_section_id": "settingsOther" },
     { "question": "ミチナリを終了するにはどうすればいいですか？", "expected_section_id": "desktop" },

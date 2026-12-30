@@ -69,20 +69,6 @@ class MaterialRequiredError(DomainError):
         super().__init__("At least one material must be registered")
 
 
-class ResourceAllocationExceededError(DomainError):
-    """あるスロットへの配分時間の合計が、そのスロットの連続時間を超える場合
-    （データ構造編5.2、仕様書NT-04）。"""
-
-    def __init__(self, slot_name: str, total_minutes: int, capacity_minutes: int) -> None:
-        self.slot_name = slot_name
-        self.total_minutes = total_minutes
-        self.capacity_minutes = capacity_minutes
-        super().__init__(
-            f'Total allocation for time slot "{slot_name}" exceeds its capacity'
-            f" ({total_minutes} min / {capacity_minutes} min)"
-        )
-
-
 class InvalidStateTransitionError(DomainError):
     """許可されない目標の状態遷移、またはクローズ済み目標への更新（仕様書7.1、6.2）。"""
 

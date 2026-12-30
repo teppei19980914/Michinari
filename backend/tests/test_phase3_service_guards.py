@@ -28,7 +28,6 @@ from app.models.goal import Goal
 from app.models.record import ExamResult
 from app.models.setting import AppSetting
 from app.services import (
-    allocation_service,
     calendar_service,
     goal_service,
     goal_service_lifecycle,
@@ -45,32 +44,6 @@ def _seed_goal(session, *, category: GoalCategory = GoalCategory.EXAM) -> Goal:
     )
     session.flush()
     return goal
-
-
-def test_replace_allocations_rejects_negative_minutes(seeded_session):
-    """配分時間は0以上（仕様書10章「リソース」）。負値は保存を拒否する。
-
-    資格試験目標は2026-12にリソース配分の対象外となったため、引き続き配分対象である
-    読書目標で検証する（開発Todo_資格目標スロット撤廃_v1.0）。
-    """
-    goal = _seed_goal(seeded_session, category=GoalCategory.READING)
-    slot = resource_service.create_slot(
-        seeded_session,
-        name="夜",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.PC,
-        weekdays=[0],
-    )
-    with pytest.raises(ValidationError):
-        allocation_service.replace_allocations(seeded_session, goal, {slot.id: -1})
-
-
-def test_replace_allocations_rejects_unknown_slot(seeded_session):
-    """存在しない時間枠への配分は拒否する（読書目標で検証する理由は上記と同じ）。"""
-    goal = _seed_goal(seeded_session, category=GoalCategory.READING)
-    with pytest.raises(ValidationError):
-        allocation_service.replace_allocations(seeded_session, goal, {9999: 30})
 
 
 def test_complete_goal_with_all_results_registered_closes_with_result(seeded_session):
@@ -123,18 +96,6 @@ def test_create_material_rejects_empty_subject_ids(seeded_session):
             required_block_minutes=None,
             required_environment=Environment.ANY,
             quality_metric_type=QualityMetricType.NONE,
-        )
-
-
-def test_create_slot_rejects_empty_weekdays(seeded_session):
-    with pytest.raises(ValidationError):
-        resource_service.create_slot(
-            seeded_session,
-            name="通勤",
-            start_time=dt.time(7, 0),
-            end_time=dt.time(8, 0),
-            environment=Environment.MOBILE,
-            weekdays=[],
         )
 
 

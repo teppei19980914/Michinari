@@ -65,33 +65,6 @@ export interface paths {
         patch: operations["update_goal_api_v1_goals__goal_id__patch"];
         trace?: never;
     };
-    "/api/v1/goals/{goal_id}/slot-allocations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Slot Allocations
-         * @description 本目標のスロット別配分（仕様書6.2「リソース配分タブ」）。
-         *
-         *     全ての時間枠を行として返す。未配分の枠は minutes=0 とし、空き時間の算出根拠として
-         *     連続時間と他目標の配分合計を併せて返す。
-         */
-        get: operations["list_slot_allocations_api_v1_goals__goal_id__slot_allocations_get"];
-        /**
-         * Update Slot Allocations
-         * @description スロット別配分の一括更新。送信されなかった時間枠は0分として扱う。
-         */
-        put: operations["update_slot_allocations_api_v1_goals__goal_id__slot_allocations_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/goals/{goal_id}/archive": {
         parameters: {
             query?: never;
@@ -851,59 +824,6 @@ export interface paths {
          * @description テーマのクイズを作る・作り直す（利用者操作）。未出題分のみ削除してから生成する。
          */
         post: operations["generate_theme_quiz_api_v1_themes__theme_id__quiz_generate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/resources/slots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Slots */
-        get: operations["list_slots_api_v1_resources_slots_get"];
-        put?: never;
-        /** Create Slot */
-        post: operations["create_slot_api_v1_resources_slots_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/resources/slots/{slot_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Slot */
-        delete: operations["delete_slot_api_v1_resources_slots__slot_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Slot */
-        patch: operations["update_slot_api_v1_resources_slots__slot_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/resources/allocation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Allocation */
-        get: operations["get_allocation_api_v1_resources_allocation_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2827,19 +2747,6 @@ export interface components {
             /** Unavailable Assistant Fields */
             unavailable_assistant_fields?: string[];
         };
-        /** AllocationStatusRead */
-        AllocationStatusRead: {
-            /** Total Hours By Weekday */
-            total_hours_by_weekday: {
-                [key: string]: number;
-            };
-            /** Total Hours By Environment */
-            total_hours_by_environment: {
-                [key: string]: number;
-            };
-            /** Slots */
-            slots: components["schemas"]["SlotAllocationStatusRead"][];
-        };
         /** AppSettingsRead */
         AppSettingsRead: {
             ai_connection: components["schemas"]["AiConnectionSettingsRead"];
@@ -3232,8 +3139,6 @@ export interface components {
             goal_stats: components["schemas"]["GoalStatsRead"][];
             /** Today Schedule Items */
             today_schedule_items: components["schemas"]["TodayScheduleItemRead"][];
-            /** Available Slot Names */
-            available_slot_names: string[];
             /** Has Ever Reported Record */
             has_ever_reported_record: boolean;
             /** Weekly Digests */
@@ -3481,18 +3386,6 @@ export interface components {
             mood?: number | null;
             /** Schedule Item Updates */
             schedule_item_updates?: components["schemas"]["ScheduleItemUpdateInput"][];
-        };
-        /**
-         * GoalAllocationRead
-         * @description スロット1件に対する、目標ごとの配分時間（仕様書6.3「各目標への配分状況」）。
-         */
-        GoalAllocationRead: {
-            /** Goal Id */
-            goal_id: number;
-            /** Goal Name */
-            goal_name: string;
-            /** Minutes */
-            minutes: number;
         };
         /**
          * GoalCardRead
@@ -4799,8 +4692,8 @@ export interface components {
             book_id: number;
             /** Recall Body */
             recall_body: string;
-            /** Slot Minutes */
-            slot_minutes?: components["schemas"]["SlotMinutesInput"][];
+            /** Minutes */
+            minutes?: number | null;
             /** Current Page */
             current_page?: number | null;
         };
@@ -4814,8 +4707,6 @@ export interface components {
             recall_body: string;
             /** Minutes Spent */
             minutes_spent: number | null;
-            /** Slot Minutes */
-            slot_minutes: components["schemas"]["SlotMinutesRead"][];
             /** Current Page */
             current_page: number | null;
         };
@@ -4889,66 +4780,6 @@ export interface components {
          * @enum {string}
          */
         RecordState: "PROGRESS_ONLY" | "REPORTED";
-        /** ResourceSlotCreate */
-        ResourceSlotCreate: {
-            /** Name */
-            name: string;
-            /**
-             * Start Time
-             * Format: time
-             */
-            start_time: string;
-            /**
-             * End Time
-             * Format: time
-             */
-            end_time: string;
-            environment: components["schemas"]["Environment"];
-            /** Weekdays */
-            weekdays: number[];
-        };
-        /** ResourceSlotRead */
-        ResourceSlotRead: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /**
-             * Start Time
-             * Format: time
-             */
-            start_time: string;
-            /**
-             * End Time
-             * Format: time
-             */
-            end_time: string;
-            environment: components["schemas"]["Environment"];
-            /** Is Active */
-            is_active: boolean;
-            /** Display Order */
-            display_order: number;
-            /** Weekdays */
-            weekdays: number[];
-            /** Duration Minutes */
-            duration_minutes: number;
-            /** Duration Hours */
-            duration_hours: number;
-        };
-        /** ResourceSlotUpdate */
-        ResourceSlotUpdate: {
-            /** Name */
-            name?: string | null;
-            /** Start Time */
-            start_time?: string | null;
-            /** End Time */
-            end_time?: string | null;
-            environment?: components["schemas"]["Environment"] | null;
-            /** Weekdays */
-            weekdays?: number[] | null;
-            /** Is Active */
-            is_active?: boolean | null;
-        };
         /** RetrospectiveGenerateRequest */
         RetrospectiveGenerateRequest: {
             /**
@@ -5403,89 +5234,6 @@ export interface components {
             frozen_row_count: number;
             /** Frozen Column Count */
             frozen_column_count: number;
-        };
-        /** SlotAllocationInput */
-        SlotAllocationInput: {
-            /** Slot Id */
-            slot_id: number;
-            /** Minutes */
-            minutes: number;
-        };
-        /**
-         * SlotAllocationRead
-         * @description リソース配分タブ1行分（データ構造編6.2 GET /goals/{id}/slot-allocations）。
-         */
-        SlotAllocationRead: {
-            /** Slot Id */
-            slot_id: number;
-            /** Slot Name */
-            slot_name: string;
-            environment: components["schemas"]["Environment"];
-            /** Weekdays */
-            weekdays: number[];
-            /** Duration Minutes */
-            duration_minutes: number;
-            /** Minutes */
-            minutes: number;
-            /** Others Minutes */
-            others_minutes: number;
-            /** Is Over Capacity */
-            is_over_capacity: boolean;
-        };
-        /**
-         * SlotAllocationStatusRead
-         * @description スロット1件の配分状況。`unallocated_minutes` は超過時に負値となる（NT-09）。
-         */
-        SlotAllocationStatusRead: {
-            /** Slot Id */
-            slot_id: number;
-            /** Slot Name */
-            slot_name: string;
-            /** Duration Minutes */
-            duration_minutes: number;
-            /** Allocated Minutes */
-            allocated_minutes: number;
-            /** Unallocated Minutes */
-            unallocated_minutes: number;
-            /** Is Over Capacity */
-            is_over_capacity: boolean;
-            /** Goal Allocations */
-            goal_allocations: components["schemas"]["GoalAllocationRead"][];
-        };
-        /**
-         * SlotAllocationUpdate
-         * @description スロット別配分の一括更新（PUT /goals/{id}/slot-allocations）。
-         *
-         *     送信されなかったスロットは0分（配分なし）として扱う。
-         */
-        SlotAllocationUpdate: {
-            /** Allocations */
-            allocations?: components["schemas"]["SlotAllocationInput"][];
-        };
-        /**
-         * SlotMinutesInput
-         * @description 時間枠1件分の投下時間（仕様書6.5「時間枠ごとの投下時間の入力」）。
-         *
-         *     配分していない時間枠も指定できる（予定外の空き時間に学習した分を記録できないと、
-         *     投下時間が実態より小さく計上され実効速度が過大に算出されるため）。
-         */
-        SlotMinutesInput: {
-            /** Slot Id */
-            slot_id: number;
-            /** Minutes */
-            minutes: number;
-        };
-        /**
-         * SlotMinutesRead
-         * @description 投下時間の時間枠別内訳。`slot_id` が NULL の行は、記録後に時間枠が削除されたもの。
-         */
-        SlotMinutesRead: {
-            /** Slot Id */
-            slot_id: number | null;
-            /** Slot Name */
-            slot_name: string | null;
-            /** Minutes */
-            minutes: number;
         };
         /** StudyLogInput */
         StudyLogInput: {
@@ -6483,72 +6231,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GoalRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_slot_allocations_api_v1_goals__goal_id__slot_allocations_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlotAllocationRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_slot_allocations_api_v1_goals__goal_id__slot_allocations_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SlotAllocationUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SlotAllocationRead"][];
                 };
             };
             /** @description Validation Error */
@@ -8023,143 +7705,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_slots_api_v1_resources_slots_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResourceSlotRead"][];
-                };
-            };
-        };
-    };
-    create_slot_api_v1_resources_slots_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResourceSlotCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResourceSlotRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_slot_api_v1_resources_slots__slot_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slot_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_slot_api_v1_resources_slots__slot_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slot_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResourceSlotUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ResourceSlotRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_allocation_api_v1_resources_allocation_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AllocationStatusRead"];
                 };
             };
         };

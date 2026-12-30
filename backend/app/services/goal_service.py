@@ -173,12 +173,7 @@ def update_goal(
     start_date: dt.date | None = None,
     memo: str | None = UNSET,
 ) -> Goal:
-    """目標の基本情報を更新する。
-
-    リソース配分は本関数では扱わない（スロット単位の一括更新である
-    `PUT /goals/{id}/slot-allocations` → allocation_service.replace_allocations が担う。
-    データ構造編6.2）。
-    """
+    """目標の基本情報を更新する。"""
     ensure_goal_editable(goal)
 
     # name・start_dateはNOT NULL列のためNone＝未指定で曖昧さがない。memoはNULL許容のため

@@ -8,7 +8,7 @@ import {
 import { findFailedQuery, isAnyLoading, type QueryLike } from '../../utils/queryGuard'
 import { isFutureDate } from './finalizableDate'
 
-/** 判定に関与する取得。補助情報（slotNames）は含めない（取得できなくても入力は妨げないため）。 */
+/** 判定に関与する取得。 */
 export type ProgressOnlyGuardQueries = {
   record: QueryLike<DailyRecordRead>
   examMaterials: QueryLike<ActiveExamMaterial[]>

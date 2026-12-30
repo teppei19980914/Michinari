@@ -17,7 +17,7 @@ const FILLED_DRAFT: ProgressOnlyDraftValues = {
     [MATERIAL_ID]: { minutes: '5', qualityValue: '' },
   },
   readingLogValues: {
-    [BOOK_ID]: { questionAnswers: ['', ''], freeText: 'recall', slotMinutes: {}, currentPage: '' },
+    [BOOK_ID]: { questionAnswers: ['', ''], freeText: 'recall', minutes: '', currentPage: '' },
   },
   workLogValues: {
     [WORK_ASSIGNMENT_ID]: { questionAnswers: ['', ''], freeText: 'work' },

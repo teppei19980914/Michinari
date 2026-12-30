@@ -8,9 +8,8 @@ import datetime as dt
 
 import pytest
 
-from app.constants.enums import Environment, GoalCategory, RecordState
+from app.constants.enums import GoalCategory, RecordState
 from app.models.record import WeeklySummary
-from app.models.resource import ResourceSlot
 from app.services import record_service_common, record_service_reading
 from app.services.exceptions import (
     CurrentPageExceedsTotalPagesError,
@@ -21,20 +20,6 @@ from app.services.exceptions import (
 from app.services.record_service_reading import ReadingLogItem
 from tests import reading_helpers
 from tests.weekly_summary_helpers import make_weekly_summary as _make_weekly_summary
-
-
-def _make_slot(session) -> ResourceSlot:
-    """時間枠を1件用意する（投下時間は時間枠ごとに入力する仕様、仕様書6.5）。"""
-    slot = ResourceSlot(
-        name="夜",
-        start_time=dt.time(20, 0),
-        end_time=dt.time(22, 0),
-        environment=Environment.PC,
-        display_order=1,
-    )
-    session.add(slot)
-    session.flush()
-    return slot
 
 
 def _make_reading_goal(session):
@@ -254,14 +239,13 @@ def test_get_previous_reading_log_returns_none_when_no_record_exists(seeded_sess
     assert entry is None
 
 
-# --- 時間枠別入力の検証（読書分） ---
+# --- 投下時間の単純入力（読書分、2026-12のリソース配分・スロット撤廃） ---
 
 
-def test_register_progress_records_reading_slot_minutes(seeded_session):
-    """読書記録も時間枠ごとに時間を持ち、合計が minutes_spent になること（R-64・R-71）。"""
+def test_register_progress_treats_zero_minutes_as_not_entered(seeded_session):
+    """0分の入力はNone（未入力）と同じ扱いとなる（record_service_examと同じ方針の横展開）。"""
     reading_goal = _make_reading_goal(seeded_session)
     book = _make_book(seeded_session, reading_goal)
-    slot = _make_slot(seeded_session)
     today = dt.date(2026, 3, 10)
 
     record = record_service_common.register_progress(
@@ -270,92 +254,30 @@ def test_register_progress_records_reading_slot_minutes(seeded_session):
         [],
         today,
         reading_items=[
-            ReadingLogItem(
-                book_id=book.id,
-                recall_body="想起",
-                current_page=None,
-                slot_minutes={slot.id: 25},
-            )
+            ReadingLogItem(book_id=book.id, recall_body="想起", current_page=None, minutes=0)
+        ],
+    )
+
+    assert record.reading_logs[0].minutes_spent is None
+
+
+def test_register_progress_records_reading_minutes(seeded_session):
+    """書籍ごとの合計読書時間（分）を直接入力し、そのまま minutes_spent になること（R-71）。"""
+    reading_goal = _make_reading_goal(seeded_session)
+    book = _make_book(seeded_session, reading_goal)
+    today = dt.date(2026, 3, 10)
+
+    record = record_service_common.register_progress(
+        seeded_session,
+        today,
+        [],
+        today,
+        reading_items=[
+            ReadingLogItem(book_id=book.id, recall_body="想起", current_page=None, minutes=25)
         ],
     )
 
     assert record.reading_logs[0].minutes_spent == 25
-    assert [(row.slot_id, row.minutes) for row in record.reading_logs[0].slot_times] == [
-        (slot.id, 25)
-    ]
-
-
-def test_register_progress_rejects_negative_slot_minutes(seeded_session):
-    """時間枠ごとの投下時間は0以上（仕様書10章「数値範囲」）。"""
-    reading_goal = _make_reading_goal(seeded_session)
-    book = _make_book(seeded_session, reading_goal)
-    slot = _make_slot(seeded_session)
-    today = dt.date(2026, 3, 10)
-
-    with pytest.raises(ValidationError):
-        record_service_common.register_progress(
-            seeded_session,
-            today,
-            [],
-            today,
-            reading_items=[
-                ReadingLogItem(
-                    book_id=book.id,
-                    recall_body="想起",
-                    current_page=None,
-                    slot_minutes={slot.id: -1},
-                )
-            ],
-        )
-
-
-def test_register_progress_skips_zero_slot_minutes(seeded_session):
-    """0分の入力は内訳の行を作らない（データ構造編5.4）。合計も未入力（None）となる。"""
-    reading_goal = _make_reading_goal(seeded_session)
-    book = _make_book(seeded_session, reading_goal)
-    slot = _make_slot(seeded_session)
-    today = dt.date(2026, 3, 10)
-
-    record = record_service_common.register_progress(
-        seeded_session,
-        today,
-        [],
-        today,
-        reading_items=[
-            ReadingLogItem(
-                book_id=book.id,
-                recall_body="想起",
-                current_page=None,
-                slot_minutes={slot.id: 0},
-            )
-        ],
-    )
-
-    assert record.reading_logs[0].slot_times == []
-    assert record.reading_logs[0].minutes_spent is None
-
-
-def test_register_progress_rejects_unknown_slot(seeded_session):
-    """存在しない時間枠への投下時間は拒否する。"""
-    reading_goal = _make_reading_goal(seeded_session)
-    book = _make_book(seeded_session, reading_goal)
-    today = dt.date(2026, 3, 10)
-
-    with pytest.raises(ValidationError):
-        record_service_common.register_progress(
-            seeded_session,
-            today,
-            [],
-            today,
-            reading_items=[
-                ReadingLogItem(
-                    book_id=book.id,
-                    recall_body="想起",
-                    current_page=None,
-                    slot_minutes={9999: 30},
-                )
-            ],
-        )
 
 
 # --- 週次要約の無効化（G4、開発Todo S06） ---

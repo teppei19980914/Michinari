@@ -15,7 +15,6 @@ from app.constants.enums import (
     ChatRole,
     ConversationScope,
     DayType,
-    Environment,
     ExamDateType,
     ExamResultType,
     GoalCategory,
@@ -40,7 +39,6 @@ from app.models.record import (
     StudyLog,
     WeeklySummary,
 )
-from app.models.resource import ResourceSlot, ResourceSlotWeekday
 from app.models.retrospective import GoalRetrospective
 from app.models.schedule import (
     GoalSchedule,
@@ -201,27 +199,6 @@ def test_daily_record_unique_record_date(db_session):
     with pytest.raises(IntegrityError):
         db_session.commit()
     db_session.rollback()
-
-
-def test_resource_slot_and_weekday_crud(db_session):
-    slot = ResourceSlot(
-        name="朝スロット",
-        start_time=dt.time(6, 0),
-        end_time=dt.time(7, 0),
-        environment=Environment.ANY,
-        display_order=1,
-    )
-    db_session.add(slot)
-    db_session.flush()
-
-    db_session.add(ResourceSlotWeekday(slot_id=slot.id, weekday=0))
-    db_session.commit()
-
-    assert len(db_session.get(ResourceSlot, slot.id).weekdays) == 1
-
-    db_session.delete(db_session.get(ResourceSlot, slot.id))
-    db_session.commit()
-    assert db_session.query(ResourceSlotWeekday).filter_by(slot_id=slot.id).count() == 0
 
 
 def test_holiday_and_calendar_override_crud(db_session):

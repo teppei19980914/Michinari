@@ -5,8 +5,6 @@
 CRUD・状態遷移・バリデーションのテスト。
 """
 
-from tests import api_allocation_helpers
-
 
 def _create_reading_goal(client, name="読書目標A", start_date="2026-01-01"):
     response = client.post(
@@ -291,25 +289,9 @@ def test_update_book_on_closed_goal_is_rejected(client):
     assert response.json()["error"]["code"] == "INVALID_STATE_TRANSITION"
 
 
-# --- リソース配分の対象（要件定義書R-64、2026-09-09の仕様変更で対象外から対象へ反転） ---
-
-
-def test_reading_goal_can_set_slot_allocation(client):
-    """読書も自由な時間に行う活動であるためリソース配分の対象に含める（R-64）。"""
-    goal = _create_reading_goal(client)
-    slot = api_allocation_helpers.ensure_slot(client)
-
-    response = client.put(
-        f"/api/v1/goals/{goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 30}]},
-    )
-
-    assert response.status_code == 200, response.text
-    assert [row["minutes"] for row in response.json() if row["slot_id"] == slot["id"]] == [30]
-
-
 def test_reading_goal_activates_without_allocation(client):
-    """読書目標のリソース配分は任意。未設定でも進行中へ遷移できる（R-64）。"""
+    """読書目標はリソース配分の概念自体を持たず、activateは単純な状態遷移で完結する
+    （2026-12の読書目標スロット撤廃によりR-64は廃止）。"""
     goal = _make_activatable_reading_goal(client)
 
     response = client.post(f"/api/v1/goals/{goal['id']}/activate")
@@ -318,35 +300,8 @@ def test_reading_goal_activates_without_allocation(client):
     assert response.json()["status"] == "ACTIVE"
 
 
-def test_reading_goal_competes_with_other_reading_goal_for_slot_capacity(client):
-    """読書目標の配分は他の読書目標と同じスロット容量を奪い合う（R-64）。
-
-    資格試験目標は2026-12にスロット配分を撤廃したため、もはや配分を奪い合う相手には
-    ならない（EXAM_TABSからresourceAllocationを除外、allocation_service._UNSUPPORTED_CATEGORIES
-    へEXAMを追加）。
-    """
-    slot = api_allocation_helpers.ensure_slot(client)  # 120分
-    first_goal = _make_activatable_reading_goal(client)
-    client.put(
-        f"/api/v1/goals/{first_goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 90}]},
-    )
-    assert client.post(f"/api/v1/goals/{first_goal['id']}/activate").status_code == 200
-
-    second_goal = _make_activatable_reading_goal(client)
-    client.put(
-        f"/api/v1/goals/{second_goal['id']}/slot-allocations",
-        json={"allocations": [{"slot_id": slot["id"], "minutes": 60}]},
-    )
-
-    response = client.post(f"/api/v1/goals/{second_goal['id']}/activate")
-
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "RESOURCE_EXCEEDED"
-
-
 def test_reading_goal_pause_then_resume_without_allocation(client):
-    """配分が未設定の読書目標は、復帰時にも配分の要求・空き検証を受けない（R-64）。"""
+    """読書目標の復帰も配分の要求・空き検証を受けない（2026-12の読書目標スロット撤廃によりR-64は廃止）。"""
     goal = _make_activatable_reading_goal(client)
     client.post(f"/api/v1/goals/{goal['id']}/activate")
     client.post(f"/api/v1/goals/{goal['id']}/pause")

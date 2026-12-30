@@ -15,25 +15,6 @@ from app.constants.enums import AiPurpose, ChatRole, RecordState
 from app.schemas.schedule import ScheduleItemUpdateInput
 
 
-class SlotMinutesInput(BaseModel):
-    """時間枠1件分の投下時間（仕様書6.5「時間枠ごとの投下時間の入力」）。
-
-    配分していない時間枠も指定できる（予定外の空き時間に学習した分を記録できないと、
-    投下時間が実態より小さく計上され実効速度が過大に算出されるため）。
-    """
-
-    slot_id: int
-    minutes: int = Field(ge=0)
-
-
-class SlotMinutesRead(BaseModel):
-    """投下時間の時間枠別内訳。`slot_id` が NULL の行は、記録後に時間枠が削除されたもの。"""
-
-    slot_id: int | None
-    slot_name: str | None
-    minutes: int
-
-
 class StudyLogInput(BaseModel):
     material_id: int
     #: 教材ごとの合計作業時間（分）。未入力可（投下時間は任意、8.4）。
@@ -60,9 +41,8 @@ class ReadingLogInput(BaseModel):
 
     book_id: int
     recall_body: str = Field(min_length=1)
-    #: 時間枠ごとの読書時間（任意）。読書もリソース配分の対象（R-64）だが、
-    #: 記録した時間は速度算出には用いない（R-71）。
-    slot_minutes: list[SlotMinutesInput] = Field(default_factory=list)
+    #: 書籍ごとの合計読書時間（分）。未入力可。記録した時間は速度算出には用いない（R-71）。
+    minutes: int | None = Field(default=None, ge=0)
     current_page: int | None = Field(default=None, ge=0)
 
 
@@ -71,7 +51,6 @@ class ReadingLogRead(BaseModel):
     book_id: int
     recall_body: str
     minutes_spent: int | None
-    slot_minutes: list[SlotMinutesRead]
     current_page: int | None
 
 

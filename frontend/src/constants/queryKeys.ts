@@ -33,7 +33,6 @@ export const QUERY_KEYS = {
   /** goalIdがnullを取りうるのは、目標が未選択の間だけ`enabled: false`で待機する
    * 呼び出し（CalendarPageの目標詳細）があるため。選択後は同じキーで取得に切り替わる。 */
   goal: (goalId: number | null) => ['goal', goalId] as const,
-  goalSlotAllocations: (goalId: number) => ['goal-slot-allocations', goalId] as const,
   goalRoadmap: (goalId: number) => ['goal-roadmap', goalId] as const,
   /** 分析画面「節目の記録」一覧（開発Todo_節目のお祝い_v1.0）。未お祝いの節目はTanStack
    * Queryのキャッシュを経由せず都度取得するため（useMilestoneCelebrationQueue）、
@@ -113,8 +112,6 @@ export const QUERY_KEYS = {
     ['workEvaluationReports', goalId, memberId] as const,
 
   // --- リソース設定 ---
-  resourceSlots: () => ['resource-slots'] as const,
-  resourceAllocation: () => ['resource-allocation'] as const,
   dayTypeDefaults: () => ['day-type-defaults'] as const,
   dayBoundaryHour: () => ['day-boundary-hour'] as const,
   holidayTreatAsBuffer: () => ['holiday-treat-as-buffer'] as const,

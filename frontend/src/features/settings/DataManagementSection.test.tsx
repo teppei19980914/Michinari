@@ -1,4 +1,4 @@
-/** SC-12 データ管理（DataManagementPage）の操作と取り消せない操作のガードを固定する
+/** SC-12 データ管理（DataManagementSection）の操作と取り消せない操作のガードを固定する
  * 回帰テスト（Phase 36）。
  *
  * 1関数100行の上限（CODING_RULES.md「保守性（複雑度）」）への対応でバックアップ一覧を
@@ -8,23 +8,25 @@
  * 素通りさせるとその場で全データが失われる。選んだファイルの取り扱い（同じファイルを
  * 選び直せるよう入力欄を毎回空にする）も、壊れると2回目以降が無反応になり気づきにくい。
  *
- * カバレッジの扱いは他の画面テストと同じ（vite.config.ts の coverage.exclude で
- * `src/pages/**\/*.tsx` を除外し、振る舞いはこのテストが守る）。 */
+ * 2026-12、設定画面の簡素化に伴いDataManagementPageから本コンポーネントへ分離した
+ * （専用ページ・専用ルートは廃止）。カバレッジの扱いは変わらない
+ * （vite.config.ts の coverage.exclude で `src/pages/**\/*.tsx` を除外し、
+ * 振る舞いはこのテストが守る）。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { setLocale, t } from '../locales/t'
-import { renderWithProviders } from '../test/renderWithProviders'
-import { formatBytes } from '../features/data/formatBytes'
-import type { BackupRead } from '../api/data'
-import { DataManagementPage } from './DataManagementPage'
+import { setLocale, t } from '../../locales/t'
+import { renderWithProviders } from '../../test/renderWithProviders'
+import { formatBytes } from '../data/formatBytes'
+import type { BackupRead } from '../../api/data'
+import { DataManagementSection } from './DataManagementSection'
 
 const listBackups = vi.hoisted(() => vi.fn())
 const createBackup = vi.hoisted(() => vi.fn())
 const restoreBackup = vi.hoisted(() => vi.fn())
 const downloadExportFile = vi.hoisted(() => vi.fn())
 const importDataFile = vi.hoisted(() => vi.fn())
-vi.mock('../api/data', () => ({
+vi.mock('../../api/data', () => ({
   listBackups,
   createBackup,
   restoreBackup,
@@ -33,7 +35,7 @@ vi.mock('../api/data', () => ({
 }))
 
 const downloadBlob = vi.hoisted(() => vi.fn())
-vi.mock('../utils/downloadBlob', () => ({ downloadBlob }))
+vi.mock('../../utils/downloadBlob', () => ({ downloadBlob }))
 
 const BACKUP_ID = 'backup-20260913'
 const BACKUP_SIZE_BYTES = 2_097_152
@@ -59,7 +61,7 @@ const fileInput = (container: HTMLElement) =>
 
 async function renderPage(backups: BackupRead[] = []) {
   listBackups.mockResolvedValue(backups)
-  const result = renderWithProviders(<DataManagementPage />)
+  const result = renderWithProviders(<DataManagementSection />)
   await screen.findByText(t('dataManagement.title'))
   if (backups.length === 0) {
     await screen.findByText(t('dataManagement.backups.empty'))
@@ -90,7 +92,7 @@ afterEach(() => {
   setLocale('ja')
 })
 
-describe('DataManagementPage のバックアップ一覧', () => {
+describe('DataManagementSection のバックアップ一覧', () => {
   it('tells the user there is no backup yet', async () => {
     await renderPage([])
     expect(screen.getByText(t('dataManagement.backups.empty'))).toBeTruthy()
@@ -118,12 +120,12 @@ describe('DataManagementPage のバックアップ一覧', () => {
 
   it('shows the loading text until the backup list arrives', () => {
     listBackups.mockReturnValue(new Promise(() => undefined))
-    renderWithProviders(<DataManagementPage />)
+    renderWithProviders(<DataManagementSection />)
     expect(screen.getByText(t('common.loading'))).toBeTruthy()
   })
 })
 
-describe('DataManagementPage のエクスポート', () => {
+describe('DataManagementSection のエクスポート', () => {
   it('downloads the exported data under a fixed file name', async () => {
     const user = userEvent.setup()
     await renderPage([])
@@ -148,7 +150,7 @@ function selectFile(container: HTMLElement, files: File[]) {
 
 const JSON_FILE = () => new File(['{}'], 'data.json', { type: 'application/json' })
 
-describe('DataManagementPage のインポート', () => {
+describe('DataManagementSection のインポート', () => {
   it('does not import when the confirmation is dismissed', async () => {
     const confirmSpy = vi.fn(() => false)
     vi.stubGlobal('confirm', confirmSpy)
@@ -206,7 +208,7 @@ describe('DataManagementPage のインポート', () => {
   })
 })
 
-describe('DataManagementPage のバックアップ作成と復元', () => {
+describe('DataManagementSection のバックアップ作成と復元', () => {
   it('creates a backup and refreshes the list', async () => {
     const user = userEvent.setup()
     await renderPage([])

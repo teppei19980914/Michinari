@@ -48,7 +48,7 @@ export function DailyReportPage() {
   const { date } = useParams<{ date: string }>()
   const targetDate = date as string
 
-  const { queries, slotNames } = useDailyReportData(targetDate)
+  const { queries } = useDailyReportData(targetDate)
   const { reportableGoals, showGoalSelector, selectedGoalId, setSelectedGoalId, selectedGoal } =
     useGoalReportTabs(queries.goals.data ?? [])
   const { lastModes, quickNoteMaxChars } = useQuickRecordSettings()
@@ -123,7 +123,6 @@ export function DailyReportPage() {
         examMaterials={examMaterials}
         targets={targets}
         draft={draft}
-        slotNames={slotNames}
         actions={actions}
         reported={reported}
         quickNoteMaxChars={quickNoteMaxChars}
@@ -142,7 +141,6 @@ function DailyReportSections({
   examMaterials,
   targets,
   draft,
-  slotNames,
   actions,
   reported,
   quickNoteMaxChars,
@@ -154,7 +152,6 @@ function DailyReportSections({
   examMaterials: ActiveExamMaterial[]
   targets: VisibleReportTargets
   draft: DailyReportDraft
-  slotNames: Map<number, string>
   actions: DailyReportActions
   reported: ReturnType<typeof toCategoryReportedState>
   quickNoteMaxChars: number
@@ -184,7 +181,6 @@ function DailyReportSections({
           readingBooks={readingBooks}
           targets={targets}
           draft={draft}
-          slotNames={slotNames}
           actions={actions.reading}
           isReported={reported.isReadingReported}
           quickNoteMaxChars={quickNoteMaxChars}

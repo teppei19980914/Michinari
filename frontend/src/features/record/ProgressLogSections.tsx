@@ -18,7 +18,6 @@ export type ProgressLogSectionsProps = {
   targets: VisibleReportTargets
   examMaterials: ActiveExamMaterial[]
   draft: DailyReportDraft
-  slotNames: Map<number, string>
 }
 
 /** SC-07 進捗のみ登録のカテゴリ別入力欄（仕様書6.6「実績入力の構成は6.5と共通」）。
@@ -33,7 +32,6 @@ export function ProgressLogSections({
   targets,
   examMaterials,
   draft,
-  slotNames,
 }: ProgressLogSectionsProps) {
   return (
     <>
@@ -58,14 +56,8 @@ export function ProgressLogSections({
             targetDate={targetDate}
             books={targets.books}
             values={draft.readingLogValues}
-            slotNames={slotNames}
             onChangeField={(bookId, field, value) =>
               draft.setReadingLogValues((current) => patchFormValue(current, bookId, field, value))
-            }
-            onChangeSlotMinutes={(bookId, slotMinutes) =>
-              draft.setReadingLogValues((current) =>
-                patchFormValue(current, bookId, 'slotMinutes', slotMinutes),
-              )
             }
           />
         </section>

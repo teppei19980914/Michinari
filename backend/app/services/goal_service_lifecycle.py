@@ -13,7 +13,7 @@ from app.constants.enums import ExamResultType, GoalCategory, GoalStatus
 from app.constants.goal_transitions import GoalOperation
 from app.models.base import utcnow
 from app.models.goal import Goal
-from app.services import allocation_service, goal_service
+from app.services import goal_service
 from app.services.exceptions import (
     ExamResultsIncompleteError,
     ExamSubjectRequiredError,
@@ -34,25 +34,10 @@ def _change_status(session: Session, goal: Goal, new_status: GoalStatus) -> None
     goal.status = new_status
 
 
-def _validate_allocation_capacity(session: Session, goal: Goal) -> None:
-    """目標の現在の配分が、各スロットの容量に収まることを検証する（データ構造編5.2）。
-
-    開始・復帰の時点で、他のACTIVEな目標の配分と合わせて超過しないかを見る。設定時点では
-    ACTIVEでなかった目標（DRAFT・PAUSED）が合計計算に算入されていないため、状態遷移の
-    たびに検証し直す必要がある（仕様書7.1）。呼び出し元はREADING目標にのみこれを呼ぶ
-    （EXAMは2026-12にスロット配分を撤廃、WORKは元々対象外、R-64・R-74）。
-    """
-    allocation_service.validate_capacity(
-        session,
-        allocation_service.get_allocation_minutes(session, goal.id),
-        exclude_goal_id=goal.id,
-    )
-
-
 def activate_goal(session: Session, goal: Goal) -> Goal:
-    """下書き→進行中（仕様書7.1）。前提未達・リソース超過時は例外を送出する。
+    """下書き→進行中（仕様書7.1）。前提未達時は例外を送出する。
 
-    読書目標（category=READING）は書籍の登録のみを前提とし、教材・リソース配分は対象外とする。
+    読書目標（category=READING）は書籍の登録のみを前提とする。
     仕事目標（category=WORK）は案件情報の登録のみを前提とする（要件定義書R-74）。
     """
     goal_service.ensure_operation_allowed(goal, GoalOperation.ACTIVATE)
@@ -71,12 +56,6 @@ def activate_goal(session: Session, goal: Goal) -> Goal:
         if not goal.materials:
             raise MaterialRequiredError
 
-    # 読書目標は配分が任意（R-64）のため配分の有無は問わないが、配分を持つ場合は
-    # スロットの空きを検証する。資格試験目標は2026-12にスロット配分を撤廃したため対象外、
-    # 仕事目標は元々配分の対象外（R-74）。
-    if goal.category == GoalCategory.READING:
-        _validate_allocation_capacity(session, goal)
-
     _change_status(session, goal, GoalStatus.ACTIVE)
     goal.activated_at = utcnow()
     session.flush()
@@ -84,7 +63,7 @@ def activate_goal(session: Session, goal: Goal) -> Goal:
 
 
 def pause_goal(session: Session, goal: Goal) -> Goal:
-    """進行中→一時停止（仕様書7.1）。リソース配分は解放される（合計計算から除外）。"""
+    """進行中→一時停止（仕様書7.1）。"""
     goal_service.ensure_operation_allowed(goal, GoalOperation.PAUSE)
     _change_status(session, goal, GoalStatus.PAUSED)
     session.flush()
@@ -102,11 +81,6 @@ class ResumeResult:
 def resume_goal(session: Session, goal: Goal) -> ResumeResult:
     """一時停止・中断・完了→進行中（仕様書7.1、開発Todo 1-5）。
 
-    リソースの空きが不足する場合はエラーとする。読書目標は配分が任意のため（要件定義書R-64）、
-    未設定でも復帰できる。ただし配分を持つ場合は、スロットの空きが足りるかを検証する
-    （仕様書7.1）。資格試験目標は2026-12にスロット配分を撤廃したため対象外、仕事目標は
-    元々配分の対象外（R-74）。
-
     中断・完了からの再開では、データを引き継ぐ（開始日は変更しない）。終了時刻（closed_at）は
     再開により意味を失うため解除する（終了の履歴は状態遷移履歴に残る）。計画の見直しは
     ユーザーが作成するスケジュール（schedule_revision_service）を起点に行うため、再開時の
@@ -115,8 +89,6 @@ def resume_goal(session: Session, goal: Goal) -> ResumeResult:
     goal_service.ensure_operation_allowed(goal, GoalOperation.RESUME)
     if goal.archived_at is not None:
         raise InvalidStateTransitionError("Goal is archived; restore it before resuming")
-    if goal.category == GoalCategory.READING:
-        _validate_allocation_capacity(session, goal)
     was_closed = goal.status in goal_service._CLOSED_STATUSES
     _change_status(session, goal, GoalStatus.ACTIVE)
     if was_closed:

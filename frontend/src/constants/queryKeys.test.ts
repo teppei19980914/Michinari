@@ -17,7 +17,6 @@ describe('QUERY_KEYS', () => {
   it('keeps the goal keys', () => {
     expect(QUERY_KEYS.goals()).toEqual(['goals'])
     expect(QUERY_KEYS.goal(GOAL_ID)).toEqual(['goal', GOAL_ID])
-    expect(QUERY_KEYS.goalSlotAllocations(GOAL_ID)).toEqual(['goal-slot-allocations', GOAL_ID])
     expect(QUERY_KEYS.goalRoadmap(GOAL_ID)).toEqual(['goal-roadmap', GOAL_ID])
     expect(QUERY_KEYS.goalMilestones(GOAL_ID)).toEqual(['goal-milestones', GOAL_ID])
   })
@@ -57,8 +56,6 @@ describe('QUERY_KEYS', () => {
   })
 
   it('keeps the settings and system keys', () => {
-    expect(QUERY_KEYS.resourceSlots()).toEqual(['resource-slots'])
-    expect(QUERY_KEYS.resourceAllocation()).toEqual(['resource-allocation'])
     expect(QUERY_KEYS.dayTypeDefaults()).toEqual(['day-type-defaults'])
     expect(QUERY_KEYS.dayBoundaryHour()).toEqual(['day-boundary-hour'])
     expect(QUERY_KEYS.holidayTreatAsBuffer()).toEqual(['holiday-treat-as-buffer'])

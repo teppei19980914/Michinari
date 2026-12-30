@@ -17,15 +17,12 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { t } from '../locales/t'
 import * as goalsApi from '../api/goals'
 import * as recordsApi from '../api/records'
-import * as resourcesApi from '../api/resources'
 import type { ActiveExamMaterial, BookRead, GoalRead, WorkAssignmentRead } from '../api/goals'
 import type { DailyRecordRead } from '../api/records'
-import type { ResourceSlotRead } from '../api/resources'
 import { ProgressOnlyPage } from './ProgressOnlyPage'
 
 vi.mock('../api/goals')
 vi.mock('../api/records')
-vi.mock('../api/resources')
 
 const LOGICAL_DATE = '2026-09-13'
 /** 未来日は進捗のみ登録もできない（仕様書7.2）。 */
@@ -66,9 +63,6 @@ const WORK_ASSIGNMENT = {
   goal_id: WORK_GOAL.id,
   client_name: 'client-name',
 } as unknown as WorkAssignmentRead
-
-const SLOT_NAME = 'morning-slot'
-const SLOT = { id: 40, name: SLOT_NAME } as ResourceSlotRead
 
 const EXAM_MATERIAL = {
   material_id: 30,
@@ -132,7 +126,6 @@ function setupQueries(options: { record?: DailyRecordRead; goals?: GoalRead[] } 
   // CODING_RULES.md①DRYの原則に沿って同じ既定値nullを揃える）。
   vi.mocked(recordsApi.getPreviousReadingLog).mockResolvedValue(null)
   vi.mocked(recordsApi.getPreviousWorkLog).mockResolvedValue(null)
-  vi.mocked(resourcesApi.listSlots).mockResolvedValue([SLOT])
   vi.mocked(goalsApi.listGoals).mockResolvedValue(goals)
   vi.mocked(goalsApi.listActiveReadingBooks).mockResolvedValue(
     hasCategory('READING') ? [{ goal: READING_GOAL, book: BOOK }] : [],
@@ -409,9 +402,7 @@ describe('ProgressOnlyPage（投下時間の入力）', () => {
     )
   })
 
-  // 読書は配分済みの枠を持たないため、「他の時間枠を追加」で枠を足してから入力する
-  // （仕様書6.5「未配分スロットの追加」）。
-  it('sends the reading minutes entered after adding a time slot', async () => {
+  it('sends the reading minutes entered directly', async () => {
     const user = userEvent.setup()
     setupQueries({ goals: [READING_GOAL] })
     vi.mocked(recordsApi.registerProgress).mockResolvedValue(buildRecord())
@@ -419,20 +410,14 @@ describe('ProgressOnlyPage（投下時間の入力）', () => {
     await waitForPage()
 
     await user.type(await screen.findByLabelText(t('dailyReport.readingLog.recallLabel')), 'recall')
-    await user.selectOptions(
-      screen.getByLabelText(t('dailyReport.studyLog.addSlotLabel')),
-      String(SLOT.id),
-    )
-    await user.type(screen.getByLabelText(new RegExp(SLOT_NAME)), '20')
+    await user.type(screen.getByLabelText(t('dailyReport.readingLog.minutesLabel')), '20')
     await user.click(registerButton())
 
     await waitFor(() =>
       expect(recordsApi.registerProgress).toHaveBeenCalledWith(
         LOGICAL_DATE,
         expect.objectContaining({
-          reading_logs: [
-            expect.objectContaining({ slot_minutes: [{ slot_id: SLOT.id, minutes: 20 }] }),
-          ],
+          reading_logs: [expect.objectContaining({ minutes: 20 })],
         }),
       ),
     )

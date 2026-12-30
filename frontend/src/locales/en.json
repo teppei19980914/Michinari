@@ -101,8 +101,7 @@
     },
     "todaySchedule": {
       "title": "Today's schedule items",
-      "empty": "No schedule items are planned for today",
-      "availableSlots": "Time slots available today"
+      "empty": "No schedule items are planned for today"
     },
     "goalCard": {
       "progressRate": "Overall progress",
@@ -274,7 +273,6 @@
         "roadmap": "Roadmap",
         "subjects": "Subjects",
         "materials": "Materials",
-        "resourceAllocation": "Resource allocation",
         "vocab": "Vocabulary",
         "book": "Book",
         "workAssignment": "Project info",
@@ -290,7 +288,6 @@
         "basicInfoWork": "A tab to view and edit this work goal's basic information, such as the project name, start date, status, and notes.",
         "subjects": "A tab to set the exam date and passing score for each subject, for exams split into multiple subjects (such as certifications where each subject has its own exam date or passing score). Use it to add and edit subjects and manage each one's passing criteria.",
         "materials": "A tab to register the materials you use to study (textbooks, workbooks, etc.) and manage their links to subjects, start date, deadline, and quality metric method. Use it to add new materials or set their study conditions. Day-to-day progress is managed from the Schedule tab.",
-        "resourceAllocation": "A tab to set the time (in minutes) allocated to this goal within each time slot. When you're working on multiple goals at once, allocations are controlled so their total never exceeds the time slot's length, preventing goals from competing for the same slot.",
         "vocab": "A tab to register exam terms as flashcard decks and quiz yourself on them (flip cards, typed answers, or 4-choice) to check your understanding. You can edit and quiz yourself at any time, regardless of the goal's status (including archived, abandoned, or completed goals).",
         "book": "A tab to register the title, author, total pages, and target completion date, and check your reading progress (days remaining, last recorded date, current streak, page progress). Total pages is required (to display page progress). When you finish reading, choose \"Mark as complete\" from the goal detail actions (a finished reading goal is shown as \"Finished\").",
         "workAssignment": "A tab to register the client, expected work content, start date, team members, and roles, and check your work progress (elapsed days, last recorded date, current streak).",
@@ -318,7 +315,6 @@
           "WORK": "Discontinue"
         }
       },
-      "resumeError": "Cannot resume because there is not enough free resource capacity",
       "completeDisabledHint": "Cannot complete because results are not all in. Please register exam results for every subject"
     },
     "roadmap": {
@@ -509,22 +505,6 @@
       },
       "deactivate": "Deactivate this material"
     },
-    "resourceAllocation": {
-      "title": "Resource allocation for this goal",
-      "description": "Enter the time (in minutes) to allocate to this goal for each time slot. Blank is treated as 0 minutes.",
-      "slotColumn": "Time slot",
-      "freeColumn": "Free time",
-      "minutesColumn": "Allocated minutes",
-      "totalLabel": "Total allocated time",
-      "averagePerDay": {
-        "one": "(avg. {{minutes}} minute/day)",
-        "other": "(avg. {{minutes}} minutes/day)"
-      },
-      "noSlots": "No time slots are registered. Please register time slots in the study environment settings first.",
-      "exceeded": "Exceeds the free time",
-      "overCapacity": "This time slot's allocation exceeds its capacity. This is caused by shortening or deleting the slot. Please review the allocation.",
-      "optionalForReading": "Resource allocation is optional for reading goals. You can start without setting it."
-    },
     "book": {
       "empty": "No book registered yet",
       "titleLabel": "Title",
@@ -660,19 +640,6 @@
     }
   },
   "resources": {
-    "title": "Study environment settings",
-    "slots": {
-      "title": "Study time slots",
-      "empty": "No study time slots registered yet",
-      "addTitle": "Add study time slot",
-      "nameLabel": "Time slot name",
-      "startTimeLabel": "Start time",
-      "endTimeLabel": "End time",
-      "environmentLabel": "Environment tags",
-      "weekdaysLabel": "Days applied",
-      "isActiveLabel": "Enabled",
-      "duration": "Duration: {{minutes}} {{minutesUnit}} ({{hours}} {{hoursUnit}})"
-    },
     "weekdays": {
       "0": "Mon",
       "1": "Tue",
@@ -699,15 +666,6 @@
       "title": "Day boundary time",
       "label": "Boundary hour (0–11)",
       "description": "If you tend to study late into the night, setting a later hour prevents late-night study from being counted toward the next day"
-    },
-    "allocation": {
-      "title": "Allocation status",
-      "byWeekday": "Total time secured by day of week",
-      "byEnvironment": "Time breakdown by environment tag",
-      "bySlot": "Allocation status by time slot",
-      "unallocated": "Unallocated remainder",
-      "overCapacity": "Exceeds capacity",
-      "noGoals": "No goals are allocated"
     }
   },
   "settings": {
@@ -887,10 +845,6 @@
       "aiEnabledLabel": "Save AI communication logs",
       "retentionDaysLabel": "Log retention period (days)"
     },
-    "resourcesLink": "Go to study environment settings",
-    "dataManagementLink": "Go to data management",
-    "systemInfoLink": "Go to system info",
-    "publishLink": "Go to Web publishing settings",
     "desktop": {
       "title": "Desktop & notifications",
       "description": "Set how the window opens and how recording reminders work.",
@@ -985,7 +939,6 @@
   },
   "publish": {
     "title": "Web Publishing Settings",
-    "backToSettingsLink": "Back to settings",
     "connection": {
       "title": "Connection settings",
       "serverUrlLabel": "Publish server URL",
@@ -1202,14 +1155,7 @@
         "5": "5: Very good"
       },
       "finalizeButton": "Finalize study report",
-      "minutesLabel": "Time spent (minutes)",
-      "slotMinutesTotal": {
-        "one": "Total time: {{minutes}} minute",
-        "other": "Total time: {{minutes}} minutes"
-      },
-      "noAllocatedSlots": "No allocated time slots apply to today",
-      "addSlotLabel": "Add another time slot",
-      "addSlotPlaceholder": "Please select"
+      "minutesLabel": "Time spent (minutes)"
     },
     "diary": {
       "bodyLabel": "Previous diary entry",
@@ -1243,7 +1189,7 @@
       "recallPlaceholder": "e.g. How far did you read today? What stood out to you?",
       "currentPageLabel": "Current page (of {{total}} pages)",
       "finalizeButton": "Finalize reading report",
-      "slotMinutesLabel": "Reading time by time slot",
+      "minutesLabel": "Reading time (minutes)",
       "question1": "What part of today's reading stuck with you?",
       "question2": "What felt connected to your work or life?"
     },
@@ -1926,7 +1872,6 @@
     "VALIDATION_ERROR": "There's an error in your input. Please check the fields showing an error and try again",
     "EXAM_SUBJECT_REQUIRED": "You need to register an exam subject to start this goal. Please register at least one on the \"Subjects\" tab",
     "MATERIAL_REQUIRED": "You need to register a material to start this goal. Please register at least one on the \"Materials\" tab",
-    "RESOURCE_EXCEEDED": "You've scheduled more than the secured time in the selected time range. Please reduce the allocated time or move it to a different time range",
     "BOOK_ALREADY_EXISTS": "A book is already registered for this goal. Only 1 book can be registered",
     "CURRENT_PAGE_EXCEEDS_TOTAL_PAGES": "The current page exceeds the book's total pages. Please enter a value at or below the total pages",
     "WORK_ASSIGNMENT_ALREADY_EXISTS": "Project information is already registered for this goal. Only 1 project can be registered",

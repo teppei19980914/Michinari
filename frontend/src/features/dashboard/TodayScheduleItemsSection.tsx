@@ -5,7 +5,6 @@ import { groupByGoal } from '../../utils/groupByGoal'
 
 type TodayScheduleItemsSectionProps = {
   todayScheduleItems: DashboardRead['today_schedule_items']
-  availableSlotNames: DashboardRead['available_slot_names']
 }
 
 /** 本日の作業項目（開発Todo_資格試験教材分量廃止・スケジュール統合_v1.0 D-03）。数量
@@ -13,7 +12,6 @@ type TodayScheduleItemsSectionProps = {
  * スケジュール項目（ScheduleItem）の一覧を表示する。 */
 export function TodayScheduleItemsSection({
   todayScheduleItems,
-  availableSlotNames,
 }: TodayScheduleItemsSectionProps) {
   const goalGroups = groupByGoal(todayScheduleItems)
 
@@ -41,11 +39,6 @@ export function TodayScheduleItemsSection({
             </ul>
           </div>
         ))
-      )}
-      {availableSlotNames.length > 0 && (
-        <p className="mt-3 text-xs text-text-faint">
-          {t('dashboard.todaySchedule.availableSlots')}: {availableSlotNames.join(t('common.listSeparator'))}
-        </p>
       )}
     </Card>
   )

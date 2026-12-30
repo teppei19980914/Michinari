@@ -11,8 +11,6 @@ export const ERROR_CODES = {
   EXAM_RESULTS_INCOMPLETE: 'EXAM_RESULTS_INCOMPLETE',
   /** 許可されない状態遷移（クローズ済み目標への再クローズ等）。確認では解消しない。 */
   INVALID_STATE_TRANSITION: 'INVALID_STATE_TRANSITION',
-  /** スロットへの配分時間の合計が、そのスロットの連続時間を超過（仕様書NT-04）。 */
-  RESOURCE_EXCEEDED: 'RESOURCE_EXCEEDED',
 } as const
 
 /**
