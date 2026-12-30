@@ -48,15 +48,13 @@
 | --- | --- | --- |
 | GET | /goals | 目標一覧 |
 | POST | /goals | 目標作成（`category`を指定。既定値EXAM。試験科目・教材・書籍・案件情報はそれぞれ別エンドポイントで追加する） |
-| GET | /goals/{id} | 目標詳細（categoryがEXAMなら科目・教材・配分、READINGなら書籍、WORKなら案件情報`work_assignment`を含む。負荷プロファイルは2026-12廃止） |
-| PATCH | /goals/{id} | 目標更新（`category`は更新不可。リソース配分は本エンドポイントでは扱わず`PUT /goals/{id}/slot-allocations`で更新する） |
-| GET | /goals/{id}/slot-allocations | 本目標のスロット別配分の取得。全有効スロットを返し、未配分のスロットは`minutes=0`、あわせて各スロットの連続時間と他目標の配分合計（＝空き時間の算出根拠）を含める |
-| PUT | /goals/{id}/slot-allocations | スロット別配分の一括更新。WORK目標に対しては`VALIDATION_ERROR`で拒否する（要件定義書R-74）。いずれかのスロットで合計が連続時間を超える場合は`RESOURCE_EXCEEDED` |
+| GET | /goals/{id} | 目標詳細（categoryがEXAMなら科目・教材、READINGなら書籍、WORKなら案件情報`work_assignment`を含む。負荷プロファイルは2026-12廃止。リソース配分は2026-12、資格試験（改65）・読書（改71）とも撤廃したためいずれのcategoryでも含まない） |
+| PATCH | /goals/{id} | 目標更新（`category`は更新不可） |
 | DELETE | /goals/{id} | 目標削除（DRAFT のみ許可） |
 | PATCH | /goals/{id}/archive | アーカイブ（論理削除、ACTIVE以外の状態のみ許可） |
 | PATCH | /goals/{id}/unarchive | アーカイブ解除（復元） |
 | DELETE | /goals/{id} | 物理削除。実行中以外のすべての状態（アーカイブ済みを含む）で許可。関連データは常にカスケード削除する（1.1改32。旧 `DELETE /goals/{id}/archived` と `cascade_study_logs` は廃止） |
-| POST | /goals/{id}/activate | 進行中へ遷移。EXAMでは科目・教材・リソース配分（1スロット以上へ1分以上）を要求する。READINGでは書籍登録済み、WORKでは案件情報登録済みであることのみを要求する（READINGのリソース配分は任意。要件定義書R-64） |
+| POST | /goals/{id}/activate | 進行中へ遷移。EXAMでは科目・教材登録済み、READINGでは書籍登録済み、WORKでは案件情報登録済みであることを要求する（リソース配分は2026-12、資格試験（改65）・読書（改71）とも撤廃したため前提条件から除外。要件定義書R-07・R-64は廃止） |
 | POST | /goals/{id}/pause | 一時停止へ遷移 |
 | POST | /goals/{id}/resume | 中断・完了・一時停止から実行中へ復帰（1.1改32）。資格は再開日から計画を再計算し、警告を戻り値 `warnings` で返す |
 | POST | /goals/{id}/complete | 完了へ遷移（資格は全科目の合否登録済みが前提、読書は読了の記録、仕事は納品等の成果を伴う終了）。読了・完了レポートは自動生成せず、出力画面の生成ボタンで生成する（1.1改32・改33） |
@@ -152,11 +150,8 @@
 
 | メソッド | パス | 概要 |
 | --- | --- | --- |
-| GET | /resources/slots | スロット一覧 |
-| POST | /resources/slots | スロット追加 |
-| PATCH | /resources/slots/{id} | スロット更新 |
-| DELETE | /resources/slots/{id} | スロット削除 |
-| GET | /resources/allocation | 配分状況と空き容量。スロットごとに、連続時間・目標別の配分時間・未配分の残り時間・超過フラグ（NT-09）を返す |
+（2026-12、読書目標のリソース配分撤廃に伴い、`GET/POST /resources/slots`・`PATCH/DELETE /resources/slots/{id}`・`GET /resources/allocation`・`GET/PUT /goals/{id}/slot-allocations`の各エンドポイントを完全に撤廃した。資格試験向けの同種エンドポイントは改65で先行撤廃済み。詳細は開発Todo_読書目標スロット撤廃・設定画面簡素化_v1.0を参照）
+
 | GET | /resources/day-type-defaults | 曜日別既定値 |
 | PUT | /resources/day-type-defaults | 曜日別既定値の一括更新 |
 | GET | /resources/day-boundary-hour | 1日の境界時刻の取得 |
@@ -346,8 +341,8 @@
 | --- | --- | --- |
 | VALIDATION_ERROR | 400 | 入力値の検証エラー |
 | EXAM_SUBJECT_REQUIRED | 400 | 資格試験目標の開始に必要な試験科目が未登録（教材未登録と画面上で区別するため専用コードとする） |
-| MATERIAL_REQUIRED | 400 | 資格試験目標の開始に必要な教材が未登録（同上。資格試験は2026-12にリソース配分を撤廃したため、配分未設定を理由とするエラーコードは存在しない） |
-| RESOURCE_EXCEEDED | 400 | あるスロットへの配分時間の合計が、そのスロットの連続時間を超過（仕様書NT-04。2026-12以降、読書目標のみが対象） |
+| MATERIAL_REQUIRED | 400 | 資格試験目標の開始に必要な教材が未登録（同上。資格試験は2026-12（改65）、読書は2026-12（改71）にそれぞれリソース配分を撤廃したため、配分未設定を理由とするエラーコードは存在しない） |
+| RESOURCE_EXCEEDED（廃止） | — | 2026-12、読書目標のリソース配分撤廃に伴い廃止。スロット・配分という概念自体が無くなったため、このエラーコードを返す経路が無くなった |
 | CYCLE_CONFLICT | 400 | 予定周回数が完了済み周回を下回る |
 | BOOK_ALREADY_EXISTS | 400 | 読書目標に対し2件目の書籍を登録しようとした（1目標1冊制約違反） |
 | CURRENT_PAGE_EXCEEDS_TOTAL_PAGES | 400 | 想起記録の現在ページが書籍の総ページ数を超えている（進捗率が100%を超えないようにするための検証。1.1改20） |
