@@ -2088,6 +2088,8 @@
       "previewNote": "内容を確認し、問題なければ追加してください。追加した内容は「保存」ボタンを押すまで保存されません"
     },
     "columns": {
+      "rowNumber": "No.",
+      "rowNumberAria": "{{number}}行目",
       "title": "作業項目",
       "description": "作業内容",
       "plannedStartDate": "予定開始日",

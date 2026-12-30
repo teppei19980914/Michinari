@@ -32,6 +32,7 @@ export function buildScheduleRowProps(params: {
     fieldErrors: params.fieldErrorsByItemKey[item.key],
     rowActionsLeftRem: params.rowActionsLeftRem,
     columnLeftOffsetsRem: params.columnLeftOffsetsRem,
+    rowNumber: index + 1,
     onMoveUp: () => params.onMoveRow(item.key, -1),
     onMoveDown: () => params.onMoveRow(item.key, 1),
     onInsertBelow: () => params.onInsertRowBelow(item.key),

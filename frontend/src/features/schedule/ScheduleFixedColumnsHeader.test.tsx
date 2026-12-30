@@ -52,6 +52,11 @@ describe('ScheduleFixedColumnsHeader', () => {
     expect(renameInputs.map((input) => input.value)).toEqual(['メモ', '優先度'])
   })
 
+  it('行操作列には行番号の見出しを表示する（利用者指摘：ガントチャートの行と対応付けづらい）', () => {
+    renderHeader()
+    expect(screen.getByText(t('schedule.columns.rowNumber'))).not.toBe(null)
+  })
+
   it('固定列の見出しは横スクロールしても隠れないよう背景を不透明にする（利用者指摘、ガントパネルと同じ横展開）', () => {
     renderHeader()
     expect(screen.getByText(t('schedule.columns.title')).className).toContain('bg-surface-muted')

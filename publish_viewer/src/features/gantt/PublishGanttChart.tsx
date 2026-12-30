@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   ScheduleGanttDateHeader,
   ScheduleGanttOverlay,
@@ -23,7 +24,11 @@ function LegendSwatch({ className, label }: { className: string; label: string }
  * `PublishGanttPage`から複雑度対策（CODING_RULES.md「保守性」）で分離した。ガント帯側の
  * 日付見出し（`ScheduleGanttDateHeader`）の高さ（2段、h-5×2=h-10）と項目名列側の見出し
  * スペーサーの高さを揃える必要がある（利用者指摘：公開ビューアには日付が見えず期間が
- * 分かりづらい）。 */
+ * 分かりづらい）。項目名列とガント帯は別々のflex子要素（横スクロール可否が異なるため）
+ * なので、マウスオーバー中の行を両方とも強調するには`hoveredIndex`をここで持ち上げて
+ * 同じ添字の行同士を同期させる必要がある（利用者指摘：マウスオーバー中の行が視覚的に
+ * 分かりづらい。ローカル版`ScheduleGanttPanelRow`はラベル列とガント帯が同じ行のDOMに
+ * あるためCSSの`group-hover`のみで済むが、ここでは済まない）。 */
 export function PublishGanttChart({
   snapshotItems,
   items,
@@ -47,6 +52,8 @@ export function PublishGanttChart({
   labelColumnWidthRem: number
   holidayIsoDates: ReadonlySet<string>
 }) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+
   return (
     <>
       <div className="flex flex-wrap gap-3">
@@ -62,11 +69,15 @@ export function PublishGanttChart({
           <div className="flex h-10 items-center text-xs font-medium text-text-primary">
             {t('gantt.table.title')}
           </div>
-          {snapshotItems.map((item) => (
+          {snapshotItems.map((item, index) => (
             <div
               key={item.local_item_id}
               title={buildGanttLabelTitle(item)}
-              className="flex h-8 items-center truncate text-sm text-text-primary"
+              className={`flex h-8 items-center truncate text-sm text-text-primary ${
+                hoveredIndex === index ? 'bg-surface-muted' : ''
+              }`}
+              onMouseEnter={() => setHoveredIndex(index)}
+              onMouseLeave={() => setHoveredIndex(null)}
             >
               {item.title}
             </div>
@@ -91,6 +102,9 @@ export function PublishGanttChart({
                     rangeStartIso={range.startIso}
                     dayWidthRem={dayWidthRem}
                     today={today}
+                    isHighlighted={hoveredIndex === index}
+                    onMouseEnter={() => setHoveredIndex(index)}
+                    onMouseLeave={() => setHoveredIndex(null)}
                   />
                 ))}
               </div>

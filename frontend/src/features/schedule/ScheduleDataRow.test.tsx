@@ -40,6 +40,7 @@ function renderRow(overrides: Partial<Parameters<typeof ScheduleDataRow>[0]> = {
       fieldErrors={undefined}
       rowActionsLeftRem={0}
       columnLeftOffsetsRem={[4.5, null, null, null, null, null, null, null]}
+      rowNumber={1}
       onMoveUp={onMoveUp}
       onMoveDown={onMoveDown}
       onInsertBelow={onInsertBelow}
@@ -80,5 +81,10 @@ describe('ScheduleDataRow', () => {
   it('閲覧のみの目標では行操作列が表示されない', () => {
     renderRow({ readOnly: true })
     expect(screen.queryByRole('button', { name: t('schedule.rowActions.moveUp') })).toBe(null)
+  })
+
+  it('行番号は閲覧のみの目標でも表示する（利用者指摘：ガントチャートの行と対応付けづらい）', () => {
+    renderRow({ readOnly: true, rowNumber: 5 })
+    expect(screen.getByTestId('schedule-row-number').textContent).toBe('5')
   })
 })

@@ -167,6 +167,7 @@ export function useScheduleEditorState(goalId: number, readOnly: boolean) {
     conflict,
     isSaving: saveMutation.isPending,
     saveError: saveMutation.error,
+    saveSucceeded: saveMutation.isSuccess,
     ...rowActions,
     ...columnActions,
     updateFrozenCounts,

@@ -1,3 +1,4 @@
+import { t } from '../../locales/t'
 import { Tooltip } from '../../components/Tooltip'
 import { ScheduleRowGanttCell } from './ScheduleRowGanttCell'
 import { buildGanttLabelTooltip } from './scheduleGanttLabelTooltip'
@@ -11,6 +12,10 @@ import type { ScheduleDraftItem } from './scheduleDraftTypes'
  * 表側（`ScheduleDataRow`）とは行の高さを同期しない（利用者確認済み、それぞれ独立した
  * 一覧でよい）ため、常に`h-10`の固定高さにする。ラベル列にマウスオーバーすると
  * 作業内容・状況・予定期間をTooltipで表示する（利用者指摘：項目名だけでは分からない）。
+ * 行全体（ラベル列＋ガント帯）には名前付きグループ`group/row`を張り、マウスオーバー中の
+ * 行の背景を変える（利用者指摘：どの行にカーソルが当たっているか視覚的に分かりづらい）。
+ * `rowNumber`（表側と同じ1始まりの連番、`ScheduleGanttPanel`がitemsの並び順から算出）は
+ * 同名の作業項目が複数あっても表の行と対応付けられるようにするため（利用者指摘）。
  */
 export function ScheduleGanttPanelRow({
   item,
@@ -20,6 +25,7 @@ export function ScheduleGanttPanelRow({
   today,
   proposedBand,
   labelColumnWidthRem,
+  rowNumber,
 }: {
   item: ScheduleDraftItem
   rangeStartIso: string
@@ -28,10 +34,11 @@ export function ScheduleGanttPanelRow({
   today: string
   proposedBand: { start: string; end: string } | null
   labelColumnWidthRem: number
+  rowNumber: number
 }) {
   return (
     <div
-      className="flex h-10 items-stretch border-b border-border"
+      className="group/row flex h-10 items-stretch border-b border-border"
       data-testid="schedule-gantt-panel-row"
       data-item-key={item.key}
     >
@@ -41,10 +48,18 @@ export function ScheduleGanttPanelRow({
         wrapperClassName="h-full shrink-0"
       >
         <div
-          className="flex h-full items-center truncate bg-surface p-1 text-xs text-text-primary"
+          data-testid="schedule-gantt-row-label"
+          className="flex h-full items-center gap-1 bg-surface p-1 text-xs text-text-primary group-hover/row:bg-surface-muted"
           style={{ width: `${labelColumnWidthRem}rem`, ...stickyStyle(0) }}
         >
-          {item.title}
+          <span
+            data-testid="schedule-gantt-row-number"
+            aria-label={t('schedule.columns.rowNumberAria', { number: rowNumber })}
+            className="shrink-0 text-text-muted"
+          >
+            {rowNumber}
+          </span>
+          <span className="min-w-0 truncate">{item.title}</span>
         </div>
       </Tooltip>
 

@@ -2178,6 +2178,8 @@
       "previewNote": "Review the content below. It won't be saved until you click Save after adding it."
     },
     "columns": {
+      "rowNumber": "No.",
+      "rowNumberAria": "Row {{number}}",
       "title": "Work item",
       "description": "Description",
       "plannedStartDate": "Planned start",

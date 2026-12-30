@@ -26,17 +26,26 @@ function delayTitle(delayInfo: NonNullable<ReturnType<typeof computeDelayInfo>>)
 }
 
 /** 1行分のガント帯（予定・実績・遅れの印）を表示する（単位3、D-11で遅れの印を追加）。
- * 計算は既存ロジック（schedule-gantt-shared）を再利用。 */
+ * 計算は既存ロジック（schedule-gantt-shared）を再利用。`isHighlighted`は呼び出し元
+ * （`PublishGanttChart`）がラベル列とこの行のどちらをマウスオーバーしても両方を同期して
+ * 強調するために持つ状態（利用者指摘：マウスオーバー中の行が視覚的に分かりづらい。ラベル列と
+ * ガント帯が別々のDOM階層にあるため、CSSのみの`group-hover`では両方を揃えられない）。 */
 export function PublishGanttRow({
   item,
   rangeStartIso,
   dayWidthRem,
   today,
+  isHighlighted,
+  onMouseEnter,
+  onMouseLeave,
 }: {
   item: ScheduleGanttItemInput
   rangeStartIso: string
   dayWidthRem: number
   today: string
+  isHighlighted: boolean
+  onMouseEnter: () => void
+  onMouseLeave: () => void
 }) {
   const plannedBand = computeBandRem(
     rangeStartIso,
@@ -52,7 +61,11 @@ export function PublishGanttRow({
   const delayMarkLeftRem = computeDelayMarkLeftRem(plannedBand, actualBand)
 
   return (
-    <div className="relative h-8 w-full">
+    <div
+      className={`relative h-8 w-full ${isHighlighted ? 'bg-surface-muted' : ''}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <div
         data-testid="planned-band"
         className="absolute top-1 h-2 rounded bg-schedule-planned-bg"

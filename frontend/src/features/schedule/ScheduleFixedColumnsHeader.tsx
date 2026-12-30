@@ -10,8 +10,9 @@ import { ScheduleCustomColumnHeaderCell } from './ScheduleCustomColumnHeaderCell
 import type { ScheduleDraftColumn } from './scheduleDraftTypes'
 
 /**
- * 既定7列・追加列の見出し行（D-08・D-12、D-21「見出し行と一緒に固定」）。行操作列の幅は
- * 見出しが無いため空のまま幅だけ確保する。
+ * 既定7列・追加列の見出し行（D-08・D-12、D-21「見出し行と一緒に固定」）。行操作列には
+ * `schedule.columns.rowNumber`見出し（「No.」、`ScheduleDataRow`が表示する行番号に対応）
+ * のみ置く（利用者指摘：ガントチャートの行と対応付けづらい）。
  */
 export function ScheduleFixedColumnsHeader({
   customColumns,
@@ -37,9 +38,11 @@ export function ScheduleFixedColumnsHeader({
   return (
     <div className="flex items-stretch border-b border-border-strong bg-surface-muted">
       <div
-        className="shrink-0 bg-surface-muted"
+        className="flex shrink-0 items-center justify-center bg-surface-muted p-1 text-xs font-medium text-text-primary"
         style={{ width: `${ROW_ACTIONS_WIDTH_REM}rem`, ...stickyStyle(rowActionsLeftRem, 2) }}
-      />
+      >
+        {t('schedule.columns.rowNumber')}
+      </div>
       {DEFAULT_COLUMN_KEYS.map((key, index) => (
         <div
           key={key}
