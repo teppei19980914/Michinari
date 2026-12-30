@@ -2,8 +2,7 @@
  *
  * タブ構成を取り違えると、読書目標に試験科目タブが出るなど種別に存在しない設定を促してしまう。
  * 状態遷移（開始・中断・再開・クローズ）はこの画面にしか入口がなく、出し分けを誤ると
- * 目標を進められなくなる。再開時のリソース超過だけは一般的なエラー表示ではなく専用の説明を
- * 出す必要があり（原因が配分にあると分からないと利用者が対処できない）、ここを特に固定する。
+ * 目標を進められなくなる。
  *
  * 各タブの中身はタブごとのテストが担うため、ここでは正しいタブが並ぶことと切り替わることを見る。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -146,8 +145,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.book')).toBeNull()
     expect(tabButton('goals.detail.tabs.workAssignment')).toBeNull()
-    // 資格試験目標は2026-12にスロット配分を撤廃したため配分タブを持たない。
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()
   })
 
   it('shows the reading tabs for a reading goal', async () => {
@@ -156,7 +153,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
 
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.book')).not.toBeNull()
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).not.toBeNull()
     // 読書は定量的な進捗管理を行わないため、試験科目・教材は出さない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
     expect(tabButton('goals.detail.tabs.subjects')).toBeNull()
@@ -172,9 +168,7 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
     await screen.findByText('目標A')
     expect(tabButton('goals.detail.tabs.workAssignment')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.monthlyReport')).not.toBeNull()
-    // 仕事はスロットを奪い合わないため配分タブを持たない。
     // 目標相談チャットはS10で読書・仕事へ展開したため出す（開発Todo v1.1 V1）。
-    expect(tabButton('goals.detail.tabs.resourceAllocation')).toBeNull()
     expect(tabButton('goals.detail.tabs.schedule')).not.toBeNull()
     expect(tabButton('goals.detail.tabs.goalConsultation')).not.toBeNull()
   })
@@ -188,22 +182,6 @@ describe('GoalDetailPage の種別ごとのタブ構成', () => {
 
     expect(
       await screen.findByRole('button', { name: t('goals.subjects.addTitle') }),
-    ).toBeDefined()
-  })
-
-  it('renders the resource allocation tab content for a reading goal', async () => {
-    // 読書目標のリソース配分タブは、タブボタンは出るのに中身が描画されない
-    // 実装漏れが過去に発生した（GoalDetailPage.tsxの種別ごとの描画分岐からREADINGが
-    // 抜けていた）。ボタンの存在だけでなく中身が出ることまで確認して再発を防ぐ。
-    const user = userEvent.setup()
-    getGoal.mockResolvedValue(makeGoalDetail({ category: 'READING' }))
-    renderWithProviders(<GoalDetailPage />)
-
-    await screen.findByText('目標A')
-    await user.click(tabButton('goals.detail.tabs.resourceAllocation')!)
-
-    expect(
-      await screen.findByText(t('goals.resourceAllocation.optionalForReading')),
     ).toBeDefined()
   })
 

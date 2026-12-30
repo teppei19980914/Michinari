@@ -273,7 +273,6 @@
         "roadmap": "Roadmap",
         "subjects": "Subjects",
         "materials": "Materials",
-        "resourceAllocation": "Resource allocation",
         "vocab": "Vocabulary",
         "book": "Book",
         "workAssignment": "Project info",
@@ -289,7 +288,6 @@
         "basicInfoWork": "A tab to view and edit this work goal's basic information, such as the project name, start date, status, and notes.",
         "subjects": "A tab to set the exam date and passing score for each subject, for exams split into multiple subjects (such as certifications where each subject has its own exam date or passing score). Use it to add and edit subjects and manage each one's passing criteria.",
         "materials": "A tab to register the materials you use to study (textbooks, workbooks, etc.) and manage their links to subjects, start date, deadline, and quality metric method. Use it to add new materials or set their study conditions. Day-to-day progress is managed from the Schedule tab.",
-        "resourceAllocation": "A tab to set the time (in minutes) allocated to this goal within each time slot. When you're working on multiple goals at once, allocations are controlled so their total never exceeds the time slot's length, preventing goals from competing for the same slot.",
         "vocab": "A tab to register exam terms as flashcard decks and quiz yourself on them (flip cards, typed answers, or 4-choice) to check your understanding. You can edit and quiz yourself at any time, regardless of the goal's status (including archived, abandoned, or completed goals).",
         "book": "A tab to register the title, author, total pages, and target completion date, and check your reading progress (days remaining, last recorded date, current streak, page progress). Total pages is required (to display page progress). When you finish reading, choose \"Mark as complete\" from the goal detail actions (a finished reading goal is shown as \"Finished\").",
         "workAssignment": "A tab to register the client, expected work content, start date, team members, and roles, and check your work progress (elapsed days, last recorded date, current streak).",
@@ -506,22 +504,6 @@
         "SUBJECTIVE": "Subjective confidence"
       },
       "deactivate": "Deactivate this material"
-    },
-    "resourceAllocation": {
-      "title": "Resource allocation for this goal",
-      "description": "Enter the time (in minutes) to allocate to this goal for each time slot. Blank is treated as 0 minutes.",
-      "slotColumn": "Time slot",
-      "freeColumn": "Free time",
-      "minutesColumn": "Allocated minutes",
-      "totalLabel": "Total allocated time",
-      "averagePerDay": {
-        "one": "(avg. {{minutes}} minute/day)",
-        "other": "(avg. {{minutes}} minutes/day)"
-      },
-      "noSlots": "No time slots are registered. Please register time slots in the study environment settings first.",
-      "exceeded": "Exceeds the free time",
-      "overCapacity": "This time slot's allocation exceeds its capacity. This is caused by shortening or deleting the slot. Please review the allocation.",
-      "optionalForReading": "Resource allocation is optional for reading goals. You can start without setting it."
     },
     "book": {
       "empty": "No book registered yet",
