@@ -1,3 +1,4 @@
+import { t } from '../../locales/t'
 import { ScheduleCustomValueCells } from './ScheduleCustomValueCells'
 import { ScheduleDefaultCells } from './ScheduleDefaultCells'
 import { ScheduleRowActionsCell } from './ScheduleRowActionsCell'
@@ -11,6 +12,10 @@ import type { ScheduleItemFieldErrors } from './scheduleValidation'
  * 固定列は`position: sticky`（左位置は呼び出し側の`scheduleColumnLayout.
  * computeStickyLeftOffsetsRem`で算出済み）、行の高さは`flex`の兄弟要素として自然に揃う
  * （D-16、別途の高さ合わせ不要）。
+ * `rowNumber`（1始まりの連番、`ScheduleGanttPanel`のラベル列と同じ値）は行操作列に常時
+ * 表示する（閲覧のみの目標で行操作ボタンが無い場合も表示するため、`ScheduleRowActionsCell`
+ * ではなくここに置く）。同名の作業項目が複数あってもガントチャートの行と対応付けられる
+ * ようにするため（利用者指摘）。
  */
 export function ScheduleDataRow({
   item,
@@ -21,6 +26,7 @@ export function ScheduleDataRow({
   fieldErrors,
   rowActionsLeftRem,
   columnLeftOffsetsRem,
+  rowNumber,
   onMoveUp,
   onMoveDown,
   onInsertBelow,
@@ -37,6 +43,7 @@ export function ScheduleDataRow({
   fieldErrors: ScheduleItemFieldErrors | undefined
   rowActionsLeftRem: number | null
   columnLeftOffsetsRem: (number | null)[]
+  rowNumber: number
   onMoveUp: () => void
   onMoveDown: () => void
   onInsertBelow: () => void
@@ -52,9 +59,16 @@ export function ScheduleDataRow({
       data-item-key={item.key}
     >
       <div
-        className="flex shrink-0 items-center bg-surface p-1"
+        className="flex shrink-0 flex-col items-center justify-center gap-0.5 bg-surface p-1"
         style={{ width: `${ROW_ACTIONS_WIDTH_REM}rem`, ...stickyStyle(rowActionsLeftRem) }}
       >
+        <span
+          data-testid="schedule-row-number"
+          aria-label={t('schedule.columns.rowNumberAria', { number: rowNumber })}
+          className="text-xs text-text-muted"
+        >
+          {rowNumber}
+        </span>
         <ScheduleRowActionsCell
           readOnly={readOnly}
           canMoveUp={canMoveUp}

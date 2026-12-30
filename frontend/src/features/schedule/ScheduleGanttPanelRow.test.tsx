@@ -28,6 +28,7 @@ function renderRow(overrides: Partial<Parameters<typeof ScheduleGanttPanelRow>[0
       today="2026-11-23"
       proposedBand={null}
       labelColumnWidthRem={10}
+      rowNumber={1}
       {...overrides}
     />,
   )
@@ -56,15 +57,28 @@ describe('ScheduleGanttPanelRow', () => {
 
   it('ラベル列の幅は呼び出し元が渡した値になる（利用者指摘：長い項目名が見切れる対策）', () => {
     renderRow({ labelColumnWidthRem: 16 })
-    expect(screen.getByText('作業A').style.width).toBe('16rem')
+    expect(screen.getByTestId('schedule-gantt-row-label').style.width).toBe('16rem')
   })
 
   it('ラベル列は横スクロールしても隠れないようsticky固定かつ背景を不透明にする（利用者指摘）', () => {
     renderRow()
-    const label = screen.getByText('作業A')
+    const label = screen.getByTestId('schedule-gantt-row-label')
     expect(label.style.position).toBe('sticky')
     expect(label.style.left).toBe('0rem')
     expect(label.className).toContain('bg-surface')
+  })
+
+  it('行番号を表側の行と同じ連番で表示する（利用者指摘：同名の作業項目が複数あると対応付けづらい）', () => {
+    renderRow({ rowNumber: 3 })
+    expect(screen.getByTestId('schedule-gantt-row-number').textContent).toBe('3')
+  })
+
+  it('行（ラベル列・ガント帯）はマウスオーバーに反応する名前付きグループを持つ（利用者指摘：どの行か視覚的に分かりづらい）', () => {
+    renderRow()
+    expect(screen.getByTestId('schedule-gantt-panel-row').className).toContain('group/row')
+    expect(screen.getByTestId('schedule-gantt-row-label').className).toContain(
+      'group-hover/row:bg-surface-muted',
+    )
   })
 
   it('ラベルにマウスオーバーすると作業内容・状況・予定期間のツールチップが見える', () => {

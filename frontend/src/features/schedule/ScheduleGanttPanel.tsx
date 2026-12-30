@@ -85,7 +85,7 @@ export function ScheduleGanttPanel({
   const frozenItems = items.slice(0, frozenRowCount)
   const scrollableItems = items.slice(frozenRowCount)
 
-  const renderRow = (item: ScheduleDraftItem) => (
+  const renderRow = (item: ScheduleDraftItem, index: number) => (
     <ScheduleGanttPanelRow
       key={item.key}
       item={item}
@@ -95,6 +95,7 @@ export function ScheduleGanttPanel({
       today={today}
       proposedBand={proposedBandFor(item, proposedBandByItemId)}
       labelColumnWidthRem={labelColumnWidthRem}
+      rowNumber={index + 1}
     />
   )
 
@@ -123,7 +124,7 @@ export function ScheduleGanttPanel({
         dayTypeRuns={dayTypeRuns}
         todayLineLeftRem={todayLineLeftRem}
       >
-        {scrollableItems.map(renderRow)}
+        {scrollableItems.map((item, index) => renderRow(item, index + frozenRowCount))}
       </ScheduleOverlaidRows>
     </div>
   )
