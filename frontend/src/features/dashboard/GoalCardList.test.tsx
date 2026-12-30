@@ -33,6 +33,13 @@ describe('GoalCardList', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe(ROUTES.goalDetail(GOAL_ID))
   })
 
+  it('呼び出し元が常に1件以下しか渡さないため、埋まらない右列の余白が出る2列グリッドにしない', () => {
+    const { container } = renderWithProviders(<GoalCardList goalCards={[makeGoalCard()]} />)
+
+    const grid = container.querySelector('.grid')
+    expect(grid?.className).not.toMatch(/grid-cols-2/)
+  })
+
   it('道のりマップの縮小版が無くても破綻せず描画できる（開発Todo_道のりマップ_v1.0.md §0 U15）', () => {
     const { container } = renderWithProviders(
       <GoalCardList goalCards={[makeGoalCard({ roadmap_progress_ratio: undefined })]} />,
