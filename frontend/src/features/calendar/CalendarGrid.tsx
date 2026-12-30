@@ -7,7 +7,7 @@ import type { CalendarDayRead } from '../../api/calendar'
 
 const WEEKDAY_KEYS = [0, 1, 2, 3, 4, 5, 6] as const
 
-const AUXILIARY_MARKER_ORDER: AuxiliaryMarker[] = ['EXAM_DATE', 'EXAM_PERIOD', 'LOAD_ADJUSTED']
+const AUXILIARY_MARKER_ORDER: AuxiliaryMarker[] = ['EXAM_DATE', 'EXAM_PERIOD']
 
 type CalendarGridProps = {
   /** グリッドに並べる日付範囲（ISO 8601、両端を含む）。呼び出し側が算出する

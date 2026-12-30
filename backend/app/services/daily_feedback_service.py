@@ -114,10 +114,6 @@ def send_daily_feedback(
     treat_holiday_as_buffer = goal_service.resolve_treat_holiday_as_buffer(session)
     day_type = calendar_service.resolve_day_type(session, target_date, treat_holiday_as_buffer)
 
-    load_coefficient_text = (
-        f"{calendar_service.resolve_load_coefficient(session, goal.id, target_date):.2f}"
-    )
-
     # 対話履歴への注入はpurpose・goal_idで絞り込む。読書のDAILY_FEEDBACK_READING（Phase16）が
     # 同一daily_recordにchat_messageを持ちうるため、他用途の対話を文脈に混入させない。
     # goal_id=NULLの行は移行前のレガシーメッセージ（Phase26）のため対話履歴には含めない
@@ -172,7 +168,6 @@ def send_daily_feedback(
     context = prompt_builder.DailyFeedbackContext(
         today=target_date.isoformat(),
         day_type=day_type.value,
-        load_coefficient=load_coefficient_text,
         goal_summary=ai_context_exam.build_goal_summary(active_goals, target_date),
         exam_results=ai_context_exam.build_exam_results_text(session, goal),
         material_entries=ai_context_exam.build_material_status_entries(

@@ -1,4 +1,4 @@
-"""calendar_service のテスト（ロジック・プロンプト編 3〜5章、20章の検証観点、
+"""calendar_service のテスト（ロジック・プロンプト編 3〜4章、20章の検証観点、
 技術選定書6章、実装フェーズ分割計画書Phase4）。"""
 
 import datetime as dt
@@ -7,8 +7,7 @@ import hashlib
 import pytest
 
 from app.constants.app_setting_keys import HOLIDAY_BUNDLED_CSV_SHA256, HOLIDAY_IMPORTED_VIA_MANUAL
-from app.constants.enums import DayType, GoalStatus
-from app.models.goal import Goal, LoadProfile
+from app.constants.enums import DayType
 from app.models.setting import AppSetting, CalendarDayOverride, DayTypeDefault, Holiday
 from app.services import calendar_service
 from app.services.exceptions import NotFoundError, ValidationError
@@ -82,83 +81,6 @@ def test_resolve_day_types_returns_empty_dict_when_range_inverted(db_session):
         db_session, dt.date(2026, 5, 10), dt.date(2026, 5, 1), treat_holiday_as_buffer=True
     )
     assert result == {}
-
-
-def test_resolve_load_coefficients_returns_empty_dict_when_range_inverted(db_session):
-    """境界値: 期間が逆転している場合に例外が発生しないこと。"""
-    goal = Goal(name="係数境界値検証", start_date=dt.date(2026, 1, 1), status=GoalStatus.ACTIVE)
-    db_session.add(goal)
-    db_session.flush()
-
-    result = calendar_service.resolve_load_coefficients(
-        db_session, goal.id, dt.date(2026, 5, 10), dt.date(2026, 5, 1)
-    )
-
-    assert result == {}
-
-
-def test_resolve_load_coefficient_defaults_to_one_when_no_profile(db_session):
-    goal = Goal(name="係数検証", start_date=dt.date(2026, 1, 1), status=GoalStatus.ACTIVE)
-    db_session.add(goal)
-    db_session.flush()
-
-    coefficient = calendar_service.resolve_load_coefficient(
-        db_session, goal.id, dt.date(2026, 3, 1)
-    )
-
-    assert coefficient == 1.0
-
-
-def test_resolve_load_coefficient_uses_matching_profile(db_session):
-    """負荷係数を変更しても総量が保存されること（分子・分母双方に用いる係数の解決の前提を検証）。"""
-    goal = Goal(name="係数検証2", start_date=dt.date(2026, 1, 1), status=GoalStatus.ACTIVE)
-    db_session.add(goal)
-    db_session.flush()
-    db_session.add(
-        LoadProfile(
-            goal_id=goal.id,
-            date_from=dt.date(2026, 6, 1),
-            date_to=dt.date(2026, 6, 30),
-            coefficient=0.5,
-        )
-    )
-    db_session.flush()
-
-    assert (
-        calendar_service.resolve_load_coefficient(db_session, goal.id, dt.date(2026, 6, 15)) == 0.5
-    )
-    assert (
-        calendar_service.resolve_load_coefficient(db_session, goal.id, dt.date(2026, 7, 1)) == 1.0
-    )
-
-
-def test_resolve_load_coefficients_handles_multi_day_range_with_partial_match(db_session):
-    """複数日の範囲（5.1の一括解決）を直接検証する。既存のテストは全て
-    `resolve_load_coefficient`（1日だけの範囲）経由のため、`resolve_load_coefficients`の
-    whileループが複数日にわたって回る経路（かつ、一致する日と一致しない日が混在する経路）
-    がどのテストからも検証されていなかった。"""
-    goal = Goal(name="係数検証3", start_date=dt.date(2026, 1, 1), status=GoalStatus.ACTIVE)
-    db_session.add(goal)
-    db_session.flush()
-    db_session.add(
-        LoadProfile(
-            goal_id=goal.id,
-            date_from=dt.date(2026, 6, 2),
-            date_to=dt.date(2026, 6, 2),
-            coefficient=0.5,
-        )
-    )
-    db_session.flush()
-
-    result = calendar_service.resolve_load_coefficients(
-        db_session, goal.id, dt.date(2026, 6, 1), dt.date(2026, 6, 3)
-    )
-
-    assert result == {
-        dt.date(2026, 6, 1): 1.0,
-        dt.date(2026, 6, 2): 0.5,
-        dt.date(2026, 6, 3): 1.0,
-    }
 
 
 # --- 日種別の個別指定（データ構造編6.2、Phase4） ---

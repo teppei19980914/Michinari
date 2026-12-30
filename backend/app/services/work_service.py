@@ -1,7 +1,7 @@
 """案件情報のCRUD・仕事進捗の算出（設計書データ構造編5.3・6.2、仕様書6.2・6.10・7.1、
 実装フェーズ分割計画書Phase21）。
 
-仕事目標（category=WORK）はexam_subject/material/load_profileを持たず、日次ノルマ・
+仕事目標（category=WORK）はexam_subject/materialを持たず、日次ノルマ・
 実効速度・完了予測日（第7〜10章）の対象外である（要件定義書R-74）。本ファイルはその代わりに
 経過日数・直近記録日・連続記録日数・直近の月次報告有無を都度算出する
 （保存しない、CLAUDE.md）。bookと異なりdue_dateに相当する列を持たないため、

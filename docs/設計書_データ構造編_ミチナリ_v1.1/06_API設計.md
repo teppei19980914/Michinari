@@ -48,7 +48,7 @@
 | --- | --- | --- |
 | GET | /goals | 目標一覧 |
 | POST | /goals | 目標作成（`category`を指定。既定値EXAM。試験科目・教材・書籍・案件情報はそれぞれ別エンドポイントで追加する） |
-| GET | /goals/{id} | 目標詳細（categoryがEXAMなら科目・教材・配分・負荷プロファイル、READINGなら書籍、WORKなら案件情報`work_assignment`を含む） |
+| GET | /goals/{id} | 目標詳細（categoryがEXAMなら科目・教材・配分、READINGなら書籍、WORKなら案件情報`work_assignment`を含む。負荷プロファイルは2026-12廃止） |
 | PATCH | /goals/{id} | 目標更新（`category`は更新不可。リソース配分は本エンドポイントでは扱わず`PUT /goals/{id}/slot-allocations`で更新する） |
 | GET | /goals/{id}/slot-allocations | 本目標のスロット別配分の取得。全有効スロットを返し、未配分のスロットは`minutes=0`、あわせて各スロットの連続時間と他目標の配分合計（＝空き時間の算出根拠）を含める |
 | PUT | /goals/{id}/slot-allocations | スロット別配分の一括更新。WORK目標に対しては`VALIDATION_ERROR`で拒否する（要件定義書R-74）。いずれかのスロットで合計が連続時間を超える場合は`RESOURCE_EXCEEDED` |
@@ -146,14 +146,7 @@
 | POST | /materials/{id}/deactivate | 教材の無効化 |
 | GET | /materials/{id}/cycles | 周回ごとの進捗、速度、品質の取得 |
 
-**負荷プロファイル**
-
-| メソッド | パス | 概要 |
-| --- | --- | --- |
-| GET | /goals/{id}/load-profiles | 一覧 |
-| POST | /goals/{id}/load-profiles | 追加 |
-| PATCH | /load-profiles/{id} | 更新 |
-| DELETE | /load-profiles/{id} | 削除 |
+**負荷プロファイル（2026-12廃止）**：`GET/POST /goals/{id}/load-profiles`・`PATCH/DELETE /load-profiles/{id}` を含め、未運用（要件定義書R-13参照）のため画面・API・テーブルごと完全撤廃した。
 
 **リソース**
 

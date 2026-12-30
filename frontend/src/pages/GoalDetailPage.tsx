@@ -20,7 +20,6 @@ import { GoalRoadmapTab } from '../features/goal/GoalRoadmapTab'
 import { SubjectsTab } from '../features/goal/SubjectsTab'
 import { MaterialsTab } from '../features/goal/MaterialsTab'
 import { ResourceAllocationTab } from '../features/goal/ResourceAllocationTab'
-import { LoadProfileTab } from '../features/goal/LoadProfileTab'
 import { VocabDeckWordsTab } from '../features/vocab/VocabDeckWordsTab'
 import { GoalConsultationTab } from '../features/goalConsultation/GoalConsultationTab'
 import { BookTab } from '../features/goal/BookTab'
@@ -57,11 +56,6 @@ const EXAM_TABS = [
     tooltipKey: 'goals.detail.tabTooltips.materials',
   },
   {
-    key: 'loadProfile',
-    labelKey: 'goals.detail.tabs.loadProfile',
-    tooltipKey: 'goals.detail.tabTooltips.loadProfile',
-  },
-  {
     key: 'vocab',
     labelKey: 'goals.detail.tabs.vocab',
     tooltipKey: 'goals.detail.tabTooltips.vocab',
@@ -79,8 +73,8 @@ const EXAM_TABS = [
 ] as const
 
 /** 読書目標（category=READING）は基本情報＋書籍＋リソース配分の構成とする
- * （仕様書6.2「読書目標（category=READINGの場合）」。試験科目・教材・負荷プロファイルは
- * 表示しない。リソース配分は、読書も自由な時間に行う活動でありスロットを奪い合うため
+ * （仕様書6.2「読書目標（category=READINGの場合）」。試験科目・教材は表示しない。
+ * リソース配分は、読書も自由な時間に行う活動でありスロットを奪い合うため
  * 表示する（要件定義書R-64）。ただし設定は任意で、未設定でも開始できる）。 */
 const READING_TABS = [
   {
@@ -116,8 +110,8 @@ const READING_TABS = [
 ] as const
 
 /** 仕事目標（category=WORK）は基本情報＋案件情報＋月次報告の構成とする
- * （仕様書6.2「仕事目標（category=WORKの場合）」、試験科目・教材・リソース配分・
- * 負荷プロファイルは表示しない）。 */
+ * （仕様書6.2「仕事目標（category=WORKの場合）」、試験科目・教材・リソース配分は
+ * 表示しない）。 */
 const WORK_TABS = [
   {
     key: 'basicInfo',
@@ -455,7 +449,6 @@ function GoalDetailTabContent({
         <>
           {activeTab === 'subjects' && <SubjectsTab goal={goal} readOnly={isReadOnly} />}
           {activeTab === 'materials' && <MaterialsTab goal={goal} readOnly={isReadOnly} />}
-          {activeTab === 'loadProfile' && <LoadProfileTab goal={goal} readOnly={isReadOnly} />}
           {/* 単語帳は目標の状態に関わらず常に編集・出題できるため、他タブと異なり
               isReadOnlyを渡さない（開発Todo_単語帳_v1.0 §0 U1）。 */}
           {activeTab === 'vocab' && <VocabDeckWordsTab goalId={goal.id} />}

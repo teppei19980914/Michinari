@@ -25,7 +25,6 @@ EXPECTED_TABLES = {
     "exam_subject",
     "material",
     "material_subject",
-    "load_profile",
     "book",
     "daily_record",
     "study_log",

@@ -10,7 +10,6 @@ import type {
   BookRead,
   GoalDetailRead,
   GoalRead,
-  LoadProfileRead,
   MaterialRead,
   SlotAllocationRead,
   SubjectRead,
@@ -31,7 +30,6 @@ export const GOAL_ID = 1
 export const SUBJECT_ID = 11
 export const MATERIAL_ID = 21
 export const BOOK_ID = 31
-export const LOAD_PROFILE_ID = 41
 export const SLOT_ID = 51
 export const WORK_ASSIGNMENT_ID = 61
 export const WORK_REPORT_ID = 71
@@ -86,18 +84,6 @@ export function makeBook(overrides: Partial<BookRead> = {}): BookRead {
     current_streak: 3,
     current_page: 60,
     progress_rate: 0.2,
-    ...overrides,
-  }
-}
-
-export function makeLoadProfile(overrides: Partial<LoadProfileRead> = {}): LoadProfileRead {
-  return {
-    id: LOAD_PROFILE_ID,
-    goal_id: GOAL_ID,
-    date_from: '2026-10-01',
-    date_to: '2026-10-31',
-    coefficient: 1.5,
-    note: '繁忙期',
     ...overrides,
   }
 }
@@ -296,7 +282,6 @@ export function makeGoalDetail(overrides: Partial<GoalDetailRead> = {}): GoalDet
     ...makeGoal(),
     exam_subjects: [makeSubject()],
     materials: [],
-    load_profiles: [],
     ...overrides,
   }
 }

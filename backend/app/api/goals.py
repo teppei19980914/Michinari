@@ -1,4 +1,4 @@
-"""目標・試験科目・負荷プロファイルのAPI（データ構造編6.2、実装フェーズ分割計画書Phase3）。
+"""目標・試験科目のAPI（データ構造編6.2、実装フェーズ分割計画書Phase3）。
 
 教材の新規作成は目標配下のネストパス（POST /goals/{id}/materials）であるため本ファイルに置き、
 個別教材の更新・削除等は materials.py に置く（データ構造編6.2のエンドポイント一覧に準拠）。
@@ -21,7 +21,6 @@ from app.schemas.goal import (
     GoalResumeRead,
     GoalUpdate,
 )
-from app.schemas.load_profile import LoadProfileCreate, LoadProfileRead, LoadProfileUpdate
 from app.schemas.material import MaterialCreate, MaterialRead
 from app.schemas.resource import SlotAllocationRead, SlotAllocationUpdate
 from app.schemas.roadmap import (
@@ -49,7 +48,6 @@ from app.services import (
     book_service,
     goal_service,
     goal_service_lifecycle,
-    goal_service_load_profile,
     material_service,
     publish_local_service,
     roadmap_service,
@@ -108,7 +106,6 @@ def _serialize_goal_detail(session: Session, goal: Goal) -> GoalDetailRead:
         **serialize_goal(goal).model_dump(),
         exam_subjects=[serialize_subject(s) for s in goal.exam_subjects],
         materials=[serialize_material(session, m) for m in goal.materials],
-        load_profiles=[LoadProfileRead.model_validate(p) for p in goal.load_profiles],
         book=serialize_book(session, goal.book) if goal.book is not None else None,
         work_assignment=serialize_work_assignment(session, goal.work_assignment)
         if goal.work_assignment is not None
@@ -444,46 +441,3 @@ def create_work_member(
     )
     session.commit()
     return serialize_work_member(member)
-
-
-# --- 負荷プロファイル ---
-
-
-@router.get("/goals/{goal_id}/load-profiles", response_model=list[LoadProfileRead])
-def list_load_profiles(goal_id: int, session: Session = Depends(get_db)) -> list[LoadProfileRead]:
-    goal = goal_service.get_goal(session, goal_id)
-    profiles = goal_service_load_profile.list_load_profiles(session, goal)
-    return [LoadProfileRead.model_validate(p) for p in profiles]
-
-
-@router.post(
-    "/goals/{goal_id}/load-profiles",
-    response_model=LoadProfileRead,
-    status_code=status.HTTP_201_CREATED,
-)
-def create_load_profile(
-    goal_id: int, payload: LoadProfileCreate, session: Session = Depends(get_db)
-) -> LoadProfileRead:
-    goal = goal_service.get_goal(session, goal_id)
-    profile = goal_service_load_profile.create_load_profile(session, goal, **payload.model_dump())
-    session.commit()
-    return LoadProfileRead.model_validate(profile)
-
-
-@router.patch("/load-profiles/{load_profile_id}", response_model=LoadProfileRead)
-def update_load_profile(
-    load_profile_id: int, payload: LoadProfileUpdate, session: Session = Depends(get_db)
-) -> LoadProfileRead:
-    profile = goal_service_load_profile.get_load_profile(session, load_profile_id)
-    goal_service_load_profile.update_load_profile(
-        session, profile, **payload.model_dump(exclude_unset=True)
-    )
-    session.commit()
-    return LoadProfileRead.model_validate(profile)
-
-
-@router.delete("/load-profiles/{load_profile_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_load_profile(load_profile_id: int, session: Session = Depends(get_db)) -> None:
-    profile = goal_service_load_profile.get_load_profile(session, load_profile_id)
-    goal_service_load_profile.delete_load_profile(session, profile)
-    session.commit()

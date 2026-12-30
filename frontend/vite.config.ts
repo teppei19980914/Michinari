@@ -48,7 +48,6 @@ export default defineConfig({
         // （Phase 35。方針は OPERATIONS.md「フロントエンドのテストとカバレッジ」参照）。
         'src/features/goal/BasicInfoTab.tsx',
         'src/features/goal/BookTab.tsx',
-        'src/features/goal/LoadProfileTab.tsx',
         'src/features/goal/MaterialsTab.tsx',
         'src/features/goal/ResourceAllocationTab.tsx',
         'src/features/goal/SubjectsTab.tsx',

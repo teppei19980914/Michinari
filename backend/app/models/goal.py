@@ -30,7 +30,7 @@ class Goal(TimestampMixin, Base):
     """目標（試験合格・読書の完遂・仕事の案件遂行に向けた単位）。
 
     category（EXAM/READING/WORK）は作成後の変更を許容しない（サービス層で検証）。
-    READING/WORKの場合、exam_subject/material/load_profile/weekly_summaryは作成しない。
+    READING/WORKの場合、exam_subject/material/weekly_summaryは作成しない。
     リソース配分（slot_allocations）はEXAM・READINGが対象で、WORKのみ対象外とする
     （要件定義書R-64・R-74。配分の要否は「自由な時間に行う活動か否か」で決まる）。
     """
@@ -59,9 +59,6 @@ class Goal(TimestampMixin, Base):
         back_populates="goal", cascade="all, delete-orphan"
     )
     materials: Mapped[list["Material"]] = relationship(
-        back_populates="goal", cascade="all, delete-orphan"
-    )
-    load_profiles: Mapped[list["LoadProfile"]] = relationship(
         back_populates="goal", cascade="all, delete-orphan"
     )
     weekly_summaries: Mapped[list["WeeklySummary"]] = relationship(
@@ -208,19 +205,3 @@ class ExamSubject(TimestampMixin, Base):
     exam_result: Mapped["ExamResult | None"] = relationship(
         back_populates="subject", cascade="all, delete-orphan", uselist=False
     )
-
-
-class LoadProfile(CreatedAtMixin, Base):
-    """負荷プロファイル。未設定期間の係数は1.0（サービス層で解決）。"""
-
-    __tablename__ = "load_profile"
-    __table_args__ = (Index("ix_load_profile_goal_period", "goal_id", "date_from", "date_to"),)
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    goal_id: Mapped[int] = mapped_column(ForeignKey("goal.id", ondelete="CASCADE"), nullable=False)
-    date_from: Mapped[date] = mapped_column(Date, nullable=False)
-    date_to: Mapped[date] = mapped_column(Date, nullable=False)
-    coefficient: Mapped[float] = mapped_column(Float, nullable=False)
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-    goal: Mapped["Goal"] = relationship(back_populates="load_profiles")

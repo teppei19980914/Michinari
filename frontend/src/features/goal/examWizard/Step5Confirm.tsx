@@ -3,7 +3,7 @@ import { Card } from '../../../components/Card'
 import type { ExamMaterialDraft, ExamSubjectDraft } from './examWizardDrafts'
 
 /** ウィザードStep5（確認して開始。仕様書「資格モードの作成ウィザード」）。
- * 負荷係数・必要連続時間・環境タグ・品質指標の方式はここでは扱わず、目標詳細画面から
+ * 必要連続時間・環境タグ・品質指標の方式はここでは扱わず、目標詳細画面から
  * 後で変更できる旨を案内する。 */
 export function Step5Confirm({
   examName,

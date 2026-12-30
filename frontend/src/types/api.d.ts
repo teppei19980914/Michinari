@@ -372,42 +372,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/goals/{goal_id}/load-profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Load Profiles */
-        get: operations["list_load_profiles_api_v1_goals__goal_id__load_profiles_get"];
-        put?: never;
-        /** Create Load Profile */
-        post: operations["create_load_profile_api_v1_goals__goal_id__load_profiles_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/load-profiles/{load_profile_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete Load Profile */
-        delete: operations["delete_load_profile_api_v1_load_profiles__load_profile_id__delete"];
-        options?: never;
-        head?: never;
-        /** Update Load Profile */
-        patch: operations["update_load_profile_api_v1_load_profiles__load_profile_id__patch"];
-        trace?: never;
-    };
     "/api/v1/exam-templates": {
         parameters: {
             query?: never;
@@ -3748,8 +3712,6 @@ export interface components {
             exam_subjects: components["schemas"]["SubjectRead"][];
             /** Materials */
             materials: components["schemas"]["MaterialRead"][];
-            /** Load Profiles */
-            load_profiles: components["schemas"]["LoadProfileRead"][];
             book?: components["schemas"]["BookRead"] | null;
             work_assignment?: components["schemas"]["WorkAssignmentRead"] | null;
         };
@@ -4186,55 +4148,6 @@ export interface components {
             name: string;
             /** Version */
             version: string;
-        };
-        /** LoadProfileCreate */
-        LoadProfileCreate: {
-            /**
-             * Date From
-             * Format: date
-             */
-            date_from: string;
-            /**
-             * Date To
-             * Format: date
-             */
-            date_to: string;
-            /** Coefficient */
-            coefficient: number;
-            /** Note */
-            note?: string | null;
-        };
-        /** LoadProfileRead */
-        LoadProfileRead: {
-            /** Id */
-            id: number;
-            /** Goal Id */
-            goal_id: number;
-            /**
-             * Date From
-             * Format: date
-             */
-            date_from: string;
-            /**
-             * Date To
-             * Format: date
-             */
-            date_to: string;
-            /** Coefficient */
-            coefficient: number;
-            /** Note */
-            note: string | null;
-        };
-        /** LoadProfileUpdate */
-        LoadProfileUpdate: {
-            /** Date From */
-            date_from?: string | null;
-            /** Date To */
-            date_to?: string | null;
-            /** Coefficient */
-            coefficient?: number | null;
-            /** Note */
-            note?: string | null;
         };
         /** LogSettingsRead */
         LogSettingsRead: {
@@ -7193,136 +7106,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkMemberRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_load_profiles_api_v1_goals__goal_id__load_profiles_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoadProfileRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_load_profile_api_v1_goals__goal_id__load_profiles_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                goal_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoadProfileCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoadProfileRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    delete_load_profile_api_v1_load_profiles__load_profile_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                load_profile_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_load_profile_api_v1_load_profiles__load_profile_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                load_profile_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoadProfileUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoadProfileRead"];
                 };
             };
             /** @description Validation Error */

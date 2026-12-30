@@ -14,9 +14,6 @@ export type SubjectUpdate = components['schemas']['SubjectUpdate']
 export type MaterialRead = components['schemas']['MaterialRead']
 export type MaterialCreate = components['schemas']['MaterialCreate']
 export type MaterialUpdate = components['schemas']['MaterialUpdate']
-export type LoadProfileRead = components['schemas']['LoadProfileRead']
-export type LoadProfileCreate = components['schemas']['LoadProfileCreate']
-export type LoadProfileUpdate = components['schemas']['LoadProfileUpdate']
 export type GoalCategory = components['schemas']['GoalCategory']
 export type BookRead = components['schemas']['BookRead']
 export type BookCreate = components['schemas']['BookCreate']
@@ -139,28 +136,6 @@ export function deleteMaterial(materialId: number): Promise<void> {
 
 export function deactivateMaterial(materialId: number): Promise<MaterialRead> {
   return apiClient.post<MaterialRead>(`/materials/${materialId}/deactivate`)
-}
-
-export function listLoadProfiles(goalId: number): Promise<LoadProfileRead[]> {
-  return apiClient.get<LoadProfileRead[]>(`/goals/${goalId}/load-profiles`)
-}
-
-export function createLoadProfile(
-  goalId: number,
-  payload: LoadProfileCreate,
-): Promise<LoadProfileRead> {
-  return apiClient.post<LoadProfileRead>(`/goals/${goalId}/load-profiles`, payload)
-}
-
-export function updateLoadProfile(
-  loadProfileId: number,
-  payload: LoadProfileUpdate,
-): Promise<LoadProfileRead> {
-  return apiClient.patch<LoadProfileRead>(`/load-profiles/${loadProfileId}`, payload)
-}
-
-export function deleteLoadProfile(loadProfileId: number): Promise<void> {
-  return apiClient.delete<void>(`/load-profiles/${loadProfileId}`)
 }
 
 export function createBook(goalId: number, payload: BookCreate): Promise<BookRead> {

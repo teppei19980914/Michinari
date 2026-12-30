@@ -4,10 +4,10 @@
 resolve_today / resolve_treat_holiday_as_buffer / ensure_goal_editable は
 subject_service・material_service からも共通処理として呼ばれる（CLAUDE.md DRYの原則）。
 
-状態遷移（activate/pause/resume/abandon/complete等）は`goal_service_lifecycle.py`、
-負荷プロファイルCRUDは`goal_service_load_profile.py`に分割して置く（実装フェーズ分割
-計画書S02。資格試験・読書・仕事の3カテゴリの分岐がほとんどの関数内に混在しており
-カテゴリ別ファイルには馴染まないため、処理の段階別に分割した）。
+状態遷移（activate/pause/resume/abandon/complete等）は`goal_service_lifecycle.py`に
+分割して置く（実装フェーズ分割計画書S02。資格試験・読書・仕事の3カテゴリの分岐が
+ほとんどの関数内に混在しておりカテゴリ別ファイルには馴染まないため、処理の段階別に
+分割した）。
 """
 
 import datetime as dt

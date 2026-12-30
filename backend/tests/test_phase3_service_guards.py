@@ -32,7 +32,6 @@ from app.services import (
     calendar_service,
     goal_service,
     goal_service_lifecycle,
-    goal_service_load_profile,
     material_service,
     resource_service,
     subject_service,
@@ -72,19 +71,6 @@ def test_replace_allocations_rejects_unknown_slot(seeded_session):
     goal = _seed_goal(seeded_session, category=GoalCategory.READING)
     with pytest.raises(ValidationError):
         allocation_service.replace_allocations(seeded_session, goal, {9999: 30})
-
-
-def test_create_load_profile_rejects_non_positive_coefficient(seeded_session):
-    goal = _seed_goal(seeded_session)
-    with pytest.raises(ValidationError):
-        goal_service_load_profile.create_load_profile(
-            seeded_session,
-            goal,
-            date_from=dt.date(2026, 3, 1),
-            date_to=dt.date(2026, 3, 31),
-            coefficient=0,
-            note=None,
-        )
 
 
 def test_complete_goal_with_all_results_registered_closes_with_result(seeded_session):
