@@ -13,3 +13,18 @@ export function quoteCsvField(value: string): string {
 export function stripBom(text: string): string {
   return text.startsWith(UTF8_BOM) ? text.slice(UTF8_BOM.length) : text
 }
+
+//: CSVインジェクション対策の対象（Excel等が数式として解釈する先頭文字、OWASP CSV
+//: Injectionの代表的な緩和策）。先頭の空白・タブを挟んだ`=`等（表計算ソフトが
+//: トリムしてから数式と解釈しうるバイパス経路）も対象に含める（xss-reviewerレビューで
+//: 検出、2026-12-30）。
+const FORMULA_PREFIX_PATTERN = /^\s*[=+\-@]/
+
+/** 値の先頭（空白・タブを挟む場合を含む）が`=`/`+`/`-`/`@`のとき、Excel等が数式として
+ * 実行してしまわないよう先頭に`'`を付与する（CSVインジェクション対策、/threat-model
+ * Tampering対策）。`'`を値の最初の1文字にすることで、表計算ソフトはセル全体を文字列として
+ * 扱う。利用者が自由入力した値をCSVへ書き出す場合にのみ適用する（固定文言の列見出し等には
+ * 不要）。 */
+export function sanitizeCsvFormulaPrefix(value: string): string {
+  return FORMULA_PREFIX_PATTERN.test(value) ? `'${value}` : value
+}

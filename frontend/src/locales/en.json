@@ -2027,7 +2027,22 @@
       "bulkImportSelectedFile": "Selected file: {{fileName}}",
       "bulkImportSummary": "{{rowCount}} rows to import / {{errorCount}} errors / {{duplicateCount}} duplicates",
       "bulkImportErrorRow": "Line {{line}}: {{reason}}",
-      "bulkImportConfirmButton": "Add these cards"
+      "bulkImportConfirmButton": "Add these cards",
+      "bulkImportDuplicateSectionTitle": "Duplicates ({{count}} will be overwritten)",
+      "bulkImportDuplicateIntro": "These rows match an existing card's term/heading. Confirming will overwrite the existing card with the values below (fields with no change are not shown).",
+      "bulkImportDuplicateRowHeading": "Line {{line}}",
+      "bulkImportDuplicateFieldChange": "{{label}}: {{existingValue}} \u2192 {{newValue}}",
+      "bulkImportDuplicateNoChange": "No changes",
+      "bulkDeleteButton": "Delete checked items",
+      "bulkDeleteConfirmTitle": "Delete {{count}} item(s)",
+      "bulkDeleteConfirmTitleAll": "Nothing is checked, so all {{count}} item(s) in the current filter will be deleted",
+      "bulkDeleteConfirmIntro": "This cannot be undone. The following items will be deleted.",
+      "bulkDeleteConfirmButton": "Delete",
+      "bulkExportButton": "Export checked items",
+      "bulkExportFilename": "vocab_export.csv",
+      "selectAllLabel": "Select all",
+      "selectLabel": "Select",
+      "selectedCount": "{{count}} selected"
     },
     "quiz": {
       "modeLabel": "Question format",

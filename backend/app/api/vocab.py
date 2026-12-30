@@ -22,6 +22,8 @@ from app.schemas.quiz import QuizGenerateResultRead
 from app.schemas.vocab import (
     VocabAnswerRequest,
     VocabAnswerResultRead,
+    VocabBulkDeleteRead,
+    VocabBulkDeleteRequest,
     VocabCardCheckRequest,
     VocabCardCreateRequest,
     VocabCardRead,
@@ -32,6 +34,7 @@ from app.schemas.vocab import (
     VocabDeckUpdateRequest,
     VocabImportConfirmRead,
     VocabImportConfirmRequest,
+    VocabImportDuplicateRead,
     VocabImportErrorRead,
     VocabImportPreviewRead,
     VocabImportPreviewRequest,
@@ -126,6 +129,32 @@ def _card_read(
         last_answered_at=stats.last_answered_at,
         is_mastered=is_mastered,
     )
+
+
+def _duplicate_reads(
+    duplicates: list[vocab_service.VocabImportDuplicate],
+) -> list[VocabImportDuplicateRead]:
+    """一括登録プレビューの重複行を、差分表示用のレスポンスへ変換する（開発Todo_単語帳_v1.0
+    要件F追補）。"""
+    return [
+        VocabImportDuplicateRead(
+            line_number=duplicate.line_number,
+            existing_card_id=duplicate.existing_card.id,
+            term=duplicate.new_row.term,
+            meaning=duplicate.new_row.meaning,
+            aliases=duplicate.new_row.aliases,
+            note=duplicate.new_row.note,
+            situation_text=duplicate.new_row.situation_text,
+            question_text=duplicate.new_row.question_text,
+            existing_term=duplicate.existing_card.term,
+            existing_meaning=duplicate.existing_card.meaning,
+            existing_aliases=duplicate.existing_card.aliases,
+            existing_note=duplicate.existing_card.note,
+            existing_situation_text=duplicate.existing_card.situation_text,
+            existing_question_text=duplicate.existing_card.question_text,
+        )
+        for duplicate in duplicates
+    ]
 
 
 def _mastery_streak(session: Session) -> int:
@@ -313,6 +342,19 @@ def delete_vocab_card(card_id: int, session: Session = Depends(get_db)) -> dict[
     return {"success": True}
 
 
+@router.post("/vocab-decks/{deck_id}/cards/bulk-delete", response_model=VocabBulkDeleteRead)
+def bulk_delete_vocab_cards(
+    deck_id: int, payload: VocabBulkDeleteRequest, session: Session = Depends(get_db)
+) -> VocabBulkDeleteRead:
+    """チェックした単語/シチュエーションの一括物理削除（開発Todo_単語帳_v1.0 要件F追補）。
+    対象は常に呼び出し側が解決した明示的なID一覧（絞り込み適用時はその絞り込みに合致する
+    カードのみ、未適用時はデッキ内の全カード）。"""
+    deck = vocab_service.get_deck(session, deck_id)
+    deleted_count = vocab_service.delete_cards(session, deck, payload.card_ids)
+    session.commit()
+    return VocabBulkDeleteRead(deleted_count=deleted_count)
+
+
 @router.post("/vocab-decks/{deck_id}/cards/import-preview", response_model=VocabImportPreviewRead)
 def preview_vocab_import(
     deck_id: int, payload: VocabImportPreviewRequest, session: Session = Depends(get_db)
@@ -339,6 +381,7 @@ def preview_vocab_import(
             for error in preview.errors
         ],
         duplicate_count=len(preview.duplicate_line_numbers),
+        duplicates=_duplicate_reads(preview.duplicates),
     )
 
 
@@ -356,14 +399,17 @@ def confirm_vocab_import(
             note=row.note,
             situation_text=row.situation_text,
             question_text=row.question_text,
+            existing_card_id=row.existing_card_id,
         )
         for index, row in enumerate(payload.rows, start=1)
     ]
-    created_count = vocab_service.confirm_bulk_import(
-        session, deck, rows, card_type=payload.card_type
-    )
+    result = vocab_service.confirm_bulk_import(session, deck, rows, card_type=payload.card_type)
+    if result.changed_card_ids:
+        quiz_service.delete_questions_for_vocab_cards(session, result.changed_card_ids)
     session.commit()
-    return VocabImportConfirmRead(created_count=created_count)
+    return VocabImportConfirmRead(
+        created_count=result.created_count, updated_count=result.updated_count
+    )
 
 
 #: 自己採点（カードをめくる）方式のモード。シチュエーションカードのFLASH_SITUATIONも

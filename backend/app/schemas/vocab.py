@@ -119,10 +119,34 @@ class VocabImportErrorRead(BaseModel):
     reason: str
 
 
+class VocabImportDuplicateRead(BaseModel):
+    """一括登録プレビューで既存カードと用語/見出しが一致した行（開発Todo_単語帳_v1.0
+    要件F追補、重複時の上書き確認用の差分表示）。`existing_*`が現在のカードの値、それ以外が
+    取り込み側（CSV等）の新しい値。"""
+
+    line_number: int
+    existing_card_id: int
+    term: str
+    meaning: str
+    aliases: str | None = None
+    note: str | None = None
+    situation_text: str | None = None
+    question_text: str | None = None
+    existing_term: str
+    existing_meaning: str
+    existing_aliases: str | None = None
+    existing_note: str | None = None
+    existing_situation_text: str | None = None
+    existing_question_text: str | None = None
+
+
 class VocabImportPreviewRead(BaseModel):
     rows: list[VocabImportRowRead]
     errors: list[VocabImportErrorRead]
+    #: 既存カードとの重複・取り込みファイル内のみの重複の合計件数（従来通り）。
     duplicate_count: int
+    #: 既存カードと一致した行のみ（上書き確定の対象候補、開発Todo_単語帳_v1.0 要件F追補）。
+    duplicates: list[VocabImportDuplicateRead]
 
 
 class VocabImportConfirmRow(BaseModel):
@@ -132,6 +156,9 @@ class VocabImportConfirmRow(BaseModel):
     note: str | None = None
     situation_text: str | None = None
     question_text: str | None = None
+    #: 設定されていれば新規作成ではなく、このIDの既存カードを上書きする（開発Todo_単語帳_v1.0
+    #: 要件F追補）。対象デッキに属さないIDはAPI層で拒否する。
+    existing_card_id: int | None = None
 
 
 class VocabImportConfirmRequest(BaseModel):
@@ -141,6 +168,19 @@ class VocabImportConfirmRequest(BaseModel):
 
 class VocabImportConfirmRead(BaseModel):
     created_count: int
+    #: 上書きした件数（開発Todo_単語帳_v1.0 要件F追補）。
+    updated_count: int
+
+
+class VocabBulkDeleteRequest(BaseModel):
+    """一括削除の対象カードID（開発Todo_単語帳_v1.0 要件F追補）。画面側で「何もチェックされて
+    いなければ現在の絞り込みに合致する全カード」を解決し、常に明示的なID一覧を送る。"""
+
+    card_ids: list[int]
+
+
+class VocabBulkDeleteRead(BaseModel):
+    deleted_count: int
 
 
 class VocabQuizSessionRequest(BaseModel):

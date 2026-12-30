@@ -106,7 +106,7 @@ describe('VocabDeckWordsTab のAI利用切替', () => {
     getVocabDecks.mockResolvedValue([makeDeck({ use_in_ai: true })])
     renderWithProviders(<VocabDeckWordsTab goalId={10} />)
 
-    await user.click(await screen.findByRole('checkbox'))
+    await user.click(await screen.findByLabelText(t('vocab.deckDetail.useInAiLabel')))
 
     await waitFor(() => expect(updateVocabDeck).toHaveBeenCalledWith(1, { use_in_ai: false }))
   })

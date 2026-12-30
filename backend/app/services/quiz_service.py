@@ -154,7 +154,18 @@ def delete_questions_for_vocab_card(session: Session, vocab_card_id: int) -> Non
     同じ「呼び出し元から明示的に呼ぶ」方式）。次回の起動時バッチかボタンで作り直される。
     カード自体の削除はCASCADEで連動するため、ここでは呼ばない。
     """
-    stmt = select(QuizQuestion).where(QuizQuestion.vocab_card_id == vocab_card_id)
+    delete_questions_for_vocab_cards(session, [vocab_card_id])
+
+
+def delete_questions_for_vocab_cards(session: Session, vocab_card_ids: list[int]) -> None:
+    """複数カード分の`quiz_question`をまとめて削除する（一括登録の重複上書きで内容が
+    変わったカード向け、開発Todo_単語帳_v1.0 要件F追補）。1回の問い合わせでまとめて取得して
+    から削除する（N+1禁止。単一カード分の`delete_questions_for_vocab_card`もこちらへ
+    委譲し、同じクエリ・削除ロジックを2箇所に持たない、CODING_RULES.md①DRYの原則）。
+    """
+    if not vocab_card_ids:
+        return
+    stmt = select(QuizQuestion).where(QuizQuestion.vocab_card_id.in_(vocab_card_ids))
     for question in session.scalars(stmt).all():
         session.delete(question)
     session.flush()

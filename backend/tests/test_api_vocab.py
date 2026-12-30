@@ -428,6 +428,156 @@ def test_confirm_vocab_import_unknown_deck_returns_404(client):
     assert response.status_code == 404
 
 
+def test_preview_vocab_import_returns_duplicate_diff_data(seeded_session, client):
+    """既存カードと一致した行は`duplicates`に新旧データを含めて返す（開発Todo_単語帳_v1.0
+    要件F追補、重複時の上書き確認用の差分表示）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="旧い意味")
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/import-preview",
+        json={"text": "あいう\t新しい意味"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["rows"] == []
+    assert body["duplicate_count"] == 1
+    assert len(body["duplicates"]) == 1
+    duplicate = body["duplicates"][0]
+    assert duplicate["existing_card_id"] == existing.id
+    assert duplicate["existing_meaning"] == "旧い意味"
+    assert duplicate["meaning"] == "新しい意味"
+
+
+def test_confirm_vocab_import_overwrites_existing_card(seeded_session, client):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="旧い意味")
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/import",
+        json={
+            "rows": [{"term": "あいう", "meaning": "新しい意味", "existing_card_id": existing.id}]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["created_count"] == 0
+    assert body["updated_count"] == 1
+    assert len(vocab_service.list_cards_for_deck(seeded_session, deck.id)) == 1
+    seeded_session.refresh(existing)
+    assert existing.term == "あいう"
+    assert existing.meaning == "新しい意味"
+
+
+def test_confirm_vocab_import_overwrite_deletes_stale_quiz_questions(seeded_session, client):
+    """上書きで内容が変わったカードの既存の今日の復習の問題は削除すること（単体編集の既存
+    挙動と同じ、開発Todo_単語帳_v1.0 要件B・要件F追補）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    existing = make_card(seeded_session, deck, term="アイウ", meaning="旧い意味")
+    seeded_session.add(
+        QuizQuestion(
+            vocab_card_id=existing.id,
+            question_text="問題文",
+            choice_1="A",
+            choice_2="B",
+            choice_3="C",
+            choice_4="D",
+            correct_choice_index=0,
+            explanation="解説",
+            interval_index=0,
+            next_due_date=dt.date.today(),
+        )
+    )
+    seeded_session.commit()
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/import",
+        json={
+            "rows": [{"term": "アイウ", "meaning": "新しい意味", "existing_card_id": existing.id}]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert seeded_session.query(QuizQuestion).count() == 0
+
+
+def test_confirm_vocab_import_overwrite_rejects_card_from_another_deck(seeded_session, client):
+    """他デッキのカードIDを指定して上書きできてしまわないこと（IDOR対策）。"""
+    goal = make_exam_goal(seeded_session)
+    deck_a = make_deck(seeded_session, goal, name="デッキA")
+    deck_b = make_deck(seeded_session, goal, name="デッキB")
+    card_in_a = make_card(seeded_session, deck_a, term="アイウ")
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck_b.id}/cards/import",
+        json={
+            "rows": [{"term": "別の用語", "meaning": "別の意味", "existing_card_id": card_in_a.id}]
+        },
+    )
+
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# 一括削除（開発Todo_単語帳_v1.0 要件F追補）
+# ---------------------------------------------------------------------------
+
+
+def test_bulk_delete_vocab_cards_removes_specified_cards(seeded_session, client):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    card1 = make_card(seeded_session, deck, term="用語1")
+    card2 = make_card(seeded_session, deck, term="用語2")
+    make_card(seeded_session, deck, term="用語3")
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/bulk-delete",
+        json={"card_ids": [card1.id, card2.id]},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted_count"] == 2
+    assert len(vocab_service.list_cards_for_deck(seeded_session, deck.id)) == 1
+
+
+def test_bulk_delete_vocab_cards_rejects_empty_list(seeded_session, client):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/bulk-delete", json={"card_ids": []}
+    )
+
+    assert response.status_code == 400
+
+
+def test_bulk_delete_vocab_cards_rejects_card_from_another_deck(seeded_session, client):
+    """他デッキのカードIDが混ざっている場合は何も削除されないこと（IDOR対策）。"""
+    goal = make_exam_goal(seeded_session)
+    deck_a = make_deck(seeded_session, goal, name="デッキA")
+    deck_b = make_deck(seeded_session, goal, name="デッキB")
+    card_in_a = make_card(seeded_session, deck_a, term="アイウ")
+    card_in_b = make_card(seeded_session, deck_b, term="エオ")
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck_b.id}/cards/bulk-delete",
+        json={"card_ids": [card_in_a.id, card_in_b.id]},
+    )
+
+    assert response.status_code == 404
+    assert len(vocab_service.list_cards_for_deck(seeded_session, deck_b.id)) == 1
+
+
+def test_bulk_delete_vocab_cards_unknown_deck_returns_404(client):
+    response = client.post("/api/v1/vocab-decks/999999/cards/bulk-delete", json={"card_ids": [1]})
+    assert response.status_code == 404
+
+
 # ---------------------------------------------------------------------------
 # 出題セッション・解答
 # ---------------------------------------------------------------------------

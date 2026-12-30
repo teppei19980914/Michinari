@@ -2410,6 +2410,28 @@ export interface paths {
         patch: operations["check_vocab_card_api_v1_vocab_cards__card_id__check_patch"];
         trace?: never;
     };
+    "/api/v1/vocab-decks/{deck_id}/cards/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Delete Vocab Cards
+         * @description チェックした単語/シチュエーションの一括物理削除（開発Todo_単語帳_v1.0 要件F追補）。
+         *     対象は常に呼び出し側が解決した明示的なID一覧（絞り込み適用時はその絞り込みに合致する
+         *     カードのみ、未適用時はデッキ内の全カード）。
+         */
+        post: operations["bulk_delete_vocab_cards_api_v1_vocab_decks__deck_id__cards_bulk_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/vocab-decks/{deck_id}/cards/import-preview": {
         parameters: {
             query?: never;
@@ -5437,6 +5459,20 @@ export interface components {
             /** Is Correct */
             is_correct: boolean;
         };
+        /** VocabBulkDeleteRead */
+        VocabBulkDeleteRead: {
+            /** Deleted Count */
+            deleted_count: number;
+        };
+        /**
+         * VocabBulkDeleteRequest
+         * @description 一括削除の対象カードID（開発Todo_単語帳_v1.0 要件F追補）。画面側で「何もチェックされて
+         *     いなければ現在の絞り込みに合致する全カード」を解決し、常に明示的なID一覧を送る。
+         */
+        VocabBulkDeleteRequest: {
+            /** Card Ids */
+            card_ids: number[];
+        };
         /** VocabCardCheckRequest */
         VocabCardCheckRequest: {
             /** Is Checked */
@@ -5575,6 +5611,8 @@ export interface components {
         VocabImportConfirmRead: {
             /** Created Count */
             created_count: number;
+            /** Updated Count */
+            updated_count: number;
         };
         /** VocabImportConfirmRequest */
         VocabImportConfirmRequest: {
@@ -5597,6 +5635,44 @@ export interface components {
             situation_text?: string | null;
             /** Question Text */
             question_text?: string | null;
+            /** Existing Card Id */
+            existing_card_id?: number | null;
+        };
+        /**
+         * VocabImportDuplicateRead
+         * @description 一括登録プレビューで既存カードと用語/見出しが一致した行（開発Todo_単語帳_v1.0
+         *     要件F追補、重複時の上書き確認用の差分表示）。`existing_*`が現在のカードの値、それ以外が
+         *     取り込み側（CSV等）の新しい値。
+         */
+        VocabImportDuplicateRead: {
+            /** Line Number */
+            line_number: number;
+            /** Existing Card Id */
+            existing_card_id: number;
+            /** Term */
+            term: string;
+            /** Meaning */
+            meaning: string;
+            /** Aliases */
+            aliases?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Situation Text */
+            situation_text?: string | null;
+            /** Question Text */
+            question_text?: string | null;
+            /** Existing Term */
+            existing_term: string;
+            /** Existing Meaning */
+            existing_meaning: string;
+            /** Existing Aliases */
+            existing_aliases?: string | null;
+            /** Existing Note */
+            existing_note?: string | null;
+            /** Existing Situation Text */
+            existing_situation_text?: string | null;
+            /** Existing Question Text */
+            existing_question_text?: string | null;
         };
         /** VocabImportErrorRead */
         VocabImportErrorRead: {
@@ -5613,6 +5689,8 @@ export interface components {
             errors: components["schemas"]["VocabImportErrorRead"][];
             /** Duplicate Count */
             duplicate_count: number;
+            /** Duplicates */
+            duplicates: components["schemas"]["VocabImportDuplicateRead"][];
         };
         /** VocabImportPreviewRequest */
         VocabImportPreviewRequest: {
@@ -10745,6 +10823,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VocabCardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_delete_vocab_cards_api_v1_vocab_decks__deck_id__cards_bulk_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VocabBulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabBulkDeleteRead"];
                 };
             };
             /** @description Validation Error */
