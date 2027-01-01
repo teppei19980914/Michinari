@@ -2712,7 +2712,7 @@ def test_build_glossary_overview_includes_second_line_when_exactly_within_max_ch
     assert result == f"{line1}\n{line2}"
 
 
-def test_build_glossary_overview_completes_within_one_second_for_many_cards(seeded_session):
+def test_build_glossary_overview_completes_quickly_for_many_cards(seeded_session):
     """DoS対策の確認（§5.4）：デッキのカード数上限（`vocab.deck_max_cards`想定）相当の
     2000枚でも、成績集計・優先順ソート・禁止語照合・打ち切りが短時間で終わること。
 
