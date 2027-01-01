@@ -393,7 +393,12 @@ def test_preview_vocab_import_too_many_rows_returns_400(seeded_session, client):
 
 
 def test_preview_vocab_import_adversarial_repetition_completes_quickly(seeded_session, client):
-    """ReDoS対策の回帰確認（敵対的な繰り返し入力でも1秒以内に応答すること）。"""
+    """ReDoS対策の回帰確認（敵対的な繰り返し入力でも短時間で応答すること）。
+
+    閾値は`--cov-branch`有効時のフルスイート実行でも安定して通るよう5秒とする
+    （カバレッジ計測のオーバーヘッドで1秒閾値は2026-12-08・2027-01-01に計測系の
+    フレークを起こした。真の指数的バックトラッキング等があれば5秒も超える）。
+    """
     import time
 
     goal = make_exam_goal(seeded_session)
@@ -404,7 +409,7 @@ def test_preview_vocab_import_adversarial_repetition_completes_quickly(seeded_se
     response = client.post(
         f"/api/v1/vocab-decks/{deck.id}/cards/import-preview", json={"text": adversarial_text}
     )
-    assert time.monotonic() - start < 1.0
+    assert time.monotonic() - start < 5.0
     assert response.status_code == 200
 
 
