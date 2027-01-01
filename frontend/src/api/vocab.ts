@@ -93,11 +93,13 @@ export function deleteVocabCard(cardId: number): Promise<void> {
 }
 
 /** 一括登録のプレビュー（確定前）。取り込む件数・エラー行・重複件数を返す。`cardType`省略時は
- * TERM（開発Todo_単語帳_v1.0 要件F F-U8）。 */
+ * TERM（開発Todo_単語帳_v1.0 要件F F-U8）。`null`を渡すと、一括エクスポート済みの統一
+ * フォーマット（種類列付き7列）として種類混在のまま取り込める（開発Todo_単語帳_一括操作拡張
+ * _v1.0追補 R-224）。 */
 export function previewVocabImport(
   deckId: number,
   text: string,
-  cardType: VocabCardType = 'TERM',
+  cardType: VocabCardType | null = 'TERM',
 ): Promise<VocabImportPreview> {
   return apiClient.post<VocabImportPreview>(`/vocab-decks/${deckId}/cards/import-preview`, {
     text,
@@ -107,7 +109,8 @@ export function previewVocabImport(
 
 /** プレビューで確定した行をカードとして一括登録する。`rows`の`existing_card_id`が設定されて
  * いる行は新規作成ではなく、そのIDの既存カードを全項目新データで上書きする（開発Todo_単語帳
- * _v1.0 要件F追補、重複時の上書き確認）。 */
+ * _v1.0 要件F追補、重複時の上書き確認）。`rows`の各行が`card_type`を持つ（統一フォーマット
+ * 取込み、R-224）ため、`cardType`は単一種類フォーマット取込み時の既定値としてのみ使われる。 */
 export function confirmVocabImport(
   deckId: number,
   rows: VocabImportConfirmRow[],

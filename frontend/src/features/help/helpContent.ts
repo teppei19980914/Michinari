@@ -50,6 +50,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       'help.sections.vocab.p1',
       'help.sections.vocab.p2',
       'help.sections.vocab.p3',
+      'help.sections.vocab.p11',
       'help.sections.vocab.p4',
       'help.sections.vocab.p5',
       'help.sections.vocab.p6',

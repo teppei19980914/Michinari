@@ -1638,3 +1638,57 @@ def test_confirm_vocab_import_situation_creates_situation_cards(seeded_session, 
     assert response.json()["created_count"] == 1
     card = vocab_service.list_cards_for_deck(seeded_session, deck.id)[0]
     assert card.card_type.value == "SITUATION"
+
+
+def test_preview_vocab_import_combined_format_detects_type_per_row(seeded_session, client):
+    """`card_type`を省略（`None`）すると、一括エクスポート済みの統一フォーマット（種類列付き
+    7列）として種類混在のまま取り込める（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    text = "\n".join(
+        [
+            "用語\t用語1\t意味1\t\t\t\t",
+            "シチュエーション\t見出し1\t最善の対応1\t\t\t状況1\t問い1",
+        ]
+    )
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/import-preview",
+        json={"text": text, "card_type": None},
+    )
+
+    assert response.status_code == 200, response.text
+    rows = response.json()["rows"]
+    assert [row["card_type"] for row in rows] == ["TERM", "SITUATION"]
+    assert rows[1]["term"] == "見出し1"
+    assert rows[1]["situation_text"] == "状況1"
+
+
+def test_confirm_vocab_import_combined_format_creates_both_types(seeded_session, client):
+    """プレビューで返した行ごとの`card_type`をそのまま確定操作へ送り返すと、種類ごとに
+    正しいカードが作られる（R-224、プレビュー→確定の往復）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+
+    response = client.post(
+        f"/api/v1/vocab-decks/{deck.id}/cards/import",
+        json={
+            "rows": [
+                {"term": "用語1", "meaning": "意味1", "card_type": "TERM"},
+                {
+                    "term": "見出し1",
+                    "meaning": "最善の対応1",
+                    "situation_text": "状況1",
+                    "question_text": "問い1",
+                    "card_type": "SITUATION",
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["created_count"] == 2
+    cards = vocab_service.list_cards_for_deck(seeded_session, deck.id)
+    cards_by_type = {card.card_type.value: card for card in cards}
+    assert cards_by_type["TERM"].term == "用語1"
+    assert cards_by_type["SITUATION"].situation_text == "状況1"

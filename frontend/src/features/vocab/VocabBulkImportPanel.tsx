@@ -15,6 +15,7 @@ import {
 } from '../../api/vocab'
 import { QUERY_KEYS } from '../../constants/queryKeys'
 import { buildVocabImportTemplateCsv, stripVocabImportHeaderRow } from './vocabImportTemplate'
+import { isCombinedVocabExportFile } from './vocabExport'
 import { VOCAB_CARD_TYPES_WITHOUT_ALL } from './vocabCardFilters'
 
 type DuplicateFieldDiff = {
@@ -25,11 +26,13 @@ type DuplicateFieldDiff = {
 
 /** 重複行1件分の、項目ごとの新旧差分（開発Todo_単語帳_v1.0 要件F追補、重複時の上書き確認用
  * の差分表示）。列見出しは既存のカード入力欄のラベルをそのまま使う（CODING_RULES.md
- * ①DRYの原則、新規文言を増やさない。`vocabImportTemplate.ts`の列見出しと同じ方針）。 */
-function duplicateFieldDiffs(cardType: VocabCardType, duplicate: VocabImportDuplicate): DuplicateFieldDiff[] {
+ * ①DRYの原則、新規文言を増やさない。`vocabImportTemplate.ts`の列見出しと同じ方針）。各行
+ * 自身の`card_type`で判定する（統一フォーマット取込み〈R-224〉では種類が行ごとに混在する
+ * ため、呼び出し側が一括で1つの種類を決め打ちできない）。 */
+function duplicateFieldDiffs(duplicate: VocabImportDuplicate): DuplicateFieldDiff[] {
   const toText = (value: string | null | undefined) => value ?? ''
   const fields: DuplicateFieldDiff[] =
-    cardType === 'TERM'
+    duplicate.card_type === 'TERM'
       ? [
           { label: t('vocab.deckDetail.termLabel'), existingValue: duplicate.existing_term, newValue: duplicate.term },
           {
@@ -80,13 +83,7 @@ function duplicateFieldDiffs(cardType: VocabCardType, duplicate: VocabImportDupl
 
 /** 重複（既存カードと一致した行）の一覧。確定すると各行の既存カードが新データで上書き
  * される旨と、項目ごとの差分を表示する（開発Todo_単語帳_v1.0 要件F追補）。 */
-function VocabImportDuplicateList({
-  cardType,
-  duplicates,
-}: {
-  cardType: VocabCardType
-  duplicates: VocabImportDuplicate[]
-}) {
+function VocabImportDuplicateList({ duplicates }: { duplicates: VocabImportDuplicate[] }) {
   if (duplicates.length === 0) return null
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border p-3">
@@ -96,7 +93,7 @@ function VocabImportDuplicateList({
       <p className="text-xs text-text-faint">{t('vocab.deckDetail.bulkImportDuplicateIntro')}</p>
       <ul className="flex flex-col gap-2">
         {duplicates.map((duplicate) => {
-          const diffs = duplicateFieldDiffs(cardType, duplicate)
+          const diffs = duplicateFieldDiffs(duplicate)
           return (
             <li key={duplicate.line_number} className="rounded-md bg-surface-muted p-2 text-xs">
               <p className="font-medium text-text-secondary">
@@ -122,12 +119,10 @@ function VocabImportDuplicateList({
 /** プレビュー結果（件数・エラー・重複差分・確定ボタン）の表示。親を100行以内に保つための
  * 分割（CODING_RULES.md「保守性（複雑度）」）。 */
 function VocabImportPreviewResult({
-  cardType,
   preview,
   onConfirm,
   isConfirming,
 }: {
-  cardType: VocabCardType
   preview: VocabImportPreview
   onConfirm: () => void
   isConfirming: boolean
@@ -153,7 +148,7 @@ function VocabImportPreviewResult({
           ))}
         </ul>
       )}
-      <VocabImportDuplicateList cardType={cardType} duplicates={preview.duplicates} />
+      <VocabImportDuplicateList duplicates={preview.duplicates} />
       <div>
         <Button
           disabled={(preview.rows.length === 0 && preview.duplicates.length === 0) || isConfirming}
@@ -237,7 +232,8 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
   const [fileName, setFileName] = useState<string | null>(null)
 
   const previewMutation = useMutation({
-    mutationFn: (text: string) => previewVocabImport(deckId, text, importCardType),
+    mutationFn: ({ text, isCombined }: { text: string; isCombined: boolean }) =>
+      previewVocabImport(deckId, text, isCombined ? null : importCardType),
     onSuccess: setPreview,
     onError: showApiError,
   })
@@ -253,6 +249,7 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
             note: row.note,
             situation_text: row.situation_text,
             question_text: row.question_text,
+            card_type: row.card_type,
           })),
           //: 既存カードと一致した行（重複）は、新規作成ではなくそのカードを上書きする対象
           //: として送る（開発Todo_単語帳_v1.0 要件F追補、重複時の上書き確認）。
@@ -264,6 +261,7 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
             situation_text: duplicate.situation_text,
             question_text: duplicate.question_text,
             existing_card_id: duplicate.existing_card_id,
+            card_type: duplicate.card_type,
           })),
         ],
         importCardType,
@@ -291,7 +289,15 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
   const handleFileSelected = (file: File) => {
     setFileName(file.name)
     setPreview(null)
-    void file.text().then((rawText) => previewMutation.mutate(stripVocabImportHeaderRow(rawText)))
+    void file.text().then((rawText) =>
+      previewMutation.mutate({
+        text: stripVocabImportHeaderRow(rawText),
+        //: 一括エクスポート済みの統一フォーマット（種類列付き7列）をそのままアップロードした
+        //: 場合は、選択中の種類（TERM/SITUATION）によらず種類混在のまま取り込む
+        //: （開発Todo_単語帳_一括操作拡張_v1.0追補 R-224）。
+        isCombined: isCombinedVocabExportFile(rawText),
+      }),
+    )
   }
 
   return (
@@ -317,7 +323,6 @@ export function VocabBulkImportPanel({ deckId }: { deckId: number }) {
 
       {preview && (
         <VocabImportPreviewResult
-          cardType={importCardType}
           preview={preview}
           onConfirm={() => confirmMutation.mutate(preview)}
           isConfirming={confirmMutation.isPending}

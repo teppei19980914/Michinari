@@ -58,6 +58,14 @@
 #     パッチID（`git diff <マージベース> <ブランチ>` の結果を`git patch-id`で正規化したもの）
 #     と、基準ブランチ上でタイトルにブランチ名を含むコミット（`create_pr`のPRタイトル
 #     規約に合わせた検索）単体の差分のパッチIDを比較し、完全一致すれば取り込み済みとみなす。
+#   - mark_mergeable（マージ済みと確認済みだが前回チェックアウト中で削除できなかった印）が
+#     付いたブランチはEFFECTIVE_PREV_BRANCHESから無条件に除外される。この除外自体は正しいが、
+#     起動時のブランチがまさにその印付きブランチで、かつ他に無関係な古いブランチ（別件で
+#     放置されていたもの）が残っていると、その無関係な古いブランチが「唯一残った候補」として
+#     繰り上がり選ばれてしまう（2027-01-01、dev/2026-12-30がmark_mergeableで除外された結果、
+#     51日前・mainから349コミット乖離していたdev/2026-11-11が継続先に選ばれた）。起動時の
+#     ブランチ自身がmark_mergeable済みであれば、他に何が残っていても前日ブランチ継続の分岐
+#     そのものに入らず、当日ブランチの作成へ進む（ORIG_IS_MARKED_MERGEABLE）。
 
 set -u
 
@@ -434,6 +442,18 @@ for b in "${PREV_BRANCHES[@]+"${PREV_BRANCHES[@]}"}"; do
   is_marked_mergeable "$b" || EFFECTIVE_PREV_BRANCHES+=("$b")
 done
 
+# 起動時のブランチ自身が「マージ済みと確認済み」であれば、それ以外に無関係な古いブランチが
+# EFFECTIVE_PREV_BRANCHES に残っていても、そちらへ継続してはならない（2027-01-01の事故：
+# dev/2026-12-30がmark_mergeableで除外された結果、無関係に残っていたdev/2026-11-11
+# 〈51日前、mainから349コミット乖離〉が「唯一の候補」として繰り上がり選ばれた）。
+# mark_mergeableは「このブランチにはもう実質的な未マージ作業が無い」印であり、その状態は
+# 他のブランチの有無に左右されない。該当する場合は前日ブランチ継続の分岐自体に入らず、
+# 当日ブランチ作成へ進む（デッドロック防止の既存分岐と同じ行き先）。
+ORIG_IS_MARKED_MERGEABLE=0
+if [ -n "$ORIG_BRANCH" ] && is_marked_mergeable "$ORIG_BRANCH"; then
+  ORIG_IS_MARKED_MERGEABLE=1
+fi
+
 # 起動時のブランチが前日ブランチの1つであれば、その未コミット変更をコミットする
 # （ネットワーク不要で軽いため、ここは同期で行う。取りこぼし防止）。
 if [ -n "$ORIG_BRANCH" ]; then
@@ -496,10 +516,17 @@ if [ "$TODAY_BRANCH_EXISTS" -eq 1 ]; then
   finish
 fi
 
+if [ "${#EFFECTIVE_PREV_BRANCHES[@]}" -gt 0 ] && [ "$ORIG_IS_MARKED_MERGEABLE" -eq 1 ]; then
+  echo "起動時のブランチ ($ORIG_BRANCH) はマージ済みと確認済みのため、他に残る前日ブランチが"
+  echo "あっても、それらへは継続せず当日ブランチの作成へ進みます（裏で確認・削除します）:"
+  printf '  - %s\n' "${EFFECTIVE_PREV_BRANCHES[@]}"
+fi
+
 # 未マージの可能性がある前日ブランチ（まだマージ済みと確認できていないもの）が残っていれば、
 # ネットワークで確認せずに作業を継続する（CLAUDE.md「運用フロー」の例外規定）。マージ済みの
-# 確認・削除・当日ブランチの作成準備は、裏の処理が次回までに行う。
-if [ "${#EFFECTIVE_PREV_BRANCHES[@]}" -gt 0 ]; then
+# 確認・削除・当日ブランチの作成準備は、裏の処理が次回までに行う。起動時のブランチ自身が
+# マージ済みと確認済みの場合は、この分岐に入らず当日ブランチの作成へ進む（上記参照）。
+if [ "${#EFFECTIVE_PREV_BRANCHES[@]}" -gt 0 ] && [ "$ORIG_IS_MARKED_MERGEABLE" -eq 0 ]; then
   echo "前日以前のブランチを検出:"
   printf '  - %s\n' "${PREV_BRANCHES[@]}"
   echo ""

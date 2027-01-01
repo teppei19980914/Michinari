@@ -5637,6 +5637,7 @@ export interface components {
             question_text?: string | null;
             /** Existing Card Id */
             existing_card_id?: number | null;
+            card_type?: components["schemas"]["VocabCardType"] | null;
         };
         /**
          * VocabImportDuplicateRead
@@ -5673,6 +5674,7 @@ export interface components {
             existing_situation_text?: string | null;
             /** Existing Question Text */
             existing_question_text?: string | null;
+            card_type: components["schemas"]["VocabCardType"];
         };
         /** VocabImportErrorRead */
         VocabImportErrorRead: {
@@ -5697,7 +5699,7 @@ export interface components {
             /** Text */
             text: string;
             /** @default TERM */
-            card_type: components["schemas"]["VocabCardType"];
+            card_type: components["schemas"]["VocabCardType"] | null;
         };
         /** VocabImportRowRead */
         VocabImportRowRead: {
@@ -5715,6 +5717,7 @@ export interface components {
             situation_text?: string | null;
             /** Question Text */
             question_text?: string | null;
+            card_type: components["schemas"]["VocabCardType"];
         };
         /** VocabMasterySettingsRead */
         VocabMasterySettingsRead: {

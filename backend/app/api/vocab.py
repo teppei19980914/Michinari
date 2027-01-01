@@ -152,6 +152,7 @@ def _duplicate_reads(
             existing_note=duplicate.existing_card.note,
             existing_situation_text=duplicate.existing_card.situation_text,
             existing_question_text=duplicate.existing_card.question_text,
+            card_type=duplicate.new_row.card_type or duplicate.existing_card.card_type,
         )
         for duplicate in duplicates
     ]
@@ -373,6 +374,7 @@ def preview_vocab_import(
                 note=row.note,
                 situation_text=row.situation_text,
                 question_text=row.question_text,
+                card_type=row.card_type or VocabCardType.TERM,
             )
             for row in preview.rows
         ],
@@ -400,6 +402,7 @@ def confirm_vocab_import(
             situation_text=row.situation_text,
             question_text=row.question_text,
             existing_card_id=row.existing_card_id,
+            card_type=row.card_type,
         )
         for index, row in enumerate(payload.rows, start=1)
     ]

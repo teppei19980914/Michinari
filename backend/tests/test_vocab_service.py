@@ -1628,6 +1628,138 @@ def test_confirm_bulk_import_situation_creates_situation_cards(seeded_session):
 
 
 # ---------------------------------------------------------------------------
+# 統一フォーマット（一括エクスポートの再取込み、開発Todo_単語帳_一括操作拡張_v1.0追補 R-224）
+# ---------------------------------------------------------------------------
+
+
+def _combined_line(
+    card_type_label: str,
+    term: str,
+    meaning: str,
+    aliases: str = "",
+    note: str = "",
+    situation_text: str = "",
+    question_text: str = "",
+) -> str:
+    return "\t".join([card_type_label, term, meaning, aliases, note, situation_text, question_text])
+
+
+def test_parse_bulk_import_combined_format_detects_term_row(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    line = _combined_line("用語", "用語1", "意味1", aliases="別名1|別名2", note="補足1")
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, line, card_type=None)
+
+    assert preview.errors == []
+    row = preview.rows[0]
+    assert row.card_type == VocabCardType.TERM
+    assert row.term == "用語1"
+    assert row.meaning == "意味1"
+    assert row.aliases == "別名1\n別名2"
+    assert row.note == "補足1"
+    assert row.situation_text is None
+    assert row.question_text is None
+
+
+def test_parse_bulk_import_combined_format_detects_situation_row(seeded_session):
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    line = _combined_line(
+        "シチュエーション",
+        "見出し1",
+        "最善の対応1",
+        note="解説1",
+        situation_text="状況1",
+        question_text="問い1",
+    )
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, line, card_type=None)
+
+    assert preview.errors == []
+    row = preview.rows[0]
+    assert row.card_type == VocabCardType.SITUATION
+    assert row.term == "見出し1"
+    assert row.meaning == "最善の対応1"
+    assert row.note == "解説1"
+    assert row.situation_text == "状況1"
+    assert row.question_text == "問い1"
+    assert row.aliases is None
+
+
+def test_parse_bulk_import_combined_format_mixed_rows(seeded_session):
+    """種類列の表示文言（ロケール依存）ではなく、状況列の有無で行ごとに判定するため、
+    種類列に何が書かれていても状況列の有無だけで判定できる（R-224）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    text = "\n".join(
+        [
+            _combined_line("用語", "用語1", "意味1"),
+            _combined_line("シチュエーション", "見出し1", "最善の対応1", situation_text="状況1"),
+        ]
+    )
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, text, card_type=None)
+
+    assert preview.errors == []
+    assert [row.card_type for row in preview.rows] == [
+        VocabCardType.TERM,
+        VocabCardType.SITUATION,
+    ]
+
+
+def test_parse_bulk_import_combined_format_duplicate_detection_is_type_aware(seeded_session):
+    """統一フォーマット取込みでも、重複判定は種類＋用語/見出しの組で行う（TERMと
+    SITUATIONで同じ文字列でも別物として扱う、既存の単一種類フォーマットと同じ方針）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    make_card(seeded_session, deck, term="リスク")
+    text = "\n".join(
+        [
+            _combined_line("用語", "リスク", "意味1"),
+            _combined_line("シチュエーション", "リスク", "最善の対応1", situation_text="状況1"),
+        ]
+    )
+
+    preview = vocab_service.parse_bulk_import(seeded_session, deck, text, card_type=None)
+
+    assert preview.duplicate_line_numbers == [1]
+    assert len(preview.rows) == 1
+    assert preview.rows[0].card_type == VocabCardType.SITUATION
+
+
+def test_confirm_bulk_import_combined_format_creates_both_types_from_row_card_type(
+    seeded_session,
+):
+    """統一フォーマット取込みの確定時は、行ごとの`card_type`（プレビュー経由で確定済み）を
+    使う。呼び出し側の`card_type`引数は省略する（API層の実際の呼び出し方と同じ）。"""
+    goal = make_exam_goal(seeded_session)
+    deck = make_deck(seeded_session, goal)
+    rows = [
+        vocab_service.VocabImportRow(1, "用語1", "意味1", None, None, card_type=VocabCardType.TERM),
+        vocab_service.VocabImportRow(
+            2,
+            "見出し1",
+            "最善の対応1",
+            None,
+            None,
+            situation_text="状況1",
+            question_text="問い1",
+            card_type=VocabCardType.SITUATION,
+        ),
+    ]
+
+    result = vocab_service.confirm_bulk_import(seeded_session, deck, rows)
+
+    assert result.created_count == 2
+    cards = vocab_service.list_cards_for_deck(seeded_session, deck.id)
+    cards_by_type = {card.card_type: card for card in cards}
+    assert cards_by_type[VocabCardType.TERM].term == "用語1"
+    assert cards_by_type[VocabCardType.SITUATION].term == "見出し1"
+    assert cards_by_type[VocabCardType.SITUATION].situation_text == "状況1"
+
+
+# ---------------------------------------------------------------------------
 # 絞り込み・並び順
 # ---------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 import { t } from '../../locales/t'
 import type { VocabCardType } from '../../api/vocab'
-import { quoteCsvField, stripBom, UTF8_BOM } from '../../utils/csv'
+import { quoteCsvField, splitHeaderRow, UTF8_BOM } from '../../utils/csv'
 
 function templateColumnLabels(cardType: VocabCardType): string[] {
   return cardType === 'TERM'
@@ -30,7 +30,5 @@ export function buildVocabImportTemplateCsv(cardType: VocabCardType): string {
  * 一括登録解析（`csv`モジュール、タブ/カンマ自動判定）はそのまま流用するため、
  * ここでは見出し行の除去だけを行う（開発Todo_単語登録画面UI刷新_v1.0 D-02）。 */
 export function stripVocabImportHeaderRow(fileText: string): string {
-  const withoutBom = stripBom(fileText)
-  const newlineIndex = withoutBom.indexOf('\n')
-  return newlineIndex === -1 ? '' : withoutBom.slice(newlineIndex + 1)
+  return splitHeaderRow(fileText).body
 }
