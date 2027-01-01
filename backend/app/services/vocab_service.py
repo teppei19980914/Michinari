@@ -741,6 +741,11 @@ class VocabImportRow:
     #: 経由して別途返すため、このフィールドへは`confirm_bulk_import`の呼び出し側
     #: （API層）が利用者の確定操作をもとに設定する。
     existing_card_id: int | None = None
+    #: この行の種類（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224の統一フォーマット再取込み）。
+    #: `None`なら呼び出し側（`parse_bulk_import`・`confirm_bulk_import`）が一括指定の
+    #: `card_type`（未指定ならTERM）で補う。種類混在の統一フォーマット取込み時のみ、
+    #: 行ごとにここへ確定値（TERM/SITUATION）を設定する。
+    card_type: VocabCardType | None = None
 
 
 @dataclass
@@ -824,7 +829,7 @@ def _parse_term_import_row(
         return VocabImportError(line_number, f"term exceeds {term_max} characters")
     if len(meaning) > meaning_max:
         return VocabImportError(line_number, f"meaning exceeds {meaning_max} characters")
-    return VocabImportRow(line_number, term, meaning, aliases, note)
+    return VocabImportRow(line_number, term, meaning, aliases, note, card_type=VocabCardType.TERM)
 
 
 def _parse_situation_import_row(
@@ -867,7 +872,47 @@ def _parse_situation_import_row(
         note=explanation,
         situation_text=situation_text,
         question_text=question_text,
+        card_type=VocabCardType.SITUATION,
     )
+
+
+#: 一括エクスポート（`vocabExport.ts`の`buildVocabExportCsv`）の列構成（種類・用語・意味・
+#: 別名・補足・状況・問い、計7列）における状況列のインデックス（開発Todo_単語帳_一括操作
+#: 拡張_v1.0追補、R-224）。
+_COMBINED_FORMAT_FIELD_COUNT = 7
+_COMBINED_SITUATION_TEXT_INDEX = 5
+
+
+def _parse_combined_import_row(
+    session: Session, line_number: int, fields: list[str]
+) -> VocabImportRow | VocabImportError:
+    """一括エクスポートの統一フォーマット（種類・用語・意味・別名（任意）・補足（任意）・
+    状況・問い（任意）の7列、`vocabExport.ts`の`buildVocabExportCsv`と同じ列構成）の1レコードを
+    解析する（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224。エクスポート→編集→再取込みを
+    更新手段として機能させるための対応）。
+
+    種類列は表示用のロケール依存文字列（「用語」「シチュエーション」等）のため、列の値では
+    なく「状況」列（シチュエーションカードのみ必須）の有無という構造的な手がかりで行ごとに
+    用語/シチュエーションを判定する。列を並び替えたうえで既存の`_parse_term_import_row`・
+    `_parse_situation_import_row`へ委譲し、判定・検証ロジック自体は重複させない
+    （CODING_RULES.md①DRYの原則）。
+    """
+
+    def _field(index: int) -> str:
+        return fields[index] if len(fields) > index else ""
+
+    if _field(_COMBINED_SITUATION_TEXT_INDEX).strip():
+        situation_fields = [
+            _field(1),  # 用語列 → 見出し
+            _field(_COMBINED_SITUATION_TEXT_INDEX),  # 状況列
+            _field(6),  # 問い列（任意）
+            _field(2),  # 意味列 → 最善の対応
+            _field(4),  # 補足列 → 解説（任意）
+        ]
+        return _parse_situation_import_row(session, line_number, situation_fields)
+
+    term_fields = [_field(1), _field(2), _field(3), _field(4)]
+    return _parse_term_import_row(session, line_number, term_fields)
 
 
 def parse_bulk_import(
@@ -875,14 +920,16 @@ def parse_bulk_import(
     deck: VocabDeck,
     text: str,
     *,
-    card_type: VocabCardType = VocabCardType.TERM,
+    card_type: VocabCardType | None = VocabCardType.TERM,
 ) -> VocabImportPreview:
     """貼り付けテキストを解析し、取り込み前のプレビューを返す。
 
     TERM：列は「用語・意味・別名（任意、`|`区切り）・補足（任意）」。SITUATION：列は
     「見出し・状況・問い（任意）・最善の対応・解説（任意）」（開発Todo_単語帳_v1.0 要件F
-    F-U8）。重複判定はTERMが用語、SITUATIONが見出しで行う（いずれも`row.term`列を使うため
-    判定処理自体は共通、既存カードとの比較は取り込み対象と同じ種類のカードだけに絞る）。
+    F-U8）。`card_type`を省略（`None`）すると、一括エクスポート済みの統一フォーマット
+    （種類列付き7列、R-224）として種類混在のまま取り込める。列数（7）と状況列の有無で
+    行ごとに種類を判定する（`_parse_combined_import_row`）。重複判定は種類＋用語/見出しの
+    組で行う（TERMとSITUATIONで用語/見出しが一致しても別物として扱う）。
     """
     import_max_rows = setting_reader.get_int(session, VOCAB_IMPORT_MAX_ROWS)
     records = _read_import_records(text)
@@ -892,27 +939,28 @@ def parse_bulk_import(
     rows: list[VocabImportRow] = []
     errors: list[VocabImportError] = []
     for line_number, fields in enumerate(records, start=1):
-        parsed = (
-            _parse_term_import_row(session, line_number, fields)
-            if card_type == VocabCardType.TERM
-            else _parse_situation_import_row(session, line_number, fields)
-        )
+        if card_type is None:
+            parsed = _parse_combined_import_row(session, line_number, fields)
+        elif card_type == VocabCardType.TERM:
+            parsed = _parse_term_import_row(session, line_number, fields)
+        else:
+            parsed = _parse_situation_import_row(session, line_number, fields)
         if isinstance(parsed, VocabImportError):
             errors.append(parsed)
         else:
             rows.append(parsed)
 
     existing_cards_by_key = {
-        normalize_for_vocab_match(card.term): card
+        (card.card_type, normalize_for_vocab_match(card.term)): card
         for card in list_cards_for_deck(session, deck.id)
-        if card.card_type == card_type
     }
-    seen_keys: set[str] = set()
+    seen_keys: set[tuple[VocabCardType, str]] = set()
     duplicate_line_numbers: list[int] = []
     duplicates: list[VocabImportDuplicate] = []
     deduped_rows: list[VocabImportRow] = []
     for row in rows:
-        key = normalize_for_vocab_match(row.term)
+        row_type = row.card_type if row.card_type is not None else (card_type or VocabCardType.TERM)
+        key = (row_type, normalize_for_vocab_match(row.term))
         existing_card = existing_cards_by_key.get(key)
         if existing_card is not None:
             duplicate_line_numbers.append(row.line_number)
@@ -927,12 +975,22 @@ def parse_bulk_import(
     return VocabImportPreview(deduped_rows, errors, duplicate_line_numbers, duplicates)
 
 
+def _resolve_row_card_type(row: VocabImportRow, card_type: VocabCardType | None) -> VocabCardType:
+    """行ごとの種類を解決する：行自身の`card_type`を優先し、無ければ一括指定の`card_type`
+    （それも無ければTERM）を使う（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224。種類混在の
+    統一フォーマット取込みでは行ごとに`card_type`が確定済みのため一括指定は使われない）。
+    """
+    if row.card_type is not None:
+        return row.card_type
+    return card_type if card_type is not None else VocabCardType.TERM
+
+
 def confirm_bulk_import(
     session: Session,
     deck: VocabDeck,
     rows: list[VocabImportRow],
     *,
-    card_type: VocabCardType = VocabCardType.TERM,
+    card_type: VocabCardType | None = None,
 ) -> VocabBulkImportResult:
     """プレビューで確定した行をカードとして登録する。`row.existing_card_id`が設定されている
     行は新規作成ではなく、その既存カードを全項目（一致キーである用語/見出し欄も含む）新データで
@@ -941,6 +999,10 @@ def confirm_bulk_import(
     （`parse_bulk_import`の結果）で既に除かれている前提だが、`parse_bulk_import`を経由せず
     このAPIへ直接送られた行も想定し、行数・文字数はここでも再検証する（信頼境界を
     クライアントで止めない。injection-reviewerレビューで検出、2026-11-15）。
+
+    各行の種類は`_resolve_row_card_type`で解決する（行自身の`card_type`を優先、無ければ
+    この関数の`card_type`引数、それも無ければTERM。既存A〜Dの挙動を保ったまま、種類混在の
+    統一フォーマット取込み〈R-224〉にも対応する）。
 
     `existing_card_id`は対象デッキに属し、かつ`card_type`が一致するカードのIDであることを
     検証する（他デッキ/他種類のカードを紛れ込ませて上書きできてしまうIDORを防ぐ、
@@ -952,7 +1014,7 @@ def confirm_bulk_import(
     for row in rows:
         _validate_card_fields(
             session,
-            card_type,
+            _resolve_row_card_type(row, card_type),
             row.term,
             row.meaning,
             aliases=row.aliases,
@@ -971,7 +1033,7 @@ def confirm_bulk_import(
     changed_card_ids: list[int] = []
     for row in update_rows:
         target = existing_cards_by_id.get(row.existing_card_id)
-        if target is None or target.card_type != card_type:
+        if target is None or target.card_type != _resolve_row_card_type(row, card_type):
             raise NotFoundError("VocabCard", row.existing_card_id)
         if vocab_card_content_changed(
             target,
@@ -999,7 +1061,7 @@ def confirm_bulk_import(
         session.add(
             VocabCard(
                 deck_id=deck.id,
-                card_type=card_type,
+                card_type=_resolve_row_card_type(row, card_type),
                 term=row.term,
                 meaning=row.meaning,
                 aliases=row.aliases,

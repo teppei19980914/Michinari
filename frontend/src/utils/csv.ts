@@ -14,6 +14,22 @@ export function stripBom(text: string): string {
   return text.startsWith(UTF8_BOM) ? text.slice(UTF8_BOM.length) : text
 }
 
+/** BOM除去後のテキストを先頭行（見出し行、行末の`\r`を除く）とそれ以降の本文に分離する。
+ * 一括登録のテンプレート読み込み（見出し行を読み飛ばす、`vocabImportTemplate.ts`）・一括
+ * エクスポートの統一フォーマット判定（見出し行の内容を比較する、`vocabExport.ts`）の両方が
+ * 使う共通処理（CLAUDE.md①DRYの原則）。 */
+export function splitHeaderRow(text: string): { headerLine: string; body: string } {
+  const withoutBom = stripBom(text)
+  const newlineIndex = withoutBom.indexOf('\n')
+  if (newlineIndex === -1) {
+    return { headerLine: withoutBom.replace(/\r$/, ''), body: '' }
+  }
+  return {
+    headerLine: withoutBom.slice(0, newlineIndex).replace(/\r$/, ''),
+    body: withoutBom.slice(newlineIndex + 1),
+  }
+}
+
 //: CSVインジェクション対策の対象（Excel等が数式として解釈する先頭文字、OWASP CSV
 //: Injectionの代表的な緩和策）。先頭の空白・タブを挟んだ`=`等（表計算ソフトが
 //: トリムしてから数式と解釈しうるバイパス経路）も対象に含める（xss-reviewerレビューで

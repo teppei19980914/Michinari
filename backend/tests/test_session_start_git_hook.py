@@ -265,6 +265,37 @@ def test_reconsiders_a_mergeable_marked_branch_once_new_commits_land_on_it(
     assert "作業中と判断し dev/2000-01-02" in second.stdout
 
 
+def test_does_not_fall_back_to_an_unrelated_stale_branch_when_orig_branch_is_mergeable(
+    ws: Workspace,
+) -> None:
+    """起動時のブランチが「マージ済みと確認済み」(mark_mergeable) の場合、無関係な別の
+    古いブランチがEFFECTIVE_PREV_BRANCHESに残っていても、そちらへ継続してはならない
+    （2027-01-01の事故の回帰テスト。dev/2026-12-30がmark_mergeableで除外された結果、
+    51日前・mainから349コミット乖離していたdev/2026-11-11が「唯一残った候補」として
+    繰り上がり選ばれた）。PREV_BRANCH は本物の未マージ差分を持たせ、2回目の起動後も
+    削除されずに残ることを確認し、「無関係な古いブランチには触れない」ことも検証する。
+    """
+    make_branch(ws.work, PREV_BRANCH)
+    git(ws.work, "checkout", "-q", PREV_BRANCH)
+    commit_file(ws.work, "unrelated_unmerged.txt")
+    git(ws.work, "checkout", "-q", "main")
+
+    make_branch(ws.work, PREV_BRANCH_2, push=True)
+    git(ws.work, "checkout", "-q", PREV_BRANCH_2)
+
+    first = run_hook(ws, FAKE_PR_STATE="MERGED")
+    assert current_branch(ws.work) == PREV_BRANCH_2
+    assert "削除を見送ります" in first.stdout  # PREV_BRANCH_2がmark_mergeableされる
+
+    second = run_hook(ws, FAKE_PR_STATE="MERGED")
+
+    assert current_branch(ws.work) == f"dev/{TODAY}"
+    assert PREV_BRANCH_2 not in branches(ws.work)  # mark_mergeable済みなので削除される
+    assert PREV_BRANCH in branches(ws.work)  # 本物の未マージ差分は消さない
+    assert "当日ブランチ" in second.stdout and "を作成" in second.stdout
+    assert "起動時のブランチ" in second.stdout and "進みます" in second.stdout
+
+
 def test_commits_wip_only_on_the_branch_it_belongs_to(ws: Workspace) -> None:
     """未コミット変更は、起動時のブランチにだけコミットする。チェックアウトしていない
     他の前日ブランチには（作業ツリーを持たないため）コミットが起きないことを確認する。

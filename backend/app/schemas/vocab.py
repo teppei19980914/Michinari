@@ -101,7 +101,9 @@ class VocabCardCheckRequest(BaseModel):
 class VocabImportPreviewRequest(BaseModel):
     text: str
     #: 取り込む種類（開発Todo_単語帳_v1.0 要件F F-U8）。既定はTERM（既存A〜Dの挙動を保つ）。
-    card_type: VocabCardType = VocabCardType.TERM
+    #: `None`を指定すると、一括エクスポート済みの統一フォーマット（種類列付き7列、開発Todo_
+    #: 単語帳_一括操作拡張_v1.0追補 R-224）として種類混在のまま取り込める。
+    card_type: VocabCardType | None = VocabCardType.TERM
 
 
 class VocabImportRowRead(BaseModel):
@@ -112,6 +114,9 @@ class VocabImportRowRead(BaseModel):
     note: str | None
     situation_text: str | None = None
     question_text: str | None = None
+    #: この行の種類（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224）。種類混在の統一
+    #: フォーマット取込み時に、確定操作（`/cards/import`）へそのまま送り返す。
+    card_type: VocabCardType
 
 
 class VocabImportErrorRead(BaseModel):
@@ -138,6 +143,8 @@ class VocabImportDuplicateRead(BaseModel):
     existing_note: str | None = None
     existing_situation_text: str | None = None
     existing_question_text: str | None = None
+    #: この行の種類（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224）。
+    card_type: VocabCardType
 
 
 class VocabImportPreviewRead(BaseModel):
@@ -159,6 +166,10 @@ class VocabImportConfirmRow(BaseModel):
     #: 設定されていれば新規作成ではなく、このIDの既存カードを上書きする（開発Todo_単語帳_v1.0
     #: 要件F追補）。対象デッキに属さないIDはAPI層で拒否する。
     existing_card_id: int | None = None
+    #: この行の種類（開発Todo_単語帳_一括操作拡張_v1.0追補、R-224）。`None`なら
+    #: `VocabImportConfirmRequest.card_type`（既定TERM）に従う。種類混在の統一フォーマット
+    #: 取込み（プレビューで`VocabImportRowRead.card_type`として返した値）をそのまま送り返す。
+    card_type: VocabCardType | None = None
 
 
 class VocabImportConfirmRequest(BaseModel):
